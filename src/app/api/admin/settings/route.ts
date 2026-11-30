@@ -14,6 +14,7 @@ import {
   normalizeBlackout,
 } from "@/lib/delivery-blackout";
 import { ubToday } from "@/lib/time";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 const schema = z.object({
   key: z.string().min(1),
@@ -34,6 +35,15 @@ export async function POST(req: Request) {
   const staff = await getStaffUser();
   if (!staff || staff.role !== "super_admin") {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  }
+
+  // Бэлгийн сан (/admin/gifts) тугаар хаалттай үед түүний тохиргоог хэн ч
+  // (шууд API-аар ч) асааж чадахгүй.
+  if (
+    parsed.data.key === "gift" &&
+    !(await isFeatureEnabled("gift_samples"))
+  ) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
   let value = parsed.data.value;

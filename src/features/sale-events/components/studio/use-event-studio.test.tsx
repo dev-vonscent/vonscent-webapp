@@ -37,9 +37,10 @@ function row(over: Partial<SaleEventAdminRow> = {}): SaleEventAdminRow {
     badgeLabel: null,
     headline: null,
     description: null,
-    // УБ 11/28 00:00 – 12/01 00:00 (exclusive).
-    startsAt: "2026-11-27T16:00:00.000Z",
-    endsAt: "2026-11-30T16:00:00.000Z",
+    // Үргэлж ирээдүйд (товлосон) — хатуу огноо байхад тэр өдөр өнгөрөхөд
+    // «scheduled» тест «live» болж унадаг байв (2026-11-30).
+    startsAt: new Date(NOW + 2 * DAY).toISOString(),
+    endsAt: new Date(NOW + 5 * DAY).toISOString(),
     isActive: false,
     showCountdown: true,
     tickerTheme: null,

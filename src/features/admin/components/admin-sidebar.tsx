@@ -186,7 +186,13 @@ const GROUPS: NavGroup[] = [
         icon: MessageSquareText,
         flag: "review_moderation",
       },
-      { href: "/admin/gifts", label: "Бэлгийн үнэрүүд", icon: Gift },
+      // Бэлгийн 1мл дээж (2026-11-д болиулсан) — код үлдсэн, тугаар хаалттай.
+      {
+        href: "/admin/gifts",
+        label: "Бэлгийн үнэрүүд",
+        icon: Gift,
+        flag: "gift_samples",
+      },
       // Бэлгийн карт (0179) — туг хаалттай бол холбоос, хуудас хоёулаа алга.
       {
         href: "/admin/gift-cards",

@@ -24,8 +24,13 @@ async function giftVialOut(): Promise<boolean> {
  * Зөвхөн бодитоор байгаа, нийтлэгдсэн, 1мл-ээ гаргах үлдэгдэлтэй нь буцна.
  */
 export async function GET() {
-  const settings = await getGiftSettings();
-  if (!settings.enabled || settings.productIds.length === 0) {
+  // `gift_samples` хаалттай (2026-11-д болиулсан) бол сангийн тохиргооноос
+  // үл хамааран бэлэг огт байхгүй — сагс, checkout юу ч харуулахгүй.
+  const [flagOn, settings] = await Promise.all([
+    isFeatureEnabled("gift_samples"),
+    getGiftSettings(),
+  ]);
+  if (!flagOn || !settings.enabled || settings.productIds.length === 0) {
     return NextResponse.json({
       enabled: false,
       threshold: GIFT_THRESHOLD,
