@@ -66,6 +66,7 @@ export function toSaveSaleRpc(
     p_product_ids: input.productIds,
     p_adopt_unnamed: input.adoptUnnamed,
     p_actor: actor,
+    p_product_pcts: input.productPcts,
   };
 }
 
@@ -154,6 +155,7 @@ interface SaleRow {
   id: string;
   name: string;
   pcts: SalePcts | null;
+  product_pcts: Record<string, SalePcts> | null;
   starts_at: string | null;
   ends_at: string;
 }
@@ -174,7 +176,7 @@ export async function getNamedSalesData(): Promise<{
   const [salesRes, productsRes, eventSpans] = await Promise.all([
     supabase
       .from("sales")
-      .select("id, name, pcts, starts_at, ends_at")
+      .select("id, name, pcts, product_pcts, starts_at, ends_at")
       .order("created_at", { ascending: false }),
     supabase
       .from("products")
@@ -193,6 +195,7 @@ export async function getNamedSalesData(): Promise<{
     id: s.id,
     name: s.name,
     pcts: s.pcts ?? {},
+    productPcts: s.product_pcts ?? {},
     startsAt: s.starts_at,
     endsAt: s.ends_at,
   }));

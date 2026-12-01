@@ -10,6 +10,7 @@ import {
   periodPhase,
   productsWithoutDiscount,
   summarizeSales,
+  unnamedProductPcts,
   validPcts,
   type SaleProductRow,
   type SaleVariantRow,
@@ -40,11 +41,21 @@ function p(id: string, variants: SaleVariantRow[]): SaleProductRow {
   return { id, name: id, brand: "B", gender: "unisex", variants };
 }
 
-const march = { id: "s1", name: "Март 8", pcts: { "5": 10 }, startsAt: null, endsAt: future };
+const march = {
+  id: "s1",
+  name: "Март 8",
+  pcts: { "5": 10 },
+  productPcts: {},
+  startsAt: null,
+  endsAt: future,
+};
 
 const products = [
   // Март 8-д: 5ml 10%.
-  p("aventus", [v(5, 30000, { salePrice: 27000, saleEndsAt: future, saleId: "s1" }), v(10, 55000)]),
+  p("aventus", [
+    v(5, 30000, { salePrice: 27000, saleEndsAt: future, saleId: "s1" }),
+    v(10, 55000),
+  ]),
   // Хуучин нэргүй, дууссан (16.1-ийн The Most Wanted шиг).
   p("wanted", [v(2, 17000, { salePrice: 15300, saleEndsAt: past })]),
   // Хуучин нэргүй, хүчинтэй.
@@ -92,7 +103,9 @@ describe("busyProducts (16.3)", () => {
   });
 
   it("өөрийн хямдрал саад биш; «Нэргүй»-г засахад нэргүй мөр саад биш", () => {
-    expect(busyProducts(products, [march], "s1", now).has("aventus")).toBe(false);
+    expect(busyProducts(products, [march], "s1", now).has("aventus")).toBe(
+      false,
+    );
     const unnamed = busyProducts(products, [march], UNNAMED_SALE_ID, now);
     expect(unnamed.has("sauvage")).toBe(false);
     expect(unnamed.get("aventus")).toBe("Март 8");
@@ -109,20 +122,74 @@ describe("memberIds", () => {
 
 describe("productsWithoutDiscount (16.5)", () => {
   it("хувьтай хэмжээ нь зарагдахгүй / байхгүй бараа", () => {
-    const bad = productsWithoutDiscount(products, ["plain", "aventus"], { "10": 10 });
+    const bad = productsWithoutDiscount(products, ["plain", "aventus"], {
+      "10": 10,
+    });
     expect(bad.map((x) => x.id)).toEqual(["plain"]);
-    expect(productsWithoutDiscount(products, ["plain"], { "5": 10 })).toEqual([]);
+    expect(productsWithoutDiscount(products, ["plain"], { "5": 10 })).toEqual(
+      [],
+    );
+  });
+});
+
+describe("тусдаа хувь (0204)", () => {
+  it("тусдаа хувь ерөнхийг бүхэлд нь орлоно (16.5-д ч)", () => {
+    // Ерөнхий 5ml, plain-ийн тусдаа хувь зөвхөн идэвхгүй 10ml → хямдрахгүй.
+    expect(
+      productsWithoutDiscount(
+        products,
+        ["plain"],
+        { "5": 10 },
+        {
+          plain: { "10": 20 },
+        },
+      ).map((x) => x.id),
+    ).toEqual(["plain"]);
+    // Ерөнхий хувьгүй ч тусдаа хувьтай бол зүгээр.
+    expect(
+      productsWithoutDiscount(products, ["plain"], {}, { plain: { "5": 20 } }),
+    ).toEqual([]);
+  });
+
+  it("жагсаалтад тусдаа хувьтай гишүүн барааг тоолно", () => {
+    const rows = summarizeSales(
+      [{ ...march, productPcts: { aventus: { "5": 25 }, gone: { "5": 5 } } }],
+      [products[0]],
+      now,
+    );
+    expect(rows[0].customCount).toBe(1);
+  });
+
+  it("«Нэргүй»: бүлгээс өөр хувьтай бараа тусдаа хувьтай болно", () => {
+    const list = [
+      p("a", [v(5, 30000, { salePrice: 27000, saleEndsAt: future })]),
+      p("b", [v(5, 30000, { salePrice: 27000, saleEndsAt: future })]),
+      p("c", [
+        v(5, 40000, { salePrice: 30000, saleEndsAt: future }),
+        v(10, 60000),
+      ]),
+    ];
+    expect(unnamedProductPcts(list, { "5": 10 }, now)).toEqual({
+      c: { "5": 25 },
+    });
+    const [row] = summarizeSales([], list, now);
+    expect(row.pcts).toEqual({ "5": 10 });
+    expect(row.customCount).toBe(1);
   });
 });
 
 describe("derivePcts / validPcts", () => {
   it("100₮-ийн тоймлолттой ч хувийг олно", () => {
     // 37000 × 0.85 = 31450 → 31500 (тоймлосон) → 14.86% → 15%.
-    expect(derivePcts([v(5, 37000, { salePrice: 31500 })])).toEqual({ "5": 15 });
+    expect(derivePcts([v(5, 37000, { salePrice: 31500 })])).toEqual({
+      "5": 15,
+    });
   });
 
   it("зөвхөн 1..max бүхэл тоо", () => {
-    expect(validPcts({ "2": "10", "5": "", "10": "95", "20": "2.5" }, 90)).toEqual({
+    expect(
+      validPcts({ "2": "10", "5": "", "10": "95", "20": "2.5" }, 90),
+    ).toEqual({
       "2": 10,
     });
   });
@@ -130,9 +197,9 @@ describe("derivePcts / validPcts", () => {
 
 describe("formatSalePeriod / formatPcts", () => {
   it("УБ өдрөөр, exclusive төгсгөлийг өмнөх өдөр гэж", () => {
-    expect(formatSalePeriod("2026-11-12T16:00:00Z", "2026-11-21T16:00:00Z")).toBe(
-      "2026.11.13 – 11.21",
-    );
+    expect(
+      formatSalePeriod("2026-11-12T16:00:00Z", "2026-11-21T16:00:00Z"),
+    ).toBe("2026.11.13 – 11.21");
     expect(formatSalePeriod(null, past)).toBe("2026.10.31 хүртэл");
     expect(formatSalePeriod(null, null)).toBe("Хугацаагүй");
   });

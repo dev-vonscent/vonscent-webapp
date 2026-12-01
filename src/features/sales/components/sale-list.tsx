@@ -82,8 +82,16 @@ export function SaleList({ rows }: { rows: SaleSummary[] }) {
                     </span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <Percent className="size-3.5" />
-                      {formatPcts(s.pcts)}
+                      {Object.keys(s.pcts).length === 0 ||
+                      (s.customCount > 0 && s.customCount === s.productCount)
+                        ? "Бараа бүрт тусдаа хувь"
+                        : formatPcts(s.pcts)}
                     </span>
+                    {s.customCount > 0 && s.customCount < s.productCount && (
+                      <span className="bg-secondary text-foreground rounded-full px-2 py-0.5 tabular-nums">
+                        {s.customCount} бараа тусдаа хувьтай
+                      </span>
+                    )}
                   </p>
                   {s.unnamed && (
                     <p className="text-muted-foreground text-xs">

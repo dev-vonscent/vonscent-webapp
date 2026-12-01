@@ -32,10 +32,14 @@ export interface SaleProductRow {
   variants: SaleVariantRow[];
 }
 
+/** productId → тухайн барааны тусдаа хувь (0204) — ерөнхий хувийг бүхэлд нь орлоно. */
+export type ProductPcts = Record<string, SalePcts>;
+
 export interface SaleRecord {
   id: string;
   name: string;
   pcts: SalePcts;
+  productPcts: ProductPcts;
   startsAt: string | null;
   endsAt: string;
 }
@@ -50,6 +54,8 @@ export interface SaleSummary {
   endsAt: string | null;
   pcts: SalePcts;
   productCount: number;
+  /** Тусдаа хувьтай барааны тоо (0204). */
+  customCount: number;
 }
 
 /** Хямдралын өөрийн хугацаагаар төлөв (variant-ийн `salePhase`-тай ижил дүрэм). */
@@ -124,16 +130,21 @@ export function summarizeSales(
     }
   }
 
-  const rows: SaleSummary[] = sales.map((s) => ({
-    id: s.id,
-    name: s.name,
-    unnamed: false,
-    phase: periodPhase(s.startsAt, s.endsAt, now),
-    startsAt: s.startsAt,
-    endsAt: s.endsAt,
-    pcts: s.pcts,
-    productCount: counts.get(s.id)?.size ?? 0,
-  }));
+  const rows: SaleSummary[] = sales.map((s) => {
+    const members = counts.get(s.id);
+    return {
+      id: s.id,
+      name: s.name,
+      unnamed: false,
+      phase: periodPhase(s.startsAt, s.endsAt, now),
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+      pcts: s.pcts,
+      productCount: members?.size ?? 0,
+      customCount: Object.keys(s.productPcts).filter((id) => members?.has(id))
+        .length,
+    };
+  });
 
   if (unnamed.length > 0) {
     const phases = unnamed.map(({ v }) => variantPhase(v, now));
@@ -143,6 +154,7 @@ export function summarizeSales(
         ? "scheduled"
         : "ended";
     const period = commonPeriod(unnamed.map(({ v }) => v));
+    const pcts = derivePcts(unnamed.map(({ v }) => v));
     rows.push({
       id: UNNAMED_SALE_ID,
       name: UNNAMED_SALE_NAME,
@@ -150,8 +162,9 @@ export function summarizeSales(
       phase,
       startsAt: period.startsAt,
       endsAt: period.endsAt,
-      pcts: derivePcts(unnamed.map(({ v }) => v)),
+      pcts,
       productCount: new Set(unnamed.map((u) => u.product)).size,
+      customCount: Object.keys(unnamedProductPcts(products, pcts, now)).length,
     });
   }
 
@@ -212,6 +225,40 @@ export function derivePcts(vs: SaleVariantRow[]): SalePcts {
   return out;
 }
 
+/** Хоёр хувийн map ижил эсэх (хэмжээ бүрээр). */
+export function samePcts(a: SalePcts, b: SalePcts): boolean {
+  return ML_SIZES.every((ml) => a[String(ml)] === b[String(ml)]);
+}
+
+/**
+ * «Нэргүй» (16.6): бараа бүрийн хувийг өөрийнх нь `sale_price`-аас сэргээж,
+ * бүлгийн ерөнхий хувиас (`groupPcts`) ялгаатай барааг тусдаа хувьтай болгоно
+ * — нэр өгч хадгалахад хуучин бараа бүрийн өөр өөр хувь алдагдахгүй.
+ */
+export function unnamedProductPcts(
+  products: SaleProductRow[],
+  groupPcts: SalePcts,
+  now: number,
+): ProductPcts {
+  const out: ProductPcts = {};
+  for (const p of products) {
+    const rows = p.variants.filter((v) => isUnnamed(v, now));
+    if (rows.length === 0) continue;
+    const own = derivePcts(rows);
+    if (!samePcts(own, groupPcts)) out[p.id] = own;
+  }
+  return out;
+}
+
+/** Барааны үйлчлэх хувь: тусдаа хувь байвал түүнийг, эс бөгөөс ерөнхийг. */
+export function effectivePcts(
+  productId: string,
+  pcts: SalePcts,
+  productPcts: ProductPcts,
+): SalePcts {
+  return productPcts[productId] ?? pcts;
+}
+
 /** Хямдралд орсон барааны id (`saleId === id`, эсвэл «Нэргүй»-д нэргүй мөр). */
 export function memberIds(
   products: SaleProductRow[],
@@ -266,7 +313,7 @@ export function validPcts(raw: Record<string, string>, max: number): SalePcts {
 }
 
 /**
- * 16.5: сонгосон бараанаас аль нь хувь өгсөн хэмжээнүүдийн АЛЬ НЬ Ч дээр
+ * 16.5: сонгосон бараанаас аль нь (өөрийн үйлчлэх хувиар) хувь өгсөн хэмжээнүүдийн АЛЬ НЬ Ч дээр
  * хямдрахгүй (тэр хэмжээ зарагдахгүй / үнэгүй) — тэдгээрийг буцаана.
  * SQL `save_sale`-ийн `PRODUCT_WITHOUT_DISCOUNT`-ийн толь.
  */
@@ -274,15 +321,16 @@ export function productsWithoutDiscount(
   products: SaleProductRow[],
   selected: Iterable<string>,
   pcts: SalePcts,
+  productPcts: ProductPcts = {},
 ): SaleProductRow[] {
   const ids = new Set(selected);
-  return products.filter(
-    (p) =>
-      ids.has(p.id) &&
-      !p.variants.some(
-        (v) => v.isActive && v.price > 0 && pcts[String(v.ml)] != null,
-      ),
-  );
+  return products.filter((p) => {
+    if (!ids.has(p.id)) return false;
+    const own = effectivePcts(p.id, pcts, productPcts);
+    return !p.variants.some(
+      (v) => v.isActive && v.price > 0 && own[String(v.ml)] != null,
+    );
+  });
 }
 
 /** «2026.11.13 – 11.21» / «2026.11.21 хүртэл» / «Хугацаагүй» (УБ өдрөөр). */

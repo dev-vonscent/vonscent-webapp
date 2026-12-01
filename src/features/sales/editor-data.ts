@@ -9,6 +9,7 @@ import {
   isUnnamed,
   memberIds,
   periodPhase,
+  unnamedProductPcts,
   type SaleProductRow,
   type SaleRecord,
 } from "./lib";
@@ -17,7 +18,7 @@ import type { SaleEditorInitial } from "./components/sale-editor";
 /**
  * Засах / үүсгэх хуудасны анхны утга. `id` олдохгүй бол null (→ 404).
  * «Нэргүй»: хуучин мөрүүдээс бараа, нийтлэг хугацаа, хувийг (sale_price-аас)
- * сэргээнэ.
+ * сэргээнэ — бүлгээс өөр хувьтай бараа тусдаа хувьтай болно.
  */
 export function editorInitial(
   id: string | null,
@@ -34,6 +35,7 @@ export function editorInitial(
         id: null,
         name: "",
         pcts: {},
+        productPcts: {},
         startsOn: "",
         endsOn: "",
         productIds: [],
@@ -50,11 +52,13 @@ export function editorInitial(
       .flatMap((p) => p.variants)
       .filter((v) => isUnnamed(v, now));
     const period = commonPeriod(rows);
+    const pcts = derivePcts(rows);
     return {
       initial: {
         id,
         name: UNNAMED_SALE_NAME,
-        pcts: derivePcts(rows),
+        pcts,
+        productPcts: unnamedProductPcts(products, pcts, now),
         startsOn: isoToDay(period.startsAt),
         endsOn: isoEndToDay(period.endsAt),
         productIds: ids,
@@ -71,6 +75,7 @@ export function editorInitial(
       id,
       name: sale.name,
       pcts: sale.pcts,
+      productPcts: sale.productPcts,
       startsOn: isoToDay(sale.startsAt),
       endsOn: isoEndToDay(sale.endsAt),
       productIds: memberIds(products, id, now),
