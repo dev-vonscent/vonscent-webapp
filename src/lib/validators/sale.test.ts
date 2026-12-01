@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulkSalePrice, bulkSaleSchema } from "./sale";
+import { bulkSalePrice, bulkSaleSchema, namedSaleSchema } from "./sale";
 
 const id = "11111111-1111-4111-8111-111111111111";
 
@@ -49,5 +49,57 @@ describe("bulkSaleSchema", () => {
         startsAt: "2026-11-02T00:00:00+08:00",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("namedSaleSchema — тусдаа хувь (0204)", () => {
+  const a = "00000000-0000-4000-8000-000000000001";
+  const b = "00000000-0000-4000-8000-000000000002";
+  const base = { name: "Март 8", startsOn: "", endsOn: "2026-03-08" };
+
+  it("ерөнхий хувь хоосон ч бүх бараа тусдаа хувьтай бол зөв", () => {
+    const r = namedSaleSchema.safeParse({
+      ...base,
+      pcts: {},
+      productIds: [a],
+      productPcts: { [a]: { "5": 20 } },
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it("ерөнхий хувьгүй, тусдаа хувьгүй бараа байвал алдаа", () => {
+    const r = namedSaleSchema.safeParse({
+      ...base,
+      pcts: {},
+      productIds: [a, b],
+      productPcts: { [a]: { "5": 20 } },
+    });
+    expect(r.success).toBe(false);
+  });
+
+  it("сонгоогүй бараа, хоосон / 90%-аас их тусдаа хувь → алдаа", () => {
+    for (const productPcts of [
+      { [b]: { "5": 20 } },
+      { [a]: {} },
+      { [a]: { "5": 95 } },
+    ]) {
+      expect(
+        namedSaleSchema.safeParse({
+          ...base,
+          pcts: { "5": 10 },
+          productIds: [a],
+          productPcts,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("хуучин клиент (productPcts-гүй) → {}", () => {
+    const r = namedSaleSchema.parse({
+      ...base,
+      pcts: { "5": 10 },
+      productIds: [a],
+    });
+    expect(r.productPcts).toEqual({});
   });
 });

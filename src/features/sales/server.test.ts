@@ -72,13 +72,15 @@ describe("namedSaleWriteError", () => {
       details: '["p2"]',
     });
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { productIds: string[] }).productIds).toEqual([
-      "p2",
-    ]);
+    expect(((await res.json()) as { productIds: string[] }).productIds).toEqual(
+      ["p2"],
+    );
   });
 
   it("FEATURE_DISABLED → 404, үл мэдэгдэх → 500", () => {
-    expect(namedSaleWriteError({ message: "FEATURE_DISABLED" }).status).toBe(404);
+    expect(namedSaleWriteError({ message: "FEATURE_DISABLED" }).status).toBe(
+      404,
+    );
     expect(namedSaleWriteError({ message: "boom" }).status).toBe(500);
   });
 });
@@ -93,6 +95,7 @@ describe("toSaveSaleRpc", () => {
         startsOn: "",
         endsOn: "2026-03-08",
         productIds: ["00000000-0000-4000-8000-000000000001"],
+        productPcts: {},
         adoptUnnamed: false,
       },
       "u1",
@@ -100,5 +103,6 @@ describe("toSaveSaleRpc", () => {
     expect(rpc.p_starts).toBeNull();
     expect(rpc.p_ends).toBe("2026-03-08T16:00:00.000Z");
     expect(rpc.p_actor).toBe("u1");
+    expect(rpc.p_product_pcts).toEqual({});
   });
 });

@@ -1,5 +1,6 @@
 /**
- * Нэртэй хямдралын (0188_named_sales) integration тест — бодит Postgres.
+ * Нэртэй хямдралын (0188_named_sales, 0204_sale_product_pcts) integration
+ * тест — бодит Postgres.
  *
  *   pnpm db:test-named-sales-dev      # зөвхөн .env.dev
  *
@@ -67,6 +68,10 @@ async function errorOf(c: Client, sql: string, params: unknown[] = []) {
 
 const SAVE = `select save_sale($1, $2, $3::jsonb, $4, $5, $6::uuid[], $7) as id`;
 const IN_DAY = "now() + interval '1 day'";
+/** 0204: `p_product_pcts`-тай. */
+const SAVE_PP = `select save_sale(p_id => $1, p_name => $2, p_pcts => $3::jsonb,
+  p_starts => $4, p_ends => $5, p_product_ids => $6::uuid[],
+  p_adopt_unnamed => $7, p_product_pcts => $8::jsonb) as id`;
 
 /** Идэвхтэй, 5ml ба 10ml нь үнэтэй хоёр бараа. */
 async function products(c: Client): Promise<[string, string]> {
@@ -133,8 +138,13 @@ async function main() {
     check("BAD_PCT (95%)", pct?.message === "BAD_PCT", pct?.message);
     const size = await errorOf(c, SAVE, [null, "x", { "7": 10 }, null, ends, [a], false]);
     check("BAD_PCT (7ml)", size?.message === "BAD_PCT", size?.message);
+    // 0204: ерөнхий хувь хоосон байж болно — тусдаа хувьгүй бараа 16.5-аар.
     const none = await errorOf(c, SAVE, [null, "x", {}, null, ends, [a], false]);
-    check("BAD_PCT (хоосон)", none?.message === "BAD_PCT", none?.message);
+    check(
+      "хоосон хувь → PRODUCT_WITHOUT_DISCOUNT",
+      none?.message === "PRODUCT_WITHOUT_DISCOUNT",
+      none?.message,
+    );
   });
 
   await scenario(c, "16.3: өөр дуусаагүй хямдралд байгаа бараа", async () => {
@@ -245,6 +255,88 @@ async function main() {
         where sale_id is null and sale_price is not null`,
     );
     check("нэргүй мөр үлдээгүй", left.rows[0].n === 0, left.rows[0]);
+  });
+
+  await scenario(c, "0204: бараа бүрийн тусдаа хувь", async () => {
+    const [a, b] = await products(c);
+    const round = (price: number, pct: number) =>
+      Math.min(price, Math.round((price * (100 - pct)) / 100 / 100) * 100);
+
+    // a: ерөнхий (5ml 10%, 10ml 10%); b: тусдаа (5ml 40%, 10ml хоосон).
+    const r = await c.query<{ id: string }>(SAVE_PP, [
+      null, "Тусдаа", { "5": 10, "10": 10 }, null, ends, [a, b], false,
+      { [b]: { "5": 40 } },
+    ]);
+    const id = r.rows[0].id;
+    const a5 = await variant(c, a, 5);
+    check("a 5ml ерөнхий 10%", a5.sale_price === round(a5.price, 10), a5);
+    const b5 = await variant(c, b, 5);
+    check("b 5ml тусдаа 40%", b5.sale_price === round(b5.price, 40), b5);
+    const b10 = await variant(c, b, 10);
+    check(
+      "b 10ml ерөнхийгөөс удамшихгүй",
+      b10.sale_price === null && b10.sale_id === null,
+      b10,
+    );
+    const s = await c.query(`select product_pcts from sales where id = $1`, [id]);
+    check(
+      "product_pcts хадгалагдсан",
+      JSON.stringify(s.rows[0]?.product_pcts) === JSON.stringify({ [b]: { "5": 40 } }),
+      s.rows[0],
+    );
+
+    // Засах: b-ийн тусдаа хувийг арилгавал ерөнхий рүү (10ml ч хямдарна).
+    await c.query(SAVE_PP, [
+      id, "Тусдаа", { "5": 10, "10": 10 }, null, ends, [a, b], false, {},
+    ]);
+    const b10b = await variant(c, b, 10);
+    check("тусдаа хувь арилсан → ерөнхий", b10b.sale_price === round(b10b.price, 10), b10b);
+
+    // Ерөнхий хувьгүй, бүх бараа тусдаа хувьтай.
+    await c.query(SAVE_PP, [
+      id, "Тусдаа", {}, null, ends, [a, b], false,
+      { [a]: { "10": 20 }, [b]: { "5": 15 } },
+    ]);
+    const a5c = await variant(c, a, 5);
+    check("a 5ml (тусдаа хувьд байхгүй) → энгийн", a5c.sale_price === null && a5c.sale_id === null, a5c);
+    const a10c = await variant(c, a, 10);
+    check("a 10ml 20%", a10c.sale_price === round(a10c.price, 20), a10c);
+  });
+
+  await scenario(c, "0204: тусдаа хувийн шалгалт", async () => {
+    const [a, b] = await products(c);
+    const foreign = await errorOf(c, SAVE_PP, [
+      null, "x", { "5": 10 }, null, ends, [a], false, { [b]: { "5": 10 } },
+    ]);
+    check("сонгоогүй бараа → BAD_PCT", foreign?.message === "BAD_PCT", foreign?.message);
+    const empty = await errorOf(c, SAVE_PP, [
+      null, "x", { "5": 10 }, null, ends, [a], false, { [a]: {} },
+    ]);
+    check("хоосон тусдаа хувь → BAD_PCT", empty?.message === "BAD_PCT", empty?.message);
+    const high = await errorOf(c, SAVE_PP, [
+      null, "x", { "5": 10 }, null, ends, [a], false, { [a]: { "5": 95 } },
+    ]);
+    check("95% → BAD_PCT", high?.message === "BAD_PCT", high?.message);
+    const frac = await errorOf(c, SAVE_PP, [
+      null, "x", { "5": 10 }, null, ends, [a], false, { [a]: { "5": 10.5 } },
+    ]);
+    check("10.5% → BAD_PCT", frac?.message === "BAD_PCT", frac?.message);
+    const upper = await errorOf(c, SAVE_PP, [
+      null, "x", { "5": 10 }, null, ends, [a], false,
+      { [a.toUpperCase()]: { "5": 30 } },
+    ]);
+    check("том үсэгтэй uuid түлхүүр зөв", upper === null, upper?.message);
+  });
+
+  await scenario(c, "0204: давхцал бараагаар хэвээр (тусдаа хувьтай ч)", async () => {
+    const [a] = await products(c);
+    await c.query(SAVE_PP, [
+      null, "Эхний", { "5": 10 }, null, ends, [a], false, { [a]: { "10": 30 } },
+    ]);
+    const e = await errorOf(c, SAVE_PP, [
+      null, "Дараах", { "5": 20 }, null, ends, [a], false, {},
+    ]);
+    check("SALE_CONFLICT", e?.message === "SALE_CONFLICT", e?.message);
   });
 
   await c.end();
