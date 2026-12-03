@@ -37,6 +37,7 @@ const base: SaleEditorInitial = {
   id: null,
   name: "",
   pcts: {},
+  productPcts: {},
   startsOn: "",
   endsOn: "",
   productIds: ["p1", "p2"],
@@ -126,5 +127,88 @@ describe("SaleEditor — арга хэмжээтэй давхцал (0200, сл.
     expect(screen.getByText("— «Black Friday»").className).toContain(
       "text-destructive",
     );
+  });
+});
+
+describe("SaleEditor — бараа бүрийн тусдаа хувь (0204)", () => {
+  it("«Хувь өөрчлөх» → засах, «Хэрэглэх»-ээр батлана, «Ерөнхий хувь руу» буцаана", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    render(
+      <SaleEditor
+        initial={{ ...base, pcts: { "5": 10 } }}
+        products={products}
+        busy={{}}
+      />,
+    );
+    // Сонгоогүй мөрөнд товч байхгүй — зөвхөн p1, p2.
+    const buttons = screen.getAllByRole("button", { name: "Хувь өөрчлөх" });
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[0]);
+    const input = screen.getByRole("spinbutton", { name: "Бараа 1 5ml хувь" });
+    expect(input).toHaveValue(10);
+    await user.clear(input);
+    await user.type(input, "30");
+    // 30000 × 0.7 = 21000 — урьдчилан харагдана.
+    expect(screen.getByText(/21[\s,.']?000/u)).toBeInTheDocument();
+    // Сонголт солигдоогүй.
+    expect(
+      screen.getByRole("checkbox", { name: "Бараа 1 сонгох" }),
+    ).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Хэрэглэх" }));
+    expect(
+      screen.queryByRole("spinbutton", { name: "Бараа 1 5ml хувь" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/21[\s,.']?000/u)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ерөнхий хувь руу" }));
+    expect(screen.queryByText(/21[\s,.']?000/u)).not.toBeInTheDocument();
+  });
+
+  it("бичих зуур алдаа гаргахгүй; бүгд хоосон бол «Хэрэглэх» дээр л алдаа", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    render(
+      <SaleEditor
+        initial={{ ...base, pcts: { "5": 10 } }}
+        products={products}
+        busy={{}}
+      />,
+    );
+    await user.click(
+      screen.getAllByRole("button", { name: "Хувь өөрчлөх" })[0],
+    );
+    await user.clear(
+      screen.getByRole("spinbutton", { name: "Бараа 1 5ml хувь" }),
+    );
+    expect(screen.queryByText(/хувь оруулна уу/u)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Хэрэглэх" }));
+    expect(screen.getByText(/хувь оруулна уу/u)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Болих" }));
+    expect(screen.queryByText(/хувь оруулна уу/u)).not.toBeInTheDocument();
+  });
+
+  it("хадгалсан тусдаа хувь үнээр харагдаж, «Засах»-аар нээгдэнэ", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    render(
+      <SaleEditor
+        initial={{
+          ...base,
+          id: "s1",
+          name: "Март 8",
+          phase: "active",
+          pcts: { "5": 10 },
+          productPcts: { p2: { "5": 40 } },
+        }}
+        products={products}
+        busy={{}}
+      />,
+    );
+    // 30000 × 0.6 = 18000.
+    expect(screen.getByText(/18[\s,.']?000/u)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Засах" }));
+    expect(
+      screen.getByRole("spinbutton", { name: "Бараа 2 5ml хувь" }),
+    ).toHaveValue(40);
   });
 });

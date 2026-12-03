@@ -51,3 +51,11 @@ toast.errorWithActions = (
 /** Удаан үйлдлийн явц; `toast.dismiss(id)`-аар хаана. */
 toast.loading = (description: string) => sonner.loading(description);
 toast.dismiss = (id: string | number) => sonner.dismiss(id);
+
+/** Буцааж болох үйлдлийн мэдэгдэл — «Буцаах» товчтой. */
+toast.undo = (description: string, onUndo: () => void) =>
+  sonner(description, {
+    duration: 8_000,
+    action: { label: "Буцаах", onClick: onUndo },
+    classNames: { actionButton: "!bg-foreground !text-background" },
+  });
