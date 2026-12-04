@@ -1,5 +1,7 @@
 import "server-only";
 import sharp from "sharp";
+import { isCutoutUrl } from "@/lib/packshot";
+import { PACKSHOT_BG } from "./packshot-normalize";
 import { env } from "@/lib/env";
 
 /**
@@ -118,7 +120,17 @@ export async function generateProductImage(
       refUrls.map(async (url) => {
         const refRes = await fetch(url);
         if (!refRes.ok) throw new Error("Лавлах зургийг татаж чадсангүй.");
-        return new Blob([new Uint8Array(await refRes.arrayBuffer())], {
+        const bytes = Buffer.from(await refRes.arrayBuffer());
+        // Тунгалаг cutout-ыг жишиг фон дээр буулгаж илгээнэ: edits нь alpha-г
+        // засах талбай (mask) эсвэл хар фон гэж ойлгож болзошгүй.
+        if (isCutoutUrl(url)) {
+          const png = await sharp(bytes)
+            .flatten({ background: PACKSHOT_BG })
+            .png()
+            .toBuffer();
+          return new Blob([new Uint8Array(png)], { type: "image/png" });
+        }
+        return new Blob([new Uint8Array(bytes)], {
           type: refRes.headers.get("content-type") || "image/png",
         });
       }),
