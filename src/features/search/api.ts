@@ -36,6 +36,8 @@ interface SearchRow {
   title: string;
   subtitle: string | null;
   image_url: string | null;
+  /** 0207 — хуучин сан дээр байхгүй. */
+  image_cutout_url?: string | null;
   price: number | null;
   sold_out: boolean;
   item_count: number | null;
@@ -67,6 +69,7 @@ function toHit(row: SearchRow): SearchHit {
     title: row.title,
     subtitle: row.subtitle,
     imageUrl: row.image_url,
+    cutoutUrl: row.image_cutout_url ?? null,
     price: row.price,
     soldOut: row.sold_out,
     itemCount: row.item_count,

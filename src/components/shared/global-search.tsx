@@ -1,5 +1,6 @@
 "use client";
 
+import { packshotUrl, thumbFitClass } from "@/lib/packshot";
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -95,11 +96,15 @@ function MemberStrip({ urls }: { urls: string[] }) {
 
 function HitThumb({ hit }: { hit: SearchHit }) {
   const Icon = KIND_ICON[hit.kind];
+  const cutoutOn = useFeatureFlag("packshot_cutout");
+  const src = hit.imageUrl
+    ? packshotUrl({ url: hit.imageUrl, cutoutUrl: hit.cutoutUrl }, cutoutOn)
+    : null;
   return (
     <span className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-lg">
-      {hit.imageUrl ? (
+      {src ? (
         <Image
-          src={hit.imageUrl}
+          src={src}
           alt={hit.title}
           fill
           sizes="48px"
@@ -109,7 +114,7 @@ function HitThumb({ hit }: { hit: SearchHit }) {
           className={
             hit.kind === "brand"
               ? "brand-logo object-contain p-1.5"
-              : "object-cover"
+              : thumbFitClass(src)
           }
         />
       ) : (

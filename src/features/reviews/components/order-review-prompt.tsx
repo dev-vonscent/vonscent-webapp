@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { thumbFitClass } from "@/lib/packshot";
 import Image from "next/image";
 import {
   CheckCircle2,
@@ -140,7 +141,7 @@ export function OrderReviewPrompt({
                     alt={i.title}
                     fill
                     sizes="48px"
-                    className="object-cover"
+                    className={thumbFitClass(i.image)}
                   />
                 ) : (
                   <span className="flex h-full items-center justify-center">
