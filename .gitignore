@@ -77,3 +77,6 @@ vitest*.config.*.timestamp-*.mjs
 
 # Kiro IDE
 .kiro/
+
+# Барааны cutout PNG (scripts/cutout-products.py) — локал, dev/prod хоёуланд дахин ашиглана
+/.cutouts/

@@ -10,6 +10,7 @@ import Thumbnails from "yet-another-react-lightbox/plugins/thumbnails";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/thumbnails.css";
 import { cn } from "@/lib/utils";
+import { useFeatureFlag } from "@/components/feature-flags";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import type { ProductImage } from "@/lib/types";
 import { GALLERY_AUTOPLAY } from "./gallery-autoplay";
@@ -40,6 +41,12 @@ export function ProductGallery({
   bleed?: boolean;
 }) {
   const many = images.length > 1;
+  // Туг `packshot_cutout`: cutout-тай зургийг (үндсэн зураг) тунгалаг сав +
+  // `bg-packshot` фоноор. `img.url` нь таних түлхүүр хэвээр (`focus`).
+  const cutoutOn = useFeatureFlag("packshot_cutout");
+  const srcOf = (img: ProductImage) => (cutoutOn && img.cutoutUrl) || img.url;
+  const isCutout = (img: ProductImage) => cutoutOn && !!img.cutoutUrl;
+  const anyCutout = images.some(isCutout);
   const reducedMotion = usePrefersReducedMotion();
   // Санаатай сонголтын дараа autoplay-г plugin-ээр нь хасна: `stop()` хангалтгүй,
   // учир нь plugin дараагийн mouseleave / focusout, эсвэл resize-ийн reInit
@@ -131,7 +138,7 @@ export function ProductGallery({
                 className="relative aspect-4/5 min-w-0 flex-[0_0_100%] cursor-zoom-in bg-none sm:aspect-square"
               >
                 <Image
-                  src={img.url}
+                  src={srcOf(img)}
                   alt={img.alt || `${name} ${i + 1}`}
                   fill
                   priority={i === 0}
@@ -139,7 +146,11 @@ export function ProductGallery({
                   // Савны зураг дөрвөлжин — утасны 4:5 слайдад cover нь хоёр
                   // талыг нь тайрдаг тул бүтнээр, зургийнхаа цагаан дэвсгэр дээр.
                   className={
-                    img.contain ? "bg-white object-contain" : "object-cover"
+                    isCutout(img)
+                      ? "bg-packshot object-contain"
+                      : img.contain
+                        ? "bg-white object-contain"
+                        : "object-cover"
                   }
                 />
               </button>
@@ -197,11 +208,13 @@ export function ProductGallery({
               aria-current={i === active ? "true" : undefined}
             >
               <Image
-                src={img.url}
+                src={srcOf(img)}
                 alt={img.alt || `${name} ${i + 1}`}
                 fill
                 sizes="80px"
-                className="object-cover"
+                className={
+                  isCutout(img) ? "bg-packshot object-contain" : "object-cover"
+                }
               />
             </button>
           ))}
@@ -213,9 +226,12 @@ export function ProductGallery({
         close={() => setLightboxAt(null)}
         index={lightboxAt ?? 0}
         slides={images.map((img, i) => ({
-          src: img.url,
+          src: srcOf(img),
           alt: img.alt || `${name} ${i + 1}`,
         }))}
+        // Тунгалаг сав хар фон дээр (ялангуяа хар шил) уусдаг тул картын фон
+        // (globals.css `.yarl-packshot`).
+        className={anyCutout ? "yarl-packshot" : undefined}
         plugins={many ? [Zoom, Thumbnails] : [Zoom]}
         carousel={{ finite: !many }}
         render={

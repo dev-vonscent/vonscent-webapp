@@ -37,6 +37,7 @@ import { settleExpiredOrders } from "@/features/account/settle-expired";
 import { EmptyState } from "@/components/shared/empty-state";
 import { reviewPointsOf } from "@/lib/loyalty";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { packshotUrl } from "@/lib/packshot";
 import type { ReviewRejectReason, ReviewStatus } from "@/lib/constants";
 import {
   OrderReviewPrompt,
@@ -156,6 +157,8 @@ export default async function OrderDetailPage({
   ] as string[];
   const products = await getProductsByIds(productIds);
   const byId = new Map(products.map((p) => [p.id, p]));
+  // Туг `packshot_cutout`: дахин захиалах (сагс) ба сэтгэгдлийн зураг cutout.
+  const cutoutOn = await isFeatureEnabled("packshot_cutout");
 
   // Нэмэлт барааны мөр (0146) дахин захиалахад орохгүй — хувилбар, үнэ нь
   // сагсанд тусдаа урсгалтай.
@@ -179,7 +182,7 @@ export default async function OrderDetailPage({
         variantId: i.variant_id as string,
         ml: i.ml,
         unitPrice: i.unit_price,
-        image: p?.image?.url ?? null,
+        image: packshotUrl(p?.image, cutoutOn),
         qty: i.qty,
       };
     })
@@ -323,7 +326,7 @@ export default async function OrderDetailPage({
           return withStatus(`p:${pid}`, {
             href: `/products/${p.slug}`,
             title: `${line.brand} ${line.product_name}`,
-            image: p.image?.url ?? null,
+            image: packshotUrl(p.image, cutoutOn),
           });
         }),
         // Идэвхгүй/устсан багц уншигдахгүй — сэтгэгдлийн хуудасгүй тул алгасна.

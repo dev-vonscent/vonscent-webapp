@@ -81,6 +81,8 @@ interface DbImage {
   sort_order: number;
   /** 0049 — the admin's storefront selection within the gallery. */
   is_visible: boolean;
+  /** 0206 — тунгалаг фонтой хувилбар (туг `packshot_cutout`). */
+  cutout_url?: string | null;
 }
 interface DbInventory {
   on_hand_ml: number;
@@ -135,7 +137,7 @@ const SELECT = `
   origin_country, release_year, bottle_ml,
   rating_avg, rating_count, is_featured, created_at, launched_at,
   status, coming_soon_note,
-  product_images ( url, alt, sort_order, is_visible ),
+  product_images ( url, alt, sort_order, is_visible, cutout_url ),
   product_variants ( id, ml, price, sale_price, sale_starts_at, sale_ends_at, is_active, variant_price, variant_sale_label ),
   inventory ( on_hand_ml, reserved_ml, is_sold_out ),
   product_tags ( tags ( slug, kind ) )
@@ -171,6 +173,7 @@ export function mapProduct(
       url: i.url,
       alt: i.alt ?? row.name,
       contain: BOTTLE_IMAGE_URL_RE.test(i.url),
+      cutoutUrl: i.cutout_url ?? null,
     }));
 
   const inv = Array.isArray(row.inventory) ? row.inventory[0] : row.inventory;
@@ -554,6 +557,8 @@ interface CatalogRow {
   seasons: Season[] | null;
   image_url: string | null;
   image_alt: string | null;
+  /** 0206 — хуучин сан дээр байхгүй. */
+  image_cutout_url?: string | null;
   starting_price: number;
   starting_base_price: number;
   tags: TagKind[] | null;
@@ -575,7 +580,11 @@ function fromCatalogRow(r: Omit<CatalogRow, "total">): ProductListItem {
     scentFamilies: r.scent_families ?? [],
     seasons: r.seasons ?? [],
     image: r.image_url
-      ? { url: r.image_url, alt: r.image_alt ?? r.name }
+      ? {
+          url: r.image_url,
+          alt: r.image_alt ?? r.name,
+          cutoutUrl: r.image_cutout_url ?? null,
+        }
       : null,
     startingPrice: r.starting_price,
     startingBasePrice: r.starting_base_price,

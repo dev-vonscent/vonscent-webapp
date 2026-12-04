@@ -1,5 +1,6 @@
 "use client";
 
+import { thumbFitClass } from "@/lib/packshot";
 import * as React from "react";
 import Image from "next/image";
 import { Minus, Plus, Trash2 } from "lucide-react";
@@ -288,7 +289,7 @@ function EditorBody({
               alt={line.name}
               fill
               sizes="64px"
-              className="object-cover"
+              className={thumbFitClass(line.image)}
             />
           )}
         </div>

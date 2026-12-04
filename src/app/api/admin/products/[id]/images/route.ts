@@ -48,7 +48,7 @@ export async function GET(
 
   const { data } = await g.supabase
     .from("product_images")
-    .select("id, url, alt, sort_order, is_visible")
+    .select("id, url, alt, sort_order, is_visible, cutout_url")
     .eq("product_id", id)
     .order("sort_order", { ascending: true });
 
@@ -60,6 +60,7 @@ export async function GET(
             url: string;
             alt: string | null;
             is_visible: boolean;
+            cutout_url: string | null;
           }[]
         | null) ?? []
     ).map((r) => ({
@@ -67,6 +68,7 @@ export async function GET(
       url: r.url,
       alt: r.alt ?? "",
       visible: r.is_visible,
+      cutoutUrl: r.cutout_url,
     })),
   });
 }

@@ -58,10 +58,10 @@ const isBusy = (s: GenStatus) => s === "pending" || s === "generating";
  */
 const GENERATORS = [
   {
-    kind: "packshot" as const,
+    kind: "cutout" as const,
     title: "Үндсэн зураг",
     description:
-      "Лавлах савыг дэлгүүрийн жишиг цайвар саарал дэвсгэр дээр, бүх бараатай ижил хэмжээ, гэрэлтүүлэг, сүүдэртэйгээр буулгана.",
+      "Лавлах савыг фоноос нь салгаж (сүүдэргүй), бүх бараатай ижил хэмжээ, байрлалд тавина. Карт дээр жишиг саарал фонтой харагдана.",
   },
   {
     kind: "notes" as const,
@@ -113,7 +113,7 @@ export function ProductImageStudio({
   const [status, setStatus] = React.useState<GenStatus>(initialStatus);
   const [genError, setGenError] = React.useState<string | null>(initialError);
   /**
-   * Аль генератор яг одоо ажиллаж байна вэ (`packshot` / `notes`).
+   * Аль генератор яг одоо ажиллаж байна вэ (`cutout` / `notes`).
    *
    * Ганц `busy` туг байсан нь хоёр картыг зэрэг түгждэг байв: нэгийг нь
    * дарахад нөгөө нь ч «Үүсгэж байна…» болж, хоёрдугаарыг эхлүүлэх боломжгүй.
@@ -268,7 +268,7 @@ export function ProductImageStudio({
   }
 
   /**
-   * Хоёр үндсэн зургийн аль нэгийг үүсгэнэ (packshot / үнэрийн нот).
+   * Хоёр үндсэн зургийн аль нэгийг үүсгэнэ (cutout / үнэрийн нот).
    *
    * Prompt-ыг сервер өөрөө барина — энэ нь шинэ бараа үүсгэх үед автоматаар
    * ажилладаг яг тэр хоёр шат. Чөлөөт заавраар засах нь галерейн зураг дээр
@@ -301,7 +301,7 @@ export function ProductImageStudio({
     setBottleBusy(false);
   }
 
-  async function generate(kind: "packshot" | "notes") {
+  async function generate(kind: "cutout" | "notes") {
     if (!productId || running.includes(kind)) return;
     setRunning((r) => [...r, kind]);
     setNote(null);

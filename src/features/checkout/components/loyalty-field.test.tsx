@@ -63,8 +63,6 @@ describe("LoyaltyField", () => {
     // 2₮ per point: 500₮ costs 250 points and leaves 990 of 1,240. Хоёр тоо
     // ялгаатай болох тул нэгжээ хэлэх ёстой — `₮` эргэж ирнэ.
     setup({ value: 500, redeemRate: 2 });
-    expect(
-      screen.getByText("250 оноо зарцуулж, 990 үлдэнэ."),
-    ).toBeTruthy();
+    expect(screen.getByText("250 оноо зарцуулж, 990 үлдэнэ.")).toBeTruthy();
   });
 });

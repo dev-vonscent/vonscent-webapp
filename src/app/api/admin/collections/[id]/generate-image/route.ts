@@ -74,12 +74,13 @@ export async function POST(
 
   const { data: imageRows } = await supabase
     .from("product_images")
-    .select("product_id, url, is_visible, sort_order")
+    .select("product_id, url, cutout_url, is_visible, sort_order")
     .in("product_id", productIds.length ? productIds : [id])
     .order("sort_order", { ascending: true });
   const images = (imageRows ?? []) as {
     product_id: string;
     url: string;
+    cutout_url: string | null;
     is_visible: boolean;
   }[];
 
@@ -89,9 +90,14 @@ export async function POST(
   const missing: string[] = [];
   for (const item of items) {
     const own = images.filter((r) => r.product_id === item.product_id);
+    const main = own.find((r) => r.is_visible) ?? own[0];
+    // Cutout байвал түүнийг: бүх гишүүн ижил масштаб (`normalizePackshot`),
+    // цэвэр фон, ижил өнцөгтэй тул загвар савыг сунгаж/шахаж тааруулахгүй.
+    // Хуучин packshot-ын хэмжээ бараа бүрд өөр байсан (prod-ийн Valentino).
     const url =
-      (own.find((r) => r.is_visible) ?? own[0])?.url ??
-      item.products?.reference_image_url ??
+      main?.cutout_url ||
+      main?.url ||
+      item.products?.reference_image_url ||
       null;
     const name = item.products?.name ?? item.product_id;
     if (url) members.push({ brand: item.products?.brand ?? null, name, url });
