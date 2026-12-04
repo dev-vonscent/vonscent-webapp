@@ -20,6 +20,9 @@ import { DigitInput } from "@/components/ui/digit-input";
 import { createClient } from "@/lib/supabase/browser";
 import { toast } from "@/lib/toast";
 import { useVerifyMn } from "@/features/auth/use-verify-mn";
+import { useSmsOtp } from "@/features/auth/use-sms-otp";
+import { OtpCodeStep } from "@/features/auth/components/otp-code-step";
+import { useFeatureFlag } from "@/components/feature-flags";
 import {
   SmsHelp,
   SmsSendInstruction,
@@ -115,8 +118,14 @@ function enterSite(next: string) {
 }
 
 /**
- * Утас + 4 оронтой passcode-той нэвтрэлт (verify.mn MO-SMS дээр суурилсан).
+ * Утас + 4 оронтой passcode-той нэвтрэлт.
  * register/forgot: дугаар баталгаажуулах → passcode тохируулах хоёр алхам.
+ *
+ * Баталгаажуулалт хоёр замтай (docs/planning/sms-otp-wesend-plan.md):
+ * - туг `sms_otp` асаалттай: бид 6 оронтой код илгээнэ (WeSend);
+ * - хаалттай, эсвэл WeSend-д асуудал гарвал (fallback): хэрэглэгч өөрөө
+ *   144773 руу SMS илгээнэ (verify.mn MO-SMS).
+ * Хоёулаа эцэст нь нэг `sessionId` өгч, register/reset нь ялгаагүй.
  */
 export function PhoneAuthForm({
   mode,
@@ -156,6 +165,44 @@ export function PhoneAuthForm({
   const passcode2Ref = React.useRef<HTMLInputElement>(null);
 
   const verify = useVerifyMn();
+  const otp = useSmsOtp();
+  const otpEnabled = useFeatureFlag("sms_otp");
+  // WeSend ажиллахгүй үед энэ хуудсанд verify.mn руу бүрмөсөн шилжинэ.
+  const [legacy, setLegacy] = React.useState(false);
+  const smsOtp = otpEnabled && !legacy;
+  const intent = mode === "register" ? "register" : "reset";
+
+  // WeSend-ийн талын асуудал → хэрэглэгчийг зогсоохгүй, verify.mn-ээр.
+  React.useEffect(() => {
+    if (otp.stage !== "fallback") return;
+    setLegacy(true);
+    otp.reset();
+    toast(
+      "Одоогоор код илгээх боломжгүй байна — SMS илгээх аргаар баталгаажуулна уу.",
+    );
+    verify.start(phone, intent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fallback-ийн мөчид нэг удаа
+  }, [otp.stage]);
+
+  const isVerified = smsOtp
+    ? otp.stage === "verified"
+    : verify.stage === "verified";
+  const verifiedSessionId = smsOtp ? otp.sessionId : verify.session?.sessionId;
+  const otpCodeStep =
+    smsOtp &&
+    otp.sessionId !== null &&
+    (otp.stage === "code" ||
+      otp.stage === "checking" ||
+      otp.stage === "sending");
+  const waitingStep = !smsOtp && verify.stage === "waiting";
+  const inStep2 = otpCodeStep || waitingStep;
+
+  const { reset: resetVerifyMn } = verify;
+  const { reset: resetOtp } = otp;
+  const resetVerification = React.useCallback(() => {
+    resetVerifyMn();
+    resetOtp();
+  }, [resetVerifyMn, resetOtp]);
 
   // Баталгаажуулалтын алдаа, хугацаа дуусахыг toast-оор мэдэгдэнэ.
   React.useEffect(() => {
@@ -222,7 +269,7 @@ export function PhoneAuthForm({
       setPasscode2("");
       return;
     }
-    if (!verify.session) return;
+    if (!verifiedSessionId) return;
     if (loading || leaving) return;
     setLoading(true);
     try {
@@ -234,7 +281,7 @@ export function PhoneAuthForm({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            sessionId: verify.session.sessionId,
+            sessionId: verifiedSessionId,
             passcode,
             ...(mode === "register" ? { fullName } : {}),
           }),
@@ -256,7 +303,7 @@ export function PhoneAuthForm({
         toast.error(
           "Баталгаажуулалт хүчингүй боллоо. Дахин баталгаажуулна уу.",
         );
-        verify.reset();
+        resetVerification();
       } else {
         toast.error("Алдаа гарлаа. Дахин оролдоно уу.");
       }
@@ -307,8 +354,7 @@ export function PhoneAuthForm({
     ? (/body=(\d+)/u.exec(verify.session.smsUri)?.[1] ?? "")
     : "";
 
-  const step =
-    verify.stage === "verified" ? 3 : verify.stage === "waiting" ? 2 : 1;
+  const step = isVerified ? 3 : inStep2 ? 2 : 1;
 
   return (
     <div className="space-y-7 sm:space-y-5">
@@ -320,8 +366,7 @@ export function PhoneAuthForm({
 
       {/* SMS хүлээх / нууц код тохируулах дэлгэцүүд өөрийн агуулгаараа
           ойлгомжтой — том гарчгийг зөвхөн эхний алхамд харуулна. */}
-      {(mode === "login" ||
-        (verify.stage !== "waiting" && verify.stage !== "verified")) && (
+      {(mode === "login" || (!inStep2 && !isVerified)) && (
         <Reveal delay={0} className="text-center">
           <h1 className="font-serif text-3xl font-semibold tracking-tight">
             {copy.title}
@@ -390,7 +435,7 @@ export function PhoneAuthForm({
             </LoadingButton>
           </Reveal>
         </form>
-      ) : verify.stage === "verified" ? (
+      ) : isVerified ? (
         /* Алхам 2 — дугаар баталгаажсан, passcode тохируулна */
         <form onSubmit={submitPasscode} className="space-y-6">
           <div className="animate-fade-up space-y-6">
@@ -446,7 +491,7 @@ export function PhoneAuthForm({
               variant="ghost"
               className="text-muted-foreground hover:text-foreground h-10 w-full rounded-xl text-[13px] font-normal"
               onClick={() => {
-                verify.reset();
+                resetVerification();
                 router.push(withNext("/login"));
               }}
             >
@@ -454,7 +499,31 @@ export function PhoneAuthForm({
             </Button>
           </div>
         </form>
-      ) : verify.stage === "waiting" && verify.session ? (
+      ) : otpCodeStep ? (
+        /* Алхам 2 — SMS-ээр ирсэн кодоо оруулна (WeSend) */
+        <OtpCodeStep
+          phone={phone}
+          otp={otp}
+          onResend={() => otp.send(phone, intent)}
+          onChangePhone={() => otp.reset()}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-muted-foreground hover:text-foreground h-10 w-full rounded-xl text-[13px] font-normal"
+                onClick={() => {
+                  resetVerification();
+                  router.push(withNext("/login"));
+                }}
+              >
+                Болих
+              </Button>
+              <SmsHelp contact={helpContact} />
+            </>
+          }
+        />
+      ) : waitingStep && verify.session ? (
         /* Алхам 2 — SMS хүлээж байна */
         <div className="animate-fade-up space-y-4">
           <button
@@ -519,12 +588,7 @@ export function PhoneAuthForm({
                 type="button"
                 variant="outline"
                 className="ring-foreground/15 h-11 flex-1 rounded-xl ring-1"
-                onClick={() =>
-                  verify.start(
-                    phone,
-                    mode === "register" ? "register" : "reset",
-                  )
-                }
+                onClick={() => verify.start(phone, intent)}
               >
                 <RotateCw className="size-4" /> Дахин илгээх
               </Button>
@@ -543,7 +607,8 @@ export function PhoneAuthForm({
               document.getElementById("name")?.focus();
               return;
             }
-            verify.start(phone, mode === "register" ? "register" : "reset");
+            if (smsOtp) otp.send(phone, intent);
+            else verify.start(phone, intent);
           }}
           noValidate
           className="space-y-6"
@@ -586,10 +651,14 @@ export function PhoneAuthForm({
             <LoadingButton
               type="submit"
               className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl tracking-wide transition-transform active:scale-[0.98]"
-              loading={verify.stage === "starting"}
+              loading={
+                smsOtp ? otp.stage === "sending" : verify.stage === "starting"
+              }
               disabled={!validPhone}
             >
-              {verify.stage === "expired" ? (
+              {smsOtp ? (
+                "Код авах"
+              ) : verify.stage === "expired" ? (
                 <>
                   <RotateCw className="size-4" /> Дахин баталгаажуулах
                 </>
@@ -651,8 +720,7 @@ export function PhoneAuthForm({
       )}
 
       {/* SMS хүлээх/нууц код алхамд өөрийн гарцууд бий — доод линк илүүц. */}
-      {(mode === "login" ||
-        (verify.stage !== "waiting" && verify.stage !== "verified")) && (
+      {(mode === "login" || (!inStep2 && !isVerified)) && (
         <Reveal delay={240}>
           <p className="text-muted-foreground text-center text-sm">
             {mode === "login" ? (

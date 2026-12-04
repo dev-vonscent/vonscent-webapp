@@ -6,16 +6,31 @@ import {
   PASSCODE_RE,
   checkLoginAttempts,
   clearLoginAttempts,
+  consumeVerifiedSession,
   derivePassword,
   isPhoneEmail,
   phoneEmail,
   recordFailedLogin,
 } from "@/lib/auth/phone";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
-const schema = z.object({
-  current: z.string().regex(PASSCODE_RE),
-  next: z.string().regex(PASSCODE_RE),
-});
+/**
+ * Хоёр хувилбар:
+ * - `{ current, next }` — одоогийн кодоор (үргэлж ажиллана; туг хаалттай үед
+ *   цорын ганц, мөн хуучин кэшлэгдсэн JS-ийн зам).
+ * - `{ sessionId, next }` — өөрийн дугаар руу ирсэн SMS кодоор баталгаажсан
+ *   сесс (туг `sms_otp`): одоогийн кодоо мартсан хүн ч солино.
+ */
+const schema = z.union([
+  z.object({
+    current: z.string().regex(PASSCODE_RE),
+    next: z.string().regex(PASSCODE_RE),
+  }),
+  z.object({
+    sessionId: z.string().min(1).max(128),
+    next: z.string().regex(PASSCODE_RE),
+  }),
+]);
 
 /**
  * Change the 4-digit passcode from inside the profile. Requires the current
@@ -29,7 +44,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "INVALID" }, { status: 400 });
   }
-  const { current, next } = parsed.data;
+  const { next } = parsed.data;
 
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ error: "NO_DB" }, { status: 500 });
@@ -42,23 +57,38 @@ export async function POST(req: Request) {
   }
   const phone = user.email!.split("@")[0];
 
-  const gate = await checkLoginAttempts(phone);
-  if (!gate.ok) {
-    return NextResponse.json(
-      { error: "LOCKED", minutes: gate.lockedForMinutes },
-      { status: 429 },
-    );
-  }
+  if ("sessionId" in parsed.data) {
+    if (!(await isFeatureEnabled("sms_otp"))) {
+      return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    }
+    // Сесс нь ЭНЭ хэрэглэгчийн утсаар баталгаажсан байх ёстой — өөр дугаарын
+    // кодоор хүний данс солихоос.
+    const session = await consumeVerifiedSession(parsed.data.sessionId, {
+      intent: "change_passcode",
+      phone,
+    });
+    if (!session.ok) {
+      return NextResponse.json({ error: "NOT_VERIFIED" }, { status: 400 });
+    }
+  } else {
+    const gate = await checkLoginAttempts(phone);
+    if (!gate.ok) {
+      return NextResponse.json(
+        { error: "LOCKED", minutes: gate.lockedForMinutes },
+        { status: 429 },
+      );
+    }
 
-  // Verify the current passcode by signing in with it — the only way
-  // Supabase lets us check a password. It re-signs the same session.
-  const { error: verifyError } = await supabase.auth.signInWithPassword({
-    email: phoneEmail(phone),
-    password: derivePassword(current),
-  });
-  if (verifyError) {
-    await recordFailedLogin(phone);
-    return NextResponse.json({ error: "WRONG_PASSCODE" }, { status: 401 });
+    // Verify the current passcode by signing in with it — the only way
+    // Supabase lets us check a password. It re-signs the same session.
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email: phoneEmail(phone),
+      password: derivePassword(parsed.data.current),
+    });
+    if (verifyError) {
+      await recordFailedLogin(phone);
+      return NextResponse.json({ error: "WRONG_PASSCODE" }, { status: 401 });
+    }
   }
 
   const admin = createAdminClient();

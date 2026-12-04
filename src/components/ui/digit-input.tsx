@@ -26,8 +26,9 @@ export interface DigitInputProps {
   /**
    * Хөтчийн автобөглөлт. Өгөгдмөл `off` — нууц код, OTP. Утасны дугаарт
    * `tel-national`: iOS/Android хэрэглэгчийн өөрийн дугаарыг санал болгоно.
+   * `one-time-code`: SMS-ээр ирсэн кодыг гарын дээр санал болгоно (iOS/Android).
    */
-  autoComplete?: "off" | "tel-national";
+  autoComplete?: "off" | "tel-national" | "one-time-code";
 }
 
 export const DigitInput = React.forwardRef<HTMLInputElement, DigitInputProps>(

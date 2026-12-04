@@ -412,7 +412,11 @@ export default function ProfilePage() {
         onAvatarChange={setAvatar}
         onPhoneVerified={() => setPhoneVerified(true)}
       />
-      <PasscodeDialog open={passcodeOpen} onOpenChange={setPasscodeOpen} />
+      <PasscodeDialog
+        open={passcodeOpen}
+        onOpenChange={setPasscodeOpen}
+        phone={phone}
+      />
     </div>
   );
 }
