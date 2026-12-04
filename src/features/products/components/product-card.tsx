@@ -41,11 +41,13 @@ export function ProductCard({
     : status && CARD_STATUS_LABEL[status];
   return (
     <div className="group relative flex flex-col">
+      {/* Cutout карт (туг packshot_cutout, `data-cutout`) hover-т сүүдэргүй —
+          сав өөрөө өргөгддөг. */}
       {/* touch-callout: iOS дээр удаан дарахад зургийг preview болгож
           харлуулдаг — гүйлгэх гэж хуруугаа тавихад ч идэвхждэг байв. */}
       <Link
         href={`/products/${product.slug}`}
-        className="group-hover:shadow-lift relative isolate aspect-4/5 overflow-hidden rounded-2xl bg-none transition-all duration-300 [-webkit-touch-callout:none]"
+        className="group-hover:shadow-lift relative isolate aspect-4/5 overflow-hidden rounded-2xl bg-none transition-all duration-300 [-webkit-touch-callout:none] has-data-cutout:shadow-none!"
       >
         {product.image && (
           <ProductCardImage
