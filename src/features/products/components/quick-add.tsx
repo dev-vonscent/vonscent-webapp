@@ -1,5 +1,7 @@
 "use client";
 
+import { packshotUrl, thumbFitClass } from "@/lib/packshot";
+import { useFeatureFlag } from "@/components/feature-flags";
 import * as React from "react";
 import Image from "next/image";
 import { ShoppingCart, Minus, Plus } from "lucide-react";
@@ -46,6 +48,7 @@ export function QuickAdd({
   const [added, setAdded] = React.useState(false);
 
   const add = useCart((s) => s.add);
+  const cutoutOn = useFeatureFlag("packshot_cutout");
   const cartItems = useCart((s) => s.items);
   const cartCollections = useCart((s) => s.collections);
 
@@ -110,7 +113,7 @@ export function QuickAdd({
         unitPrice: selected.price,
         basePrice: selected.basePrice,
         saleLabel: selected.saleLabel ?? null,
-        image: detail.image?.url ?? null,
+        image: packshotUrl(detail.image, cutoutOn),
       },
       qty,
     );
@@ -151,11 +154,11 @@ export function QuickAdd({
           <div className={QUICK_ADD_THUMB}>
             {product.image && (
               <Image
-                src={product.image.url}
+                src={packshotUrl(product.image, cutoutOn)!}
                 alt={product.image.alt || product.name}
                 fill
                 sizes={QUICK_ADD_THUMB_SIZES}
-                className="object-cover"
+                className={thumbFitClass(packshotUrl(product.image, cutoutOn))}
               />
             )}
           </div>

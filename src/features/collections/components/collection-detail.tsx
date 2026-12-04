@@ -1,5 +1,6 @@
 "use client";
 
+import { packshotUrl, thumbFitClass } from "@/lib/packshot";
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -32,6 +33,7 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
   // Арга хэмжээний тоолуур туг `sale_event_bundles`-ийн ард (server ч
   // хаалттай үед `event` өгөхгүй — энд давхар хаана).
   const bundlesOn = useFeatureFlag("sale_event_bundles");
+  const cutoutOn = useFeatureFlag("packshot_cutout");
   const [added, setAdded] = React.useState(false);
 
   const addCollection = useCart((s) => s.addCollection);
@@ -143,11 +145,11 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
               <div className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-md">
                 {m.image && (
                   <Image
-                    src={m.image.url}
+                    src={packshotUrl(m.image, cutoutOn)!}
                     alt={m.image.alt || m.name}
                     fill
                     sizes="48px"
-                    className="object-cover"
+                    className={thumbFitClass(packshotUrl(m.image, cutoutOn))}
                   />
                 )}
               </div>

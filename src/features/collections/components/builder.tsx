@@ -1,5 +1,7 @@
 "use client";
 
+import { packshotUrl, thumbFitClass } from "@/lib/packshot";
+import { useFeatureFlag } from "@/components/feature-flags";
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -66,6 +68,7 @@ function BuilderInner({
 }) {
   const router = useRouter();
   const addCollection = useCart((s) => s.addCollection);
+  const cutoutOn = useFeatureFlag("packshot_cutout");
 
   const [ml, setMl] = React.useState<number>(DEFAULT_BUNDLE_ML);
   // Сонгосон барааг ID-гаар нь биш, БҮТНЭЭР нь санана. Шүүлт эсвэл хуудас
@@ -148,7 +151,7 @@ function BuilderInner({
       type: "custom",
       slug: "custom",
       name: name.trim() || "Миний багц",
-      image: first?.image?.url ?? null,
+      image: packshotUrl(first?.image, cutoutOn),
       discountPct: settings.customDiscountPct,
       ml,
       members: availableSelected.map((p) => ({
@@ -157,7 +160,7 @@ function BuilderInner({
         slug: p.slug,
         name: p.name,
         brand: p.brand,
-        image: p.image?.url ?? null,
+        image: packshotUrl(p.image, cutoutOn),
         price: memberUnitPrice(p.variantByMl[ml]),
       })),
       unitPrice: price,
@@ -315,12 +318,12 @@ function BuilderInner({
                   >
                     {p.image && (
                       <Image
-                        src={p.image.url}
+                        src={packshotUrl(p.image, cutoutOn)!}
                         alt={p.name}
                         fill
                         sizes="64px"
                         className={cn(
-                          "object-cover",
+                          thumbFitClass(packshotUrl(p.image, cutoutOn)),
                           bad && "opacity-40 grayscale",
                         )}
                       />
@@ -478,12 +481,12 @@ function BuilderInner({
                     >
                       {p.image && (
                         <Image
-                          src={p.image.url}
+                          src={packshotUrl(p.image, cutoutOn)!}
                           alt={p.image.alt || p.name}
                           fill
                           sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
                           className={cn(
-                            "object-cover",
+                            thumbFitClass(packshotUrl(p.image, cutoutOn)),
                             !stock && "opacity-40 grayscale",
                           )}
                         />
