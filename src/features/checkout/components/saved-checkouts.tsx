@@ -1,5 +1,6 @@
 "use client";
 
+import { thumbFitClass } from "@/lib/packshot";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -155,7 +156,7 @@ function SavedCard({
                   alt={l.name}
                   fill
                   sizes="56px"
-                  className="object-cover"
+                  className={thumbFitClass(l.image)}
                 />
               ) : (
                 <span className="flex h-full items-center justify-center">

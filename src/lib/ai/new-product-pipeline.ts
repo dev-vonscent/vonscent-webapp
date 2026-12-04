@@ -1,11 +1,12 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { uploadImage } from "@/lib/storage/storage";
 import { addGalleryImage } from "@/features/admin/image-gen";
 import { generateProductImage } from "./generate-image";
-import { PACKSHOT_PROMPT } from "./packshot-prompt";
+import { CUTOUT_PROMPT } from "./cutout-prompt";
+import { generateCutoutImages } from "./cutout";
 import { buildNoteImagePrompt, finishNoteImage, MAX_NOTES } from "./note-image";
 import { pickNotes } from "./notes-en";
 import { loadNoteOverrides } from "./note-overrides";
@@ -15,25 +16,28 @@ import { loadNoteOverrides } from "./note-overrides";
  *
  *   reference photo the admin uploaded
  *        │
- *        ├─ 1. PACKSHOT_PROMPT ──────────► main image   (sort_order 0)
+ *        ├─ 1. CUTOUT_PROMPT (generateCutoutImages) ─► main image (sort_order 0)
+ *        │        url = cutout on PACKSHOT_BG, cutout_url = transparent
  *        │                                      │
  *        └─ 2. note prompt, using ◄─────────────┘
- *              the packshot as its reference ──► note image (sort_order 1)
+ *              the flattened cutout as reference ──► note image (sort_order 1)
  *
- * The second stage deliberately works from the **generated** packshot rather
+ * The second stage deliberately works from the **generated** main image rather
  * than from the admin's upload: by then the bottle has already been put on the
- * shop's standard sweep at the shop's standard scale, so the note image inherits
- * that framing instead of re-deriving it from a phone photo. It is the same
- * chain `scripts/gen-note-images.ts` runs across the existing catalogue, where
- * the reference is each product's current main image.
+ * shop's standard background at the shop's standard scale, so the note image
+ * inherits that framing instead of re-deriving it from a phone photo.
+ *
+ * Сүүдэртэй packshot (хуучин `PACKSHOT_PROMPT`) үүсгэхээ больсон — үндсэн
+ * зураг нь AI cutout. Туг `packshot_cutout` зөвхөн карт тунгалаг
+ * (`cutout_url`) эсвэл буулгасан (`url`) хувилбарын алийг харуулахыг
+ * шийднэ; үүсгэлт тугаас хамаарахгүй.
  *
  * Both stages are recorded as `product_image_generations` rows so the admin
  * table's status polling shows progress and a failure keeps its reason.
  */
 
-/** Both prompts are written for a square frame. */
-const SIZE = "1024x1024" as const;
-const QUALITY = "high" as const;
+/** Нотын зургийн prompt дөрвөлжин хүрээнд бичигдсэн. */
+const NOTE_SIZE = "1024x1024" as const;
 
 interface ProductRow {
   slug: string;
@@ -92,6 +96,10 @@ async function finishJob(
     .eq("id", jobId);
 }
 
+function errorText(e: unknown): string {
+  return (e instanceof Error ? e.message : String(e)).slice(0, 500);
+}
+
 /**
  * Run both stages for a freshly created product.
  *
@@ -127,46 +135,37 @@ export async function runNewProductImages(
   );
   const notePrompt = notes.length ? buildNoteImagePrompt(notes) : null;
 
-  // ── 1. Packshot → the main image ────────────────────────────────────────
-  const packshotJob = await startJob(
+  // ── 1. Cutout → the main image ────────────────────────────────────────────
+  const mainJob = await startJob(
     supabase,
     productId,
-    PACKSHOT_PROMPT,
+    CUTOUT_PROMPT,
     referenceUrl,
   );
-  // Лавлах нь packshot өөрөө болно — түүнийг гартал хоосон, төлөв нь
+  // Лавлах нь үндсэн зураг өөрөө болно — түүнийг гартал хоосон, төлөв нь
   // `pending` (дараалалд).
   const noteJob = notePrompt
     ? await queueJob(supabase, productId, notePrompt)
     : null;
-  let packshotUrl: string;
+  let mainUrl: string;
   try {
-    const { buffer, contentType, ext } = await generateProductImage({
-      prompt: PACKSHOT_PROMPT,
+    const { url, cutoutUrl } = await generateCutoutImages(
+      product.slug,
       referenceUrl,
-      size: SIZE,
-      quality: QUALITY,
-    });
-    const uploaded = await uploadImage(
-      `products/${product.slug}/ai-${randomUUID()}.${ext}`,
-      buffer,
-      contentType,
     );
-    if (!uploaded) throw new Error("Storage upload failed.");
-    packshotUrl = uploaded.url;
-
+    mainUrl = url;
     // Visible, unlike a regeneration: this *is* the product's picture, and a
     // product created this way has nothing else to show until it lands.
-    await addGalleryImage(supabase, productId, packshotUrl, true);
-    await finishJob(supabase, packshotJob, {
+    await addGalleryImage(supabase, productId, url, true, cutoutUrl);
+    await finishJob(supabase, mainJob, {
       status: "done",
-      result_url: packshotUrl,
+      result_url: url,
       error: null,
     });
   } catch (e) {
-    await finishJob(supabase, packshotJob, {
+    await finishJob(supabase, mainJob, {
       status: "failed",
-      error: (e instanceof Error ? e.message : String(e)).slice(0, 500),
+      error: errorText(e),
     });
     // Дараалалд байсан нотын ажил мөнхийн «pending» болж үлдэх ёсгүй.
     await finishJob(supabase, noteJob, {
@@ -176,19 +175,19 @@ export async function runNewProductImages(
     return; // stage 2 has nothing to work from
   }
 
-  // ── 2. Note image → the second gallery picture ──────────────────────────
+  // ── 2. Note image → the second gallery picture ────────────────────────────
   if (!noteJob || !notePrompt) return;
   await finishJob(supabase, noteJob, {
     status: "generating",
     attempts: 1,
-    reference_url: packshotUrl,
+    reference_url: mainUrl,
   });
   try {
     const { raw } = await generateProductImage({
       prompt: notePrompt,
-      referenceUrl: packshotUrl,
-      size: SIZE,
-      quality: QUALITY,
+      referenceUrl: mainUrl,
+      size: NOTE_SIZE,
+      quality: "high",
     });
     // Clamps the backdrop to a true #000000 and refuses a grey one.
     const { webp } = await finishNoteImage(raw);
@@ -209,7 +208,7 @@ export async function runNewProductImages(
   } catch (e) {
     await finishJob(supabase, noteJob, {
       status: "failed",
-      error: (e instanceof Error ? e.message : String(e)).slice(0, 500),
+      error: errorText(e),
     });
   }
 }

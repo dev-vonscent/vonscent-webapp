@@ -1,5 +1,6 @@
 "use client";
 
+import { thumbFitClass } from "@/lib/packshot";
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -235,7 +236,7 @@ export function CartSheet({
                               alt={c.name}
                               fill
                               sizes="64px"
-                              className="object-cover"
+                              className={thumbFitClass(c.image)}
                             />
                           )}
                         </div>
@@ -343,7 +344,7 @@ export function CartSheet({
                             alt={item.name}
                             fill
                             sizes="80px"
-                            className="object-cover"
+                            className={thumbFitClass(item.image)}
                           />
                         )}
                       </div>

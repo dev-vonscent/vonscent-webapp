@@ -28,6 +28,8 @@ export interface SearchHit {
   /** Барааны брэнд, нийтлэлийн ангилал — байхгүй бол null. */
   subtitle: string | null;
   imageUrl: string | null;
+  /** Барааны cutout (0207, туг `packshot_cutout` — UI шийднэ). */
+  cutoutUrl?: string | null;
   /** Бараа, нэмэлт бараа: «-аас эхлэх» үнэ (₮). */
   price: number | null;
   soldOut: boolean;

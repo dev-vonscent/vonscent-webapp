@@ -34,6 +34,7 @@ import { SavedCheckouts } from "@/features/checkout/components/saved-checkouts";
 import { reviewPointsOf } from "@/lib/loyalty";
 import { settleExpiredOrders } from "@/features/account/settle-expired";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { packshotUrl, thumbFitClass } from "@/lib/packshot";
 import { lifetimeSpendOf, tierProgress } from "@/features/tiers/lib";
 import { TierBadge } from "@/features/tiers/components/tier-frame";
 import { isExtraLine, orderLineVariant } from "@/lib/order-lines";
@@ -269,8 +270,9 @@ export default async function OrdersPage({
     ),
   ];
   const products = await getProductsByIds(productIds);
+  const cutoutOn = await isFeatureEnabled("packshot_cutout");
   const imageById = new Map(
-    products.map((p) => [p.id, p.image?.url ?? null] as const),
+    products.map((p) => [p.id, packshotUrl(p.image, cutoutOn)] as const),
   );
 
   if (orders.length === 0 && savedCount === 0) {
@@ -510,7 +512,7 @@ function OrderCard({
                         alt={i.product_name}
                         fill
                         sizes="56px"
-                        className="object-cover"
+                        className={thumbFitClass(url)}
                       />
                     ) : (
                       <span className="flex h-full items-center justify-center">

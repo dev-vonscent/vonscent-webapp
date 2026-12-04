@@ -1,5 +1,6 @@
 "use client";
 
+import { thumbFitClass } from "@/lib/packshot";
 import * as React from "react";
 import Image from "next/image";
 import { ChevronDown } from "lucide-react";
@@ -209,7 +210,7 @@ function Line({
               alt={name}
               fill
               sizes="48px"
-              className="object-cover"
+              className={thumbFitClass(image)}
             />
           )}
         </div>

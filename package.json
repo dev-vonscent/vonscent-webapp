@@ -64,7 +64,10 @@
     "db:gen-note-images-dev": "node --env-file=.env.dev --import tsx scripts/gen-note-images.ts",
     "db:gen-note-images-prod": "node --env-file=.env.prod --import tsx scripts/gen-note-images.ts",
     "db:bottle-images-dev": "node --env-file=.env.dev --import tsx scripts/upload-bottle-images.ts",
-    "db:bottle-images-prod": "node --env-file=.env.prod --import tsx scripts/upload-bottle-images.ts"
+    "db:bottle-images-prod": "node --env-file=.env.prod --import tsx scripts/upload-bottle-images.ts",
+    "db:upload-cutouts-dev": "node --env-file=.env.dev --import tsx scripts/upload-cutouts.ts",
+    "db:upload-cutouts-prod": "node --env-file=.env.prod --import tsx scripts/upload-cutouts.ts",
+    "db:ai-cutouts-dev": "node --env-file=.env.dev --import tsx scripts/ai-cutouts.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

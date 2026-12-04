@@ -1,5 +1,7 @@
 "use client";
 
+import { packshotUrl } from "@/lib/packshot";
+import { useFeatureFlag } from "@/components/feature-flags";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, Check } from "lucide-react";
@@ -46,6 +48,8 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
     ),
   );
   const [qty, setQty] = React.useState(1);
+  // Сагсанд cutout-ыг хадгална (туг нээлттэй үед) — сагс, checkout-ийн зураг.
+  const cutoutOn = useFeatureFlag("packshot_cutout");
   const [added, setAdded] = React.useState(false);
 
   const add = useCart((s) => s.add);
@@ -120,7 +124,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
       unitPrice,
       basePrice: selected.basePrice,
       saleLabel: selected.saleLabel ?? null,
-      image: product.image?.url ?? null,
+      image: packshotUrl(product.image, cutoutOn),
     };
     // Бэлгийн боодол зөвхөн төлбөрийн хуудсанд сонгогдоно (клиентийн
     // засвар 2026-11-21 сл.2) — энд зөвхөн үнэртэн.

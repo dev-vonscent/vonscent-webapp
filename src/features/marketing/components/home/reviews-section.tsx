@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { thumbFitClass } from "@/lib/packshot";
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { formatDate } from "@/lib/format";
@@ -110,7 +111,7 @@ export async function ReviewsSection() {
                           alt={r.productName}
                           fill
                           sizes="56px"
-                          className="object-cover"
+                          className={thumbFitClass(r.productImage)}
                         />
                       ) : (
                         <span className="text-muted-foreground flex h-full items-center justify-center text-[10px] font-medium">

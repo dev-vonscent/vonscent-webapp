@@ -4,12 +4,12 @@ import { isSupabaseConfigured, isImageGenConfigured } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStaffUser } from "@/lib/auth/guard";
 import { processGeneration } from "@/lib/ai/process-generation";
-import { PACKSHOT_PROMPT } from "@/lib/ai/packshot-prompt";
+import { CUTOUT_PROMPT } from "@/lib/ai/cutout-prompt";
 import { buildNoteImagePrompt, MAX_NOTES } from "@/lib/ai/note-image";
 import { pickNotes, untranslatedNotes } from "@/lib/ai/notes-en";
 import { loadNoteOverrides } from "@/lib/ai/note-overrides";
 
-const schema = z.object({ kind: z.enum(["packshot", "notes"]) });
+const schema = z.object({ kind: z.enum(["cutout", "notes"]) });
 
 /** Зураг үүсэх нь хариу буцсаны дараа (`after()`) үргэлжилнэ. */
 export const maxDuration = 300;
@@ -28,12 +28,13 @@ interface ProductRow {
  * Энэ бол шинэ бараа үүсгэх үед автоматаар ажилладаг хоёр шатыг
  * (`new-product-pipeline.ts`) гараар дуудаж байгаа хэрэг — prompt нь ЯГ тэр
  * хоёр үндсэн prompt:
- *   • `packshot` — лонхыг дэлгүүрийн жишиг цайвар саарал дэвсгэр дээр;
+ *   • `cutout`   — лонхыг тунгалаг фонтой (AI cutout, `generateCutoutImages`):
+ *                  мөрийн `cutout_url` + жишиг саарал дээр буулгасан `url`;
  *   • `notes`    — лонхны ард үнэрийн орцууд хөвсөн хар дэвсгэртэй зураг.
  *
- * Лавлахыг сервер сонгоно: packshot нь барааны хадгалсан лавлах лонхноос,
- * нотын зураг нь галерейн одоогийн үндсэн зургаас (pipeline-д ч packshot нь
- * нотын зургийн лавлах болдог — тэгснээр хүрээ, хэмжээ нь өвлөгдөнө).
+ * Лавлахыг сервер сонгоно: cutout нь барааны хадгалсан лавлах лонхноос,
+ * нотын зураг нь галерейн одоогийн үндсэн зургаас (pipeline-д ч үндсэн зураг
+ * нь нотын зургийн лавлах болдог — тэгснээр хүрээ, хэмжээ нь өвлөгдөнө).
  *
  * Үр дүн нь галерейд ШИНЭ мөр болж, сонгогдоогүй байдлаар нэмэгдэнэ.
  */
@@ -102,7 +103,7 @@ export async function POST(
     );
   }
 
-  const prompt = isNote ? buildNoteImagePrompt(notes) : PACKSHOT_PROMPT;
+  const prompt = isNote ? buildNoteImagePrompt(notes) : CUTOUT_PROMPT;
   const { data: job, error } = await supabase
     .from("product_image_generations")
     .insert({
@@ -119,13 +120,15 @@ export async function POST(
 
   const jobId = (job as { id: string }).id;
   after(async () => {
-    // Шинэ бараа үүсэх үеийн шатуудтай ижил: дөрвөлжин хүрээ, өндөр чанар.
-    // `settings.imageGen`-ийн `1024x1536` нь эдгээр prompt-д тохирохгүй.
-    await processGeneration(jobId, {
-      note: isNote,
-      size: "1024x1024",
-      quality: "high",
-    });
+    // Шинэ бараа үүсэх үеийн шатуудтай ижил. Нотын prompt дөрвөлжин хүрээнд
+    // бичигдсэн тул `settings.imageGen`-ийн `1024x1536` тохирохгүй; cutout
+    // хэмжээгээ өөрөө сонгоно.
+    await processGeneration(
+      jobId,
+      isNote
+        ? { note: true, size: "1024x1024", quality: "high" }
+        : { cutout: true },
+    );
   });
   return NextResponse.json({ jobId });
 }

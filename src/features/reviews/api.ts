@@ -1,4 +1,5 @@
 import "server-only";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createPublicClient } from "@/lib/supabase/public";
 import {
   PROFILE_GENDERS,
@@ -44,6 +45,8 @@ interface PublicReviewRow {
   product_slug?: string | null;
   product_brand?: string | null;
   product_image?: string | null;
+  /** 0207 — туг `packshot_cutout` нээлттэй үед `product_image`-ийн оронд. */
+  product_cutout?: string | null;
 }
 
 const REVIEW_COLUMNS =
@@ -157,7 +160,7 @@ export async function getRecentReviews(
   let query = supabase
     .from("public_reviews")
     .select(
-      `${REVIEW_COLUMNS}, product_name, product_slug, product_brand, product_image`,
+      `${REVIEW_COLUMNS}, product_name, product_slug, product_brand, product_image, product_cutout`,
     )
     .neq("body", "")
     .eq("product_is_active", true);
@@ -166,13 +169,14 @@ export async function getRecentReviews(
     .order("created_at", { ascending: false })
     .limit(limit);
   const rows = (data as unknown as PublicReviewRow[] | null) ?? [];
+  const cutoutOn = await isFeatureEnabled("packshot_cutout");
   return withTiers(
     rows.map((r) => ({
       ...mapReview(r),
       productName: r.product_name ?? "",
       productSlug: r.product_slug ?? "",
       brand: r.product_brand ?? "",
-      productImage: r.product_image ?? null,
+      productImage: (cutoutOn && r.product_cutout) || (r.product_image ?? null),
     })),
   );
 }

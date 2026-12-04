@@ -1,5 +1,7 @@
 import "server-only";
 import sharp from "sharp";
+import { isCutoutUrl } from "@/lib/packshot";
+import { PACKSHOT_BG } from "./packshot-normalize";
 import { env } from "@/lib/env";
 
 /**
@@ -33,10 +35,13 @@ export interface GenerateOptions {
   size?: ImageSize;
   quality?: ImageQuality;
   /**
-   * Тунгалаг дэвсгэр (үнэрийн төрлийн дүрс). Зөвхөн text-to-image замд —
-   * загвар PNG буцаах ёстой, JPEG/WebP-д alpha сувга байхгүй.
+   * Тунгалаг дэвсгэр (үнэрийн төрлийн дүрс, барааны cutout). PNG-ээр
+   * буцаалгана — JPEG-д alpha сувга байхгүй. `gpt-image-2` тунгалаг фоныг
+   * дэмждэггүй тул edits замд `model: CUTOUT_IMAGE_MODEL`-тэй хамт өг.
    */
   background?: "transparent";
+  /** Өгөөгүй бол `MODEL` (каталогийн нэг model). */
+  model?: string;
 }
 
 const OPENAI = "https://api.openai.com/v1";
@@ -48,6 +53,13 @@ const OPENAI = "https://api.openai.com/v1";
  * not look like one catalogue.
  */
 const MODEL = "gpt-image-2";
+
+/**
+ * Барааны cutout (тунгалаг фон, feature flag `packshot_cutout`). `gpt-image-2`
+ * `background=transparent`-ийг дэмждэггүй тул шинэ model. `input_fidelity`
+ * илгээхгүй (`HERO_IMAGE_MODEL`-ийн тайлбарыг үз).
+ */
+export const CUTOUT_IMAGE_MODEL = "gpt-image-2.6-sunburst";
 
 interface OpenAiImageResponse {
   data?: { b64_json?: string }[];
@@ -87,6 +99,28 @@ export interface GeneratedImage {
   ext: string;
 }
 
+/**
+ * Лавлах зургийг edits-д илгээх Blob болгож татна. Тунгалаг cutout-ыг
+ * (`/cutout-*.webp`) жишиг фон дээр буулгаж PNG болгоно: edits нь alpha-г
+ * засах талбай (mask) эсвэл хар фон гэж ойлгож болзошгүй. Татаж чадаагүй бол
+ * null.
+ */
+async function fetchReference(url: string): Promise<Blob | null> {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (isCutoutUrl(url)) {
+    const png = await sharp(bytes)
+      .flatten({ background: PACKSHOT_BG })
+      .png()
+      .toBuffer();
+    return new Blob([new Uint8Array(png)], { type: "image/png" });
+  }
+  return new Blob([new Uint8Array(bytes)], {
+    type: res.headers.get("content-type") || "image/png",
+  });
+}
+
 export async function generateProductImage(
   opts: GenerateOptions,
 ): Promise<GeneratedImage> {
@@ -106,29 +140,31 @@ export async function generateProductImage(
     // image-to-image: fetch the reference bytes and send as multipart.
     const refs = await Promise.all(
       refUrls.map(async (url) => {
-        const refRes = await fetch(url);
-        if (!refRes.ok) throw new Error("Лавлах зургийг татаж чадсангүй.");
-        return new Blob([new Uint8Array(await refRes.arrayBuffer())], {
-          type: refRes.headers.get("content-type") || "image/png",
-        });
+        const blob = await fetchReference(url);
+        if (!blob) throw new Error("Лавлах зургийг татаж чадсангүй.");
+        return blob;
       }),
     );
 
     const form = new FormData();
-    form.append("model", MODEL);
+    form.append("model", opts.model ?? MODEL);
     // Нэг зураг бол `image`, олон бол `image[]` — OpenAI edits-ийн хэлбэр.
     const field = refs.length === 1 ? "image" : "image[]";
     refs.forEach((blob, i) => form.append(field, blob, `reference-${i}.png`));
     form.append("prompt", opts.prompt);
     form.append("size", size);
     form.append("quality", quality);
+    if (opts.background === "transparent") {
+      form.append("background", "transparent");
+      form.append("output_format", "png");
+    }
     form.append("n", "1");
     b64 = await callOpenAi("/images/edits", form, false);
   } else {
     b64 = await callOpenAi(
       "/images/generations",
       JSON.stringify({
-        model: MODEL,
+        model: opts.model ?? MODEL,
         prompt: opts.prompt,
         size,
         quality,
@@ -173,11 +209,9 @@ export async function generateHeroImage(opts: {
   if (!opts.referenceUrls.length) throw new Error("Лавлах зураг алга.");
   const refs = await Promise.all(
     opts.referenceUrls.map(async (url) => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Лавлах зургийг татаж чадсангүй (${url}).`);
-      return new Blob([new Uint8Array(await res.arrayBuffer())], {
-        type: res.headers.get("content-type") || "image/png",
-      });
+      const blob = await fetchReference(url);
+      if (!blob) throw new Error(`Лавлах зургийг татаж чадсангүй (${url}).`);
+      return blob;
     }),
   );
   const form = new FormData();
