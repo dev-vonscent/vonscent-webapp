@@ -27,6 +27,8 @@ export async function addGalleryImage(
   productId: string,
   url: string,
   visible = false,
+  /** Тунгалаг cutout (`generateCutoutImages`) — үндсэн зургийн мөрөнд. */
+  cutoutUrl: string | null = null,
 ): Promise<GalleryRow | null> {
   const { data: existing } = await supabase
     .from("product_images")
@@ -61,6 +63,7 @@ export async function addGalleryImage(
       alt,
       sort_order: nextOrder,
       is_visible: visible,
+      ...(cutoutUrl ? { cutout_url: cutoutUrl } : {}),
     })
     .select("id, url, alt, sort_order, is_visible")
     .single();

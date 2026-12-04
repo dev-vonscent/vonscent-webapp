@@ -4,9 +4,11 @@ import {
   PACKSHOT_BASELINE,
   PACKSHOT_BOX,
   PACKSHOT_CANVAS,
+  PACKSHOT_BG,
   PackshotError,
   alphaBounds,
   assertCutout,
+  flattenPackshot,
   normalizePackshot,
 } from "./packshot-normalize";
 
@@ -160,5 +162,30 @@ describe("assertCutout", () => {
         await cutout(400, 400, { left: 100, top: 0, width: 100, height: 300 }),
       ),
     ).rejects.toThrow(/ирмэгт/);
+  });
+});
+
+describe("flattenPackshot", () => {
+  it("фонд PACKSHOT_BG-г буулгаж, alpha-гүй болгоно", async () => {
+    const { webp } = await normalizePackshot(
+      await cutout(400, 400, { left: 150, top: 50, width: 100, height: 300 }),
+    );
+    const flat = await flattenPackshot(webp);
+    const meta = await sharp(flat).metadata();
+    expect(meta.hasAlpha).toBe(false);
+    expect(meta.width).toBe(PACKSHOT_CANVAS.width);
+    expect(meta.height).toBe(PACKSHOT_CANVAS.height);
+    // Зүүн дээд булан — фон.
+    const { data } = await sharp(flat)
+      .extract({ left: 0, top: 0, width: 1, height: 1 })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const hex = `#${[...data.subarray(0, 3)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    // webp-ийн шахалтаас ±2.
+    const want = [0xe7, 0xe5, 0xe2];
+    [...data.subarray(0, 3)].forEach((v, i) =>
+      expect(Math.abs(v - want[i]), hex).toBeLessThanOrEqual(2),
+    );
+    expect(PACKSHOT_BG).toBe("#e7e5e2");
   });
 });

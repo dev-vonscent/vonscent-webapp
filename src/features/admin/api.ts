@@ -519,6 +519,8 @@ export interface AdminProductImage {
   sort_order: number;
   /** Ticked = the storefront shows it (0049). */
   is_visible: boolean;
+  /** Тунгалаг cutout (0206). */
+  cutout_url?: string | null;
 }
 
 export interface AdminProduct {
@@ -597,7 +599,7 @@ const ADMIN_PRODUCT_SELECT = `
   notes_top, notes_heart, notes_base, origin_country, release_year,
   bottle_ml, is_active, status, launched_at, coming_soon_note,
   is_featured,
-  product_images ( id, url, alt, sort_order, is_visible ),
+  product_images ( id, url, alt, sort_order, is_visible, cutout_url ),
   product_variants ( id, ml, price, sale_price, sale_starts_at, sale_ends_at, is_active, variant_price ),
   inventory ( on_hand_ml, reserved_ml, low_stock_ml ),
   product_tags ( tags ( slug ) ),

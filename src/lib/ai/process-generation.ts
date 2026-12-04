@@ -9,6 +9,7 @@ import {
   type ImageQuality,
 } from "./generate-image";
 import { finishNoteImage } from "./note-image";
+import { generateCutoutImages } from "./cutout";
 
 /**
  * Process one generation job: claim it, call OpenAI, upload the result, and mark
@@ -48,11 +49,17 @@ export interface ProcessOptions {
    */
   size?: ImageSize;
   quality?: ImageQuality;
+  /**
+   * Барааны үндсэн зураг (AI cutout, `generateCutoutImages`): тунгалаг
+   * хувилбар нь мөрийн `cutout_url`, фон дээр буулгасан нь `url`. Prompt,
+   * model, хэмжээг тэр функц өөрөө сонгоно — `size`/`quality` үл хамаарна.
+   */
+  cutout?: boolean;
 }
 
 export async function processGeneration(
   jobId: string,
-  { note = false, size, quality }: ProcessOptions = {},
+  { note = false, cutout = false, size, quality }: ProcessOptions = {},
 ): Promise<void> {
   const supabase = createAdminClient();
   if (!supabase) return;
@@ -72,21 +79,6 @@ export async function processGeneration(
     .eq("id", jobId);
 
   try {
-    const { data: setting } = await supabase
-      .from("settings")
-      .select("value")
-      .eq("key", "imageGen")
-      .maybeSingle();
-    const cfg = ((setting?.value as ImageGenSettings) ??
-      {}) as ImageGenSettings;
-
-    const generated = await generateProductImage({
-      prompt: j.prompt,
-      referenceUrl: j.reference_url,
-      size: size ?? cfg.size,
-      quality: quality ?? cfg.quality,
-    });
-
     const { data: prod } = await supabase
       .from("products")
       .select("slug")
@@ -94,29 +86,65 @@ export async function processGeneration(
       .maybeSingle();
     const slug = (prod as { slug?: string } | null)?.slug ?? j.product_id;
 
-    const file = note
-      ? {
-          data: (await finishNoteImage(generated.raw)).webp,
-          contentType: "image/webp",
-          path: `products/${slug}/notes-${randomUUID()}.webp`,
-        }
-      : {
-          data: generated.buffer,
-          contentType: generated.contentType,
-          path: `products/${slug}/ai-${randomUUID()}.${generated.ext}`,
-        };
+    let resultUrl: string;
+    if (cutout) {
+      if (!j.reference_url) throw new Error("Лавлах зураг алга.");
+      const images = await generateCutoutImages(slug, j.reference_url);
+      // The result is a gallery picture like any other, just not ticked for
+      // the storefront yet (0049) — the admin selects it in the image studio.
+      await addGalleryImage(
+        supabase,
+        j.product_id,
+        images.url,
+        false,
+        images.cutoutUrl,
+      );
+      resultUrl = images.url;
+    } else {
+      const { data: setting } = await supabase
+        .from("settings")
+        .select("value")
+        .eq("key", "imageGen")
+        .maybeSingle();
+      const cfg = ((setting?.value as ImageGenSettings) ??
+        {}) as ImageGenSettings;
 
-    const uploaded = await uploadImage(file.path, file.data, file.contentType);
-    if (!uploaded) throw new Error("Storage upload failed.");
+      const generated = await generateProductImage({
+        prompt: j.prompt,
+        referenceUrl: j.reference_url,
+        size: size ?? cfg.size,
+        quality: quality ?? cfg.quality,
+      });
 
-    // The result is a gallery picture like any other, just not ticked for the
-    // storefront yet (0049) — the admin selects it in the image studio. The job
-    // row stays as the record of the attempt.
-    await addGalleryImage(supabase, j.product_id, uploaded.url, false);
+      const file = note
+        ? {
+            data: (await finishNoteImage(generated.raw)).webp,
+            contentType: "image/webp",
+            path: `products/${slug}/notes-${randomUUID()}.webp`,
+          }
+        : {
+            data: generated.buffer,
+            contentType: generated.contentType,
+            path: `products/${slug}/ai-${randomUUID()}.${generated.ext}`,
+          };
+
+      const uploaded = await uploadImage(
+        file.path,
+        file.data,
+        file.contentType,
+      );
+      if (!uploaded) throw new Error("Storage upload failed.");
+
+      // The result is a gallery picture like any other, just not ticked for
+      // the storefront yet (0049) — the admin selects it in the image studio.
+      // The job row stays as the record of the attempt.
+      await addGalleryImage(supabase, j.product_id, uploaded.url, false);
+      resultUrl = uploaded.url;
+    }
 
     await supabase
       .from("product_image_generations")
-      .update({ status: "done", result_url: uploaded.url, error: null })
+      .update({ status: "done", result_url: resultUrl, error: null })
       .eq("id", jobId);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

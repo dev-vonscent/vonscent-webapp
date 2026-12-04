@@ -82,6 +82,12 @@ export interface GalleryImage {
    * Uploads arrive selected, generated images arrive waiting to be picked.
    */
   visible: boolean;
+  /**
+   * Тунгалаг cutout (`product_images.cutout_url`). Байвал хавтан нь дэлгүүрийн
+   * карт шиг cutout-ыг `bg-packshot` дээр харуулна — админ юу харагдахыг
+   * яг тэр чигээр нь харна.
+   */
+  cutoutUrl?: string | null;
 }
 
 export const MAX_IMAGES = 12;
@@ -429,17 +435,22 @@ function SortableTile({
           className="absolute inset-0 cursor-zoom-in disabled:cursor-default"
         >
           <Image
-            src={img.url}
+            src={img.cutoutUrl || img.url}
             alt={img.alt || "Барааны зураг"}
             fill
             sizes="(min-width: 640px) 200px, 45vw"
             priority={eager}
             // A picture the shop does not show reads as a draft, not as a
             // missing one: still legible, plainly set aside.
-            className={`object-cover transition-opacity ${img.visible ? "" : "opacity-35"}`}
+            className={`transition-opacity ${img.cutoutUrl ? "bg-packshot object-contain" : "object-cover"} ${img.visible ? "" : "opacity-35"}`}
             draggable={false}
           />
         </button>
+        {img.cutoutUrl && (
+          <span className="on-image pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded px-1.5 py-0.5 text-[10px] font-medium">
+            Cutout
+          </span>
+        )}
 
         <button
           type="button"

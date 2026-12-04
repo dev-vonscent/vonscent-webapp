@@ -22,6 +22,12 @@ export const PACKSHOT_CANVAS = { width: 1024, height: 1280 } as const;
 export const PACKSHOT_BOX = { height: 0.6, width: 0.64 } as const;
 /** Савны ёроолын шугам, canvas-ийн өндрийн хувиар. */
 export const PACKSHOT_BASELINE = 0.86;
+/**
+ * Картын фон — `globals.css`-ийн `--packshot`-тэй ИЖИЛ байх ёстой.
+ * `flattenPackshot` cutout-ыг үүн дээр буулгаж галерейн `url` болгоно
+ * (туг хаалттай карт, нотын зургийн лавлах, collection/hero, OG).
+ */
+export const PACKSHOT_BG = "#e7e5e2";
 /** Үүнээс бүдэг alpha-г (сүүдрийн үлдэгдэл, шуугиан) bbox-д тоолохгүй. */
 const ALPHA_MIN = 8;
 
@@ -138,4 +144,15 @@ export async function normalizePackshot(
     .toBuffer();
 
   return { webp, placed: { left, top, width, height } };
+}
+
+/**
+ * Normalize хийсэн cutout-ыг `PACKSHOT_BG` дээр буулгасан тунгалаг биш webp.
+ * Сүүдэргүй — карт дээрх cutout-тай яг адил харагдана.
+ */
+export async function flattenPackshot(cutoutWebp: Buffer): Promise<Buffer> {
+  return sharp(cutoutWebp)
+    .flatten({ background: PACKSHOT_BG })
+    .webp({ quality: 86 })
+    .toBuffer();
 }

@@ -254,8 +254,8 @@ export async function POST(req: Request) {
   // дээрх DB бичилт аль нэг нь бүтэлгүйтвэл бараа устах бөгөөд устсан
   // id дээр төлбөртэй AI ажиллах, өнчин файл үлдэх ёсгүй.
   if (aiMode) {
-    // Two pictures from the one uploaded bottle: the catalogue packshot, then
-    // the note image shot from that packshot (lib/ai/new-product-pipeline.ts).
+    // Two pictures from the one uploaded bottle: the AI cutout main image, then
+    // the note image shot from it (lib/ai/new-product-pipeline.ts).
     // Runs after the response is sent — the admin lands on the table while the
     // images generate; the table polls until they're done (§6.3).
     // Сонгосон савны зураг AI-ийн хоёр зургийн дараа — 3 дахь байранд.

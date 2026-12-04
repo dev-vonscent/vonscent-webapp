@@ -378,6 +378,7 @@ export function ProductEditForm({
           url: img.url,
           alt: img.alt ?? "",
           visible: img.is_visible,
+          cutoutUrl: img.cutout_url ?? null,
         }))}
         initialReference={product.referenceImageUrl}
         initialStatus={product.imageStatus}

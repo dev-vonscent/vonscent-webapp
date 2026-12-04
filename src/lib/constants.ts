@@ -912,7 +912,7 @@ export const FEATURE_FLAGS = {
   packshot_cutout: {
     label: "Тунгалаг фонтой барааны зураг",
     description:
-      "Барааны карт ба барааны хуудасны галерей (lightbox-ийг оролцуулан) cutout зургийг (product_images.cutout_url, 0206) нэг өнгийн фон дээр ёроолоор нь тэгшилж харуулна. Шинэ бараа үүсгэхэд AI-аар cutout нэмж үүсгэнэ (gpt-image-2.6-sunburst). Одоо байгаа бараанд scripts/cutout-products.py → pnpm db:upload-cutouts-*. Хаалттай үед карт хуучин зургаа харуулж, шинэ cutout үүсгэхгүй. Collection/hero/note зураг хамаарахгүй.",
+      "Барааны карт ба барааны хуудасны галерей (lightbox-ийг оролцуулан) cutout зургийг (product_images.cutout_url, 0206) нэг өнгийн фон дээр ёроолоор нь тэгшилж харуулна. Шинэ барааны үндсэн зураг тугаас үл хамааран AI cutout (gpt-image-2.6-sunburst) — сүүдэртэй packshot үүсгэхээ больсон; хаалттай үед карт тэр зургийг саарал фон дээр буулгасан хувилбараар нь (url) харуулна. Одоо байгаа бараанд scripts/cutout-products.py, scripts/ai-cutouts.ts → pnpm db:upload-cutouts-*. Collection/hero/note зураг хамаарахгүй.",
   },
 } as const satisfies Record<string, FeatureFlagMeta>;
 
