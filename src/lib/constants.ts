@@ -909,6 +909,11 @@ export const FEATURE_FLAGS = {
     description:
       "Админ → Захиалга: баталгаажсан захиалгуудыг сонгоод Niimbot хэвлэгчээр (Web Bluetooth, Chrome/Edge/Android) хаягийн шошго (45×60, утас, хаяг, тэмдэглэл, лого) ба усны шошго (40×15, брэнд + нэр, сав бүрт) хэвлэх (/api/admin/orders/label-items); хэвлэсэн цагийг orders.label_printed_at (хаяг) ба perfume_label_printed_at (ус, 0202)-д тэмдэглэнэ (/api/admin/orders/label-printed); захиалгын дэлгэрэнгүйд «Шошго» хэсэг, хэвлэлтийг «Зогсоох». iPhone/Safari дэмжихгүй. Хаалттай үед товч, багана харагдахгүй, юу ч бичигдэхгүй.",
   },
+  packshot_cutout: {
+    label: "Тунгалаг фонтой барааны зураг",
+    description:
+      "Барааны карт cutout зургийг (product_images.cutout_url, 0206) нэг өнгийн фон дээр ёроолоор нь тэгшилж харуулна. Шинэ бараа үүсгэхэд AI-аар cutout нэмж үүсгэнэ (gpt-image-2.6-sunburst). Одоо байгаа бараанд scripts/cutout-products.py → pnpm db:upload-cutouts-*. Хаалттай үед карт хуучин зургаа харуулж, шинэ cutout үүсгэхгүй. Collection/hero/note зураг хамаарахгүй.",
+  },
 } as const satisfies Record<string, FeatureFlagMeta>;
 
 /** Арга хэмжээний талбарын урт (0181 check-тэй ижил). */

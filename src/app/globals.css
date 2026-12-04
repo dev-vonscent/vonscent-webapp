@@ -91,6 +91,12 @@
 
   --surface-deep: #000000;
 
+  /* Cutout барааны картын фон (туг packshot_cutout). Бүх theme-д нэг өнгө —
+     хуучин AI packshot-ын sweep (#E7E5E2)-тэй ижил, тиймээс cutout-тай ба
+     cutout-гүй картууд нэг grid-д зэрэгцэхэд ялгарахгүй. .white/.navy/.pink
+     дарж бичдэггүй (:root-оос удамшина). */
+  --packshot: #e7e5e2;
+
   /* recharts series — monochrome ramp, every step >=4.5:1 on the page */
   --chart-1: #ffffff;
   --chart-2: #d9d9d9;
@@ -408,6 +414,7 @@
   --color-wheel-title: var(--wheel-title);
   --color-wheel-accent: var(--wheel-accent);
   --color-surface-deep: var(--surface-deep);
+  --color-packshot: var(--packshot);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

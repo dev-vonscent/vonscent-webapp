@@ -1,11 +1,11 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ProductListItem } from "@/lib/types";
 import { WishlistButton } from "@/features/wishlist/components/wishlist-button";
 import { QuickAdd } from "./quick-add";
+import { ProductCardImage } from "./product-card-image";
 import { GenderBadge } from "./gender-badge";
 import { SaleBadge } from "@/features/sale-events/components/sale-badge";
 import { CardSaleBand } from "./card-sale-band";
@@ -48,13 +48,10 @@ export function ProductCard({
         className="group-hover:shadow-lift relative isolate aspect-4/5 overflow-hidden rounded-2xl bg-none transition-all duration-300 [-webkit-touch-callout:none]"
       >
         {product.image && (
-          <Image
-            src={product.image.url}
+          <ProductCardImage
+            image={product.image}
             alt={product.image.alt || product.name}
-            fill
-            loading={eager ? "eager" : undefined}
-            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 280px"
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            eager={eager}
           />
         )}
         {/* right-12: баруун дээд буланд зүрх/сагсны icon (size-8 + 10px) —

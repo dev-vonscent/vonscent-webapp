@@ -71,6 +71,11 @@ export interface ProductImage {
   alt: string;
   /** Тайрахгүй, бүтнээр нь харуулах (савны зураг) — ProductGallery. */
   contain?: boolean;
+  /**
+   * Тунгалаг фонтой, 4:5 canvas-д ёроолоор тэгшилсэн хувилбар (0206,
+   * `normalizePackshot`). Зөвхөн туг `packshot_cutout` нээлттэй үед харуулна.
+   */
+  cutoutUrl?: string | null;
 }
 
 /** Compact shape used in catalog grids and home rails. */

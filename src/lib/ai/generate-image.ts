@@ -33,10 +33,13 @@ export interface GenerateOptions {
   size?: ImageSize;
   quality?: ImageQuality;
   /**
-   * Тунгалаг дэвсгэр (үнэрийн төрлийн дүрс). Зөвхөн text-to-image замд —
-   * загвар PNG буцаах ёстой, JPEG/WebP-д alpha сувга байхгүй.
+   * Тунгалаг дэвсгэр (үнэрийн төрлийн дүрс, барааны cutout). PNG-ээр
+   * буцаалгана — JPEG-д alpha сувга байхгүй. `gpt-image-2` тунгалаг фоныг
+   * дэмждэггүй тул edits замд `model: CUTOUT_IMAGE_MODEL`-тэй хамт өг.
    */
   background?: "transparent";
+  /** Өгөөгүй бол `MODEL` (каталогийн нэг model). */
+  model?: string;
 }
 
 const OPENAI = "https://api.openai.com/v1";
@@ -48,6 +51,13 @@ const OPENAI = "https://api.openai.com/v1";
  * not look like one catalogue.
  */
 const MODEL = "gpt-image-2";
+
+/**
+ * Барааны cutout (тунгалаг фон, feature flag `packshot_cutout`). `gpt-image-2`
+ * `background=transparent`-ийг дэмждэггүй тул шинэ model. `input_fidelity`
+ * илгээхгүй (`HERO_IMAGE_MODEL`-ийн тайлбарыг үз).
+ */
+export const CUTOUT_IMAGE_MODEL = "gpt-image-2.6-sunburst";
 
 interface OpenAiImageResponse {
   data?: { b64_json?: string }[];
@@ -115,20 +125,24 @@ export async function generateProductImage(
     );
 
     const form = new FormData();
-    form.append("model", MODEL);
+    form.append("model", opts.model ?? MODEL);
     // Нэг зураг бол `image`, олон бол `image[]` — OpenAI edits-ийн хэлбэр.
     const field = refs.length === 1 ? "image" : "image[]";
     refs.forEach((blob, i) => form.append(field, blob, `reference-${i}.png`));
     form.append("prompt", opts.prompt);
     form.append("size", size);
     form.append("quality", quality);
+    if (opts.background === "transparent") {
+      form.append("background", "transparent");
+      form.append("output_format", "png");
+    }
     form.append("n", "1");
     b64 = await callOpenAi("/images/edits", form, false);
   } else {
     b64 = await callOpenAi(
       "/images/generations",
       JSON.stringify({
-        model: MODEL,
+        model: opts.model ?? MODEL,
         prompt: opts.prompt,
         size,
         quality,

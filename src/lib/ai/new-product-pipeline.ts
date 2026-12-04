@@ -4,8 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { uploadImage } from "@/lib/storage/storage";
 import { addGalleryImage } from "@/features/admin/image-gen";
-import { generateProductImage } from "./generate-image";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { CUTOUT_IMAGE_MODEL, generateProductImage } from "./generate-image";
 import { PACKSHOT_PROMPT } from "./packshot-prompt";
+import { CUTOUT_PROMPT } from "./cutout-prompt";
+import { assertCutout, normalizePackshot } from "./packshot-normalize";
 import { buildNoteImagePrompt, finishNoteImage, MAX_NOTES } from "./note-image";
 import { pickNotes } from "./notes-en";
 import { loadNoteOverrides } from "./note-overrides";
@@ -29,6 +32,13 @@ import { loadNoteOverrides } from "./note-overrides";
  *
  * Both stages are recorded as `product_image_generations` rows so the admin
  * table's status polling shows progress and a failure keeps its reason.
+ *
+ * 3. CUTOUT (feature flag `packshot_cutout`): admin-ий лавлах зургаас
+ *    тунгалаг фонтой сав (`CUTOUT_IMAGE_MODEL`) → `normalizePackshot()` →
+ *    үндсэн зургийн мөрийн `cutout_url`. Packshot-оос хамаарахгүй тул түүнтэй
+ *    зэрэг эхэлнэ. Туг хаалттай үед огт ажиллахгүй (төлбөр, өгөгдөл
+ *    хуримтлагдахгүй). Туг арилах хүртэл ① packshot хэвээр — collection,
+ *    hero, note нь `url`-ийг лавладаг.
  */
 
 /** Both prompts are written for a square frame. */
@@ -93,6 +103,37 @@ async function finishJob(
 }
 
 /**
+ * Cutout-ыг үүсгэж Storage-д хуулна. Model-оос ирсэн PNG-д alpha байхгүй,
+ * эсвэл сав ирмэгт тулсан бол шиднэ (`assertCutout`).
+ */
+async function generateCutout(
+  slug: string,
+  referenceUrl: string,
+): Promise<string> {
+  const { raw } = await generateProductImage({
+    prompt: CUTOUT_PROMPT,
+    referenceUrl,
+    model: CUTOUT_IMAGE_MODEL,
+    background: "transparent",
+    size: SIZE,
+    quality: QUALITY,
+  });
+  await assertCutout(raw);
+  const { webp } = await normalizePackshot(raw);
+  const uploaded = await uploadImage(
+    `products/${slug}/cutout-${randomUUID()}.webp`,
+    webp,
+    "image/webp",
+  );
+  if (!uploaded) throw new Error("Storage upload failed.");
+  return uploaded.url;
+}
+
+function errorText(e: unknown): string {
+  return (e instanceof Error ? e.message : String(e)).slice(0, 500);
+}
+
+/**
  * Run both stages for a freshly created product.
  *
  * Called from `after()` so the admin gets their redirect immediately. Never
@@ -127,89 +168,135 @@ export async function runNewProductImages(
   );
   const notePrompt = notes.length ? buildNoteImagePrompt(notes) : null;
 
-  // ── 1. Packshot → the main image ────────────────────────────────────────
-  const packshotJob = await startJob(
-    supabase,
-    productId,
-    PACKSHOT_PROMPT,
-    referenceUrl,
-  );
-  // Лавлах нь packshot өөрөө болно — түүнийг гартал хоосон, төлөв нь
-  // `pending` (дараалалд).
-  const noteJob = notePrompt
-    ? await queueJob(supabase, productId, notePrompt)
+  // ── 3. Cutout — packshot-той зэрэг (туг нээлттэй үед л) ─────────────────
+  const cutoutJob = (await isFeatureEnabled("packshot_cutout"))
+    ? await startJob(supabase, productId, CUTOUT_PROMPT, referenceUrl)
     : null;
-  let packshotUrl: string;
-  try {
-    const { buffer, contentType, ext } = await generateProductImage({
-      prompt: PACKSHOT_PROMPT,
+  const cutout: Promise<string | null> = cutoutJob
+    ? generateCutout(product.slug, referenceUrl).catch(async (e) => {
+        await finishJob(supabase, cutoutJob, {
+          status: "failed",
+          error: errorText(e),
+        });
+        return null;
+      })
+    : Promise.resolve(null);
+  let mainImageId: string | null = null;
+  // Arrow (hoist хийгддэггүй) — `supabase`, `product`-ийн narrowing хадгалагдана.
+  const runPackshotAndNote = async (): Promise<void> => {
+    // ── 1. Packshot → the main image ────────────────────────────────────────
+    const packshotJob = await startJob(
+      supabase,
+      productId,
+      PACKSHOT_PROMPT,
       referenceUrl,
-      size: SIZE,
-      quality: QUALITY,
-    });
-    const uploaded = await uploadImage(
-      `products/${product.slug}/ai-${randomUUID()}.${ext}`,
-      buffer,
-      contentType,
     );
-    if (!uploaded) throw new Error("Storage upload failed.");
-    packshotUrl = uploaded.url;
+    // Лавлах нь packshot өөрөө болно — түүнийг гартал хоосон, төлөв нь
+    // `pending` (дараалалд).
+    const noteJob = notePrompt
+      ? await queueJob(supabase, productId, notePrompt)
+      : null;
+    let packshotUrl: string;
+    try {
+      const { buffer, contentType, ext } = await generateProductImage({
+        prompt: PACKSHOT_PROMPT,
+        referenceUrl,
+        size: SIZE,
+        quality: QUALITY,
+      });
+      const uploaded = await uploadImage(
+        `products/${product.slug}/ai-${randomUUID()}.${ext}`,
+        buffer,
+        contentType,
+      );
+      if (!uploaded) throw new Error("Storage upload failed.");
+      packshotUrl = uploaded.url;
 
-    // Visible, unlike a regeneration: this *is* the product's picture, and a
-    // product created this way has nothing else to show until it lands.
-    await addGalleryImage(supabase, productId, packshotUrl, true);
-    await finishJob(supabase, packshotJob, {
-      status: "done",
-      result_url: packshotUrl,
-      error: null,
-    });
-  } catch (e) {
-    await finishJob(supabase, packshotJob, {
-      status: "failed",
-      error: (e instanceof Error ? e.message : String(e)).slice(0, 500),
-    });
-    // Дараалалд байсан нотын ажил мөнхийн «pending» болж үлдэх ёсгүй.
+      // Visible, unlike a regeneration: this *is* the product's picture, and a
+      // product created this way has nothing else to show until it lands.
+      const row = await addGalleryImage(supabase, productId, packshotUrl, true);
+      mainImageId = row?.id ?? null;
+      await finishJob(supabase, packshotJob, {
+        status: "done",
+        result_url: packshotUrl,
+        error: null,
+      });
+    } catch (e) {
+      await finishJob(supabase, packshotJob, {
+        status: "failed",
+        error: (e instanceof Error ? e.message : String(e)).slice(0, 500),
+      });
+      // Дараалалд байсан нотын ажил мөнхийн «pending» болж үлдэх ёсгүй.
+      await finishJob(supabase, noteJob, {
+        status: "failed",
+        error: "Үндсэн зураг үүсээгүй тул үнэрийн зураг зогслоо.",
+      });
+      return; // stage 2 has nothing to work from
+    }
+
+    // ── 2. Note image → the second gallery picture ──────────────────────────
+    if (!noteJob || !notePrompt) return;
     await finishJob(supabase, noteJob, {
-      status: "failed",
-      error: "Үндсэн зураг үүсээгүй тул үнэрийн зураг зогслоо.",
+      status: "generating",
+      attempts: 1,
+      reference_url: packshotUrl,
     });
-    return; // stage 2 has nothing to work from
-  }
+    try {
+      const { raw } = await generateProductImage({
+        prompt: notePrompt,
+        referenceUrl: packshotUrl,
+        size: SIZE,
+        quality: QUALITY,
+      });
+      // Clamps the backdrop to a true #000000 and refuses a grey one.
+      const { webp } = await finishNoteImage(raw);
 
-  // ── 2. Note image → the second gallery picture ──────────────────────────
-  if (!noteJob || !notePrompt) return;
-  await finishJob(supabase, noteJob, {
-    status: "generating",
-    attempts: 1,
-    reference_url: packshotUrl,
-  });
+      const uploaded = await uploadImage(
+        `products/${product.slug}/notes-${randomUUID()}.webp`,
+        webp,
+        "image/webp",
+      );
+      if (!uploaded) throw new Error("Storage upload failed.");
+
+      await addGalleryImage(supabase, productId, uploaded.url, true);
+      await finishJob(supabase, noteJob, {
+        status: "done",
+        result_url: uploaded.url,
+        error: null,
+      });
+    } catch (e) {
+      await finishJob(supabase, noteJob, {
+        status: "failed",
+        error: (e instanceof Error ? e.message : String(e)).slice(0, 500),
+      });
+    }
+  };
+
   try {
-    const { raw } = await generateProductImage({
-      prompt: notePrompt,
-      referenceUrl: packshotUrl,
-      size: SIZE,
-      quality: QUALITY,
-    });
-    // Clamps the backdrop to a true #000000 and refuses a grey one.
-    const { webp } = await finishNoteImage(raw);
-
-    const uploaded = await uploadImage(
-      `products/${product.slug}/notes-${randomUUID()}.webp`,
-      webp,
-      "image/webp",
-    );
-    if (!uploaded) throw new Error("Storage upload failed.");
-
-    await addGalleryImage(supabase, productId, uploaded.url, true);
-    await finishJob(supabase, noteJob, {
-      status: "done",
-      result_url: uploaded.url,
-      error: null,
-    });
-  } catch (e) {
-    await finishJob(supabase, noteJob, {
-      status: "failed",
-      error: (e instanceof Error ? e.message : String(e)).slice(0, 500),
-    });
+    await runPackshotAndNote();
+  } finally {
+    // Cutout нь үндсэн зургийн мөрөнд наалдана — packshot бүтэлгүйтвэл
+    // наах мөр алга.
+    const cutoutUrl = await cutout;
+    if (cutoutJob && cutoutUrl) {
+      if (mainImageId) {
+        const { error } = await supabase
+          .from("product_images")
+          .update({ cutout_url: cutoutUrl })
+          .eq("id", mainImageId);
+        await finishJob(
+          supabase,
+          cutoutJob,
+          error
+            ? { status: "failed", error: `db: ${error.message}` }
+            : { status: "done", result_url: cutoutUrl, error: null },
+        );
+      } else {
+        await finishJob(supabase, cutoutJob, {
+          status: "failed",
+          error: "Үндсэн зураг үүсээгүй тул cutout наагдсангүй.",
+        });
+      }
+    }
   }
 }
