@@ -44,9 +44,11 @@ export interface HeroProductRef {
 
 /**
  * Hero-д оруулах барааны лавлах зураг (ихдээ 3), сонгосон дарааллаар.
- * Эхлээд AI-д зориулсан цэвэр савны зураг (`reference_image_url`, 0031a —
- * 0131-ээс anon-д нууц тул service-role), байхгүй бол дэлгүүрт харагдах эхний
- * зураг, тэр ч байхгүй бол галерейн эхний зураг. Аль нэг нь зураггүй бол
+ * Эхлээд үндсэн зургийн cutout (`cutout_url`, 0206 — бүгд ижил масштаб,
+ * цэвэр фон; AI-д явуулахын өмнө `PACKSHOT_BG` дээр буулгана), дараа нь AI-д
+ * зориулсан савны зураг (`reference_image_url`, 0031a — 0131-ээс anon-д нууц
+ * тул service-role), байхгүй бол дэлгүүрт харагдах эхний зураг, тэр ч байхгүй
+ * бол галерейн эхний зураг. Аль нэг нь зураггүй бол
  * алдаа — дутуу лавлахтай бол загвар савыг зохиож зурдаг (багцын poster-ийн
  * сургамж).
  */
@@ -64,21 +66,24 @@ export async function heroProductRefs(
       .in("id", ids as string[]),
     supabase
       .from("product_images")
-      .select("product_id, url, is_visible, sort_order")
+      .select("product_id, url, cutout_url, is_visible, sort_order")
       .in("product_id", ids as string[])
       .order("sort_order", { ascending: true }),
   ]);
   const byId = new Map(
-    ((rows ?? []) as {
-      id: string;
-      brand: string;
-      name: string;
-      reference_image_url: string | null;
-    }[]).map((r) => [r.id, r]),
+    (
+      (rows ?? []) as {
+        id: string;
+        brand: string;
+        name: string;
+        reference_image_url: string | null;
+      }[]
+    ).map((r) => [r.id, r]),
   );
   const imgs = (images ?? []) as {
     product_id: string;
     url: string;
+    cutout_url?: string | null;
     is_visible: boolean;
   }[];
   const products: HeroProductRef[] = [];
@@ -86,10 +91,8 @@ export async function heroProductRefs(
   for (const id of ids) {
     const p = byId.get(id);
     const own = imgs.filter((i) => i.product_id === id);
-    const url =
-      p?.reference_image_url ||
-      (own.find((i) => i.is_visible) ?? own[0])?.url ||
-      null;
+    const main = own.find((i) => i.is_visible) ?? own[0];
+    const url = main?.cutout_url || p?.reference_image_url || main?.url || null;
     if (p && url) products.push({ id, brand: p.brand, name: p.name, url });
     else missing.push(p ? `${p.brand} ${p.name}` : id);
   }

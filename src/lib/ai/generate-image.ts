@@ -99,6 +99,28 @@ export interface GeneratedImage {
   ext: string;
 }
 
+/**
+ * Лавлах зургийг edits-д илгээх Blob болгож татна. Тунгалаг cutout-ыг
+ * (`/cutout-*.webp`) жишиг фон дээр буулгаж PNG болгоно: edits нь alpha-г
+ * засах талбай (mask) эсвэл хар фон гэж ойлгож болзошгүй. Татаж чадаагүй бол
+ * null.
+ */
+async function fetchReference(url: string): Promise<Blob | null> {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (isCutoutUrl(url)) {
+    const png = await sharp(bytes)
+      .flatten({ background: PACKSHOT_BG })
+      .png()
+      .toBuffer();
+    return new Blob([new Uint8Array(png)], { type: "image/png" });
+  }
+  return new Blob([new Uint8Array(bytes)], {
+    type: res.headers.get("content-type") || "image/png",
+  });
+}
+
 export async function generateProductImage(
   opts: GenerateOptions,
 ): Promise<GeneratedImage> {
@@ -118,21 +140,9 @@ export async function generateProductImage(
     // image-to-image: fetch the reference bytes and send as multipart.
     const refs = await Promise.all(
       refUrls.map(async (url) => {
-        const refRes = await fetch(url);
-        if (!refRes.ok) throw new Error("Лавлах зургийг татаж чадсангүй.");
-        const bytes = Buffer.from(await refRes.arrayBuffer());
-        // Тунгалаг cutout-ыг жишиг фон дээр буулгаж илгээнэ: edits нь alpha-г
-        // засах талбай (mask) эсвэл хар фон гэж ойлгож болзошгүй.
-        if (isCutoutUrl(url)) {
-          const png = await sharp(bytes)
-            .flatten({ background: PACKSHOT_BG })
-            .png()
-            .toBuffer();
-          return new Blob([new Uint8Array(png)], { type: "image/png" });
-        }
-        return new Blob([new Uint8Array(bytes)], {
-          type: refRes.headers.get("content-type") || "image/png",
-        });
+        const blob = await fetchReference(url);
+        if (!blob) throw new Error("Лавлах зургийг татаж чадсангүй.");
+        return blob;
       }),
     );
 
@@ -199,11 +209,9 @@ export async function generateHeroImage(opts: {
   if (!opts.referenceUrls.length) throw new Error("Лавлах зураг алга.");
   const refs = await Promise.all(
     opts.referenceUrls.map(async (url) => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Лавлах зургийг татаж чадсангүй (${url}).`);
-      return new Blob([new Uint8Array(await res.arrayBuffer())], {
-        type: res.headers.get("content-type") || "image/png",
-      });
+      const blob = await fetchReference(url);
+      if (!blob) throw new Error(`Лавлах зургийг татаж чадсангүй (${url}).`);
+      return blob;
     }),
   );
   const form = new FormData();
