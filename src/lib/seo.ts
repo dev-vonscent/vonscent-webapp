@@ -11,7 +11,8 @@ import { SITE } from "@/lib/constants";
  * image would win over that file.
  *
  * `title` is the page's own title: it becomes `<title>` (through the root
- * `· Von Scent` template) and og:title *without* that suffix — Telegram and
+ * `· Von Scent` template) and og:title *without* that suffix (or `ogTitle`
+ * when the share card should read differently from the search result) — Telegram and
  * Messenger already print og:site_name / the domain above it, so the share
  * card would otherwise repeat the brand. og:description is left for Next to
  * fill from the page's description.
@@ -20,8 +21,9 @@ export function pageMetadata(
   path: string,
   {
     title,
+    ogTitle = title,
     ownImage = false,
-  }: { title?: string; ownImage?: boolean } = {},
+  }: { title?: string; ogTitle?: string; ownImage?: boolean } = {},
 ): Metadata {
   return {
     ...(title ? { title } : {}),
@@ -31,7 +33,7 @@ export function pageMetadata(
       siteName: SITE.brandName,
       locale: "mn_MN",
       url: path,
-      ...(title ? { title } : {}),
+      ...(ogTitle ? { title: ogTitle } : {}),
       ...(ownImage ? {} : { images: { ...SITE.ogImage, alt: SITE.brandName } }),
     },
   };
