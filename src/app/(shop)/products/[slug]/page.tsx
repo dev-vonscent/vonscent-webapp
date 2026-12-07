@@ -83,7 +83,13 @@ export async function generateMetadata({
   return {
     description,
     // og:image comes from the sibling opengraph-image.tsx file convention.
-    ...pageMetadata(`/products/${product.slug}`, { title, ownImage: true }),
+    // Хуваалцах карт (Messenger/FB) цэвэр нэртэй — «үнэ, ml» нь зөвхөн
+    // хайлтын үр дүнд хэрэгтэй.
+    ...pageMetadata(`/products/${product.slug}`, {
+      title,
+      ogTitle: `${product.name} — ${product.brand}`,
+      ownImage: true,
+    }),
   };
 }
 
