@@ -3,6 +3,7 @@ import { getBottlesFor } from "@/features/extras/api";
 import { ProductExtras } from "@/features/extras/components/product-extras";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
+import { productSeoMeta } from "@/features/products/seo-meta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -78,13 +79,11 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await getProductPageBySlug(slug);
   if (!product) return { title: "Бараа олдсонгүй" };
+  const { title, description } = productSeoMeta(product);
   return {
-    description: product.description.slice(0, 160),
+    description,
     // og:image comes from the sibling opengraph-image.tsx file convention.
-    ...pageMetadata(`/products/${product.slug}`, {
-      title: `${product.name} — ${product.brand}`,
-      ownImage: true,
-    }),
+    ...pageMetadata(`/products/${product.slug}`, { title, ownImage: true }),
   };
 }
 
