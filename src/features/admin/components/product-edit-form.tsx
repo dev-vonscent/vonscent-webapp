@@ -59,6 +59,7 @@ import { CustomTagField } from "./custom-tag-field";
 import { DescriptionFields } from "./description-fields";
 import { ProductImageStudio } from "./product-image-studio";
 import { NoteTranslationPanel } from "./note-translation-panel";
+import { NoteCheckPanel, replaceNoteInText } from "./note-check-panel";
 import { BrandSelect } from "./brand-select";
 import { ConcentrationSelect } from "./concentration-select";
 import { StockAdjustDialog, type StockMode } from "./stock-adjust-dialog";
@@ -100,6 +101,9 @@ export function ProductEditForm({
   const params = useSearchParams();
   // «Цутгах сав» — савны тоон нөөц (vial_inventory) нээлттэй үед л.
   const vialsOn = useFeatureFlag("vial_inventory");
+  // «Нот шалгах» (толь + ойролцоо нэр) нь нотын толь (0208) дээр тулгуурлана.
+  const noteImagesOn = useFeatureFlag("note_images");
+  const [noteCheckSignal, setNoteCheckSignal] = React.useState(0);
   // The list's own `?q/status/sort`, carried in so saving returns to the exact
   // view the operator was working through (return-to.ts).
   const backHref = listHref(params.get(RETURN_PARAM));
@@ -236,46 +240,49 @@ export function ProductEditForm({
     setBusy(true);
     setMsg(null);
     try {
-      const res = await adminFetch(`/api/admin/products/${product.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name,
-          brand: form.brand,
-          gender: form.gender,
-          concentration: form.concentration,
-          sillage: form.sillage,
-          // Талбар харагдаагүй (туг хаалттай) бол хадгалсан өнгийг хөндөхгүй.
-          ...(vialsOn
-            ? {
-                vialStyle:
-                  form.vialStyle === "auto"
-                    ? null
-                    : (form.vialStyle as BottleStyle),
-              }
-            : {}),
-          longevity: form.longevity,
-          scentFamilies,
-          seasons,
-          description: form.description,
-          notesDescription: form.notesDescription,
-          usageDescription: form.usageDescription,
-          notesTop: split(form.notesTop),
-          notesHeart: split(form.notesHeart),
-          notesBase: split(form.notesBase),
-          originCountry: form.originCountry || null,
-          releaseYear: form.releaseYear ? Number(form.releaseYear) : null,
-          bottlePrice: Number(form.bottlePrice),
-          lowStockMl: Number(form.lowStockMl),
-          variants,
-          // Зөвхөн сольсон үед: хадгалах бүрт илгээвэл энэ хооронд өөр
-          // дэлгэцээс гаргасан барааг хуучин төлөвөөр нь буцааж дарна.
-          ...(status !== product.status && { status }),
-          ...(status === "coming_soon" && { comingSoonNote }),
-          isFeatured,
-          customTags,
-        }),
-      });
+      const res = await adminFetch<{ missing?: string[] }>(
+        `/api/admin/products/${product.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: form.name,
+            brand: form.brand,
+            gender: form.gender,
+            concentration: form.concentration,
+            sillage: form.sillage,
+            // Талбар харагдаагүй (туг хаалттай) бол хадгалсан өнгийг хөндөхгүй.
+            ...(vialsOn
+              ? {
+                  vialStyle:
+                    form.vialStyle === "auto"
+                      ? null
+                      : (form.vialStyle as BottleStyle),
+                }
+              : {}),
+            longevity: form.longevity,
+            scentFamilies,
+            seasons,
+            description: form.description,
+            notesDescription: form.notesDescription,
+            usageDescription: form.usageDescription,
+            notesTop: split(form.notesTop),
+            notesHeart: split(form.notesHeart),
+            notesBase: split(form.notesBase),
+            originCountry: form.originCountry || null,
+            releaseYear: form.releaseYear ? Number(form.releaseYear) : null,
+            bottlePrice: Number(form.bottlePrice),
+            lowStockMl: Number(form.lowStockMl),
+            variants,
+            // Зөвхөн сольсон үед: хадгалах бүрт илгээвэл энэ хооронд өөр
+            // дэлгэцээс гаргасан барааг хуучин төлөвөөр нь буцааж дарна.
+            ...(status !== product.status && { status }),
+            ...(status === "coming_soon" && { comingSoonNote }),
+            isFeatured,
+            customTags,
+          }),
+        },
+      );
       if (res.ok) {
         setDirty(false);
         // Repricing is the highest-stakes thing this form does and it used to
@@ -294,6 +301,14 @@ export function ProductEditForm({
         setLeaving(true);
         router.refresh();
         router.push(backHref);
+        return;
+      }
+      if (res.error === "NOTES_WITHOUT_IMAGE") {
+        // Шинэ нотын зургийг админ «Нот шалгах»-аас оруулна (0208).
+        setMsg(
+          `Зураггүй шинэ нот: ${(res.data?.missing ?? []).join(", ")}. «Нот шалгах» хэсэгт зургийг нь оруулаад дахин хадгална уу.`,
+        );
+        setNoteCheckSignal((n) => n + 1);
         return;
       }
       // The server's reason, not a content-free "Алдаа гарлаа."
@@ -554,6 +569,25 @@ export function ProductEditForm({
               onChange={(e) => set("notesBase", e.target.value)}
             />
           </Field>
+          {noteImagesOn && (
+            <NoteCheckPanel
+              openSignal={noteCheckSignal}
+              notes={[
+                ...split(form.notesTop),
+                ...split(form.notesHeart),
+                ...split(form.notesBase),
+              ]}
+              onReplace={(from, to) => {
+                setDirty(true);
+                setForm((f) => ({
+                  ...f,
+                  notesTop: replaceNoteInText(f.notesTop, from, to),
+                  notesHeart: replaceNoteInText(f.notesHeart, from, to),
+                  notesBase: replaceNoteInText(f.notesBase, from, to),
+                }));
+              }}
+            />
+          )}
           <NoteTranslationPanel notes={untranslatedNotes} />
         </CardContent>
       </Card>

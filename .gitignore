@@ -80,3 +80,6 @@ vitest*.config.*.timestamp-*.mjs
 
 # Барааны cutout PNG (scripts/cutout-products.py) — локал, dev/prod хоёуланд дахин ашиглана
 /.cutouts/
+
+# Нотын нэгтгэлийн backup (scripts/normalize-notes.ts) — локал л хадгална
+docs/import/enrichment/notes-backup.*.json

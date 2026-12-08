@@ -24,6 +24,8 @@ const variantUpserts: unknown[] = [];
 
 vi.mock("@/lib/env", () => ({ isSupabaseConfigured: true }));
 vi.mock("@/lib/cache", () => ({ revalidatePublic: () => {} }));
+// Нотын толь (0208) — хадгалсны дараа `after()`-д ажилладаг, энд хамаагүй.
+vi.mock("@/features/notes/server", () => ({ notesWithoutImage: async () => [] }));
 vi.mock("@/lib/auth/guard", () => ({
   getStaffUser: async () => ({ id: "staff", role: "operator" }),
 }));

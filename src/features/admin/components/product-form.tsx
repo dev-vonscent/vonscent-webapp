@@ -33,7 +33,7 @@ import { DescriptionFields } from "./description-fields";
 import { type GalleryImage } from "./product-images";
 import { ProductImageStudio } from "./product-image-studio";
 import { BottleStylePicker } from "./bottle-style-picker";
-import { NoteCheckPanel } from "./note-check-panel";
+import { NoteCheckPanel, replaceNoteInText } from "./note-check-panel";
 import { BrandSelect } from "./brand-select";
 import { ConcentrationSelect } from "./concentration-select";
 import { ProductStatusPicker } from "./product-status-picker";
@@ -255,6 +255,12 @@ export function ProductForm({
         setResult(
           "Demo горим: Supabase холбогдсоны дараа бараа бодитоор хадгалагдана.",
         );
+      } else if (res.error === "NOTES_WITHOUT_IMAGE") {
+        // Шинэ нотын зургийг админ «Нот шалгах»-аас оруулна (0208).
+        setResult(
+          `Зураггүй шинэ нот: ${(res.data?.missing ?? []).join(", ")}. «Үнэрийн нот» хэсгийн «Нот шалгах»-д зургийг нь оруулаад дахин «Хадгалах» дарна уу.`,
+        );
+        setNoteCheckSignal((n) => n + 1);
       } else if (res.error === "NOTES_UNTRANSLATED") {
         // AI зураг хадгалмагц үүснэ — англи нэргүй нот түүнд орохгүй тул
         // эхлээд бөглүүлнэ.
@@ -440,7 +446,18 @@ export function ProductForm({
               onChange={(e) => set("notesBase", e.target.value)}
             />
           </Field>
-          <NoteCheckPanel notes={allNotes} openSignal={noteCheckSignal} />
+          <NoteCheckPanel
+            notes={allNotes}
+            openSignal={noteCheckSignal}
+            onReplace={(from, to) =>
+              setForm((f) => ({
+                ...f,
+                notesTop: replaceNoteInText(f.notesTop, from, to),
+                notesHeart: replaceNoteInText(f.notesHeart, from, to),
+                notesBase: replaceNoteInText(f.notesBase, from, to),
+              }))
+            }
+          />
         </CardContent>
       </Card>
 

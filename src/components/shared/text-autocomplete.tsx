@@ -15,6 +15,14 @@ import { cn } from "@/lib/utils";
  *
  * Жагсаалтад байхгүй утга бичиж болно (Combobox-оос ялгаа нь энэ). Тохирох
  * зүйл байхгүй үед popup нуугдана.
+ *
+ * Radix Dialog/Sheet дотор: Radix Escape-ийг document-ийн capture шатанд
+ * барьдаг тул popup нээлттэй үед Escape дарахад dialog бүхэлдээ хаагддаг
+ * байсан. Popup нээлттэй үед window-ийн capture шатанд (document-оос өмнө)
+ * Escape-ийг өөрсдөө барьж зөвхөн popup-ийг хаана.
+ *
+ * Мөн popup-ийг dialog ДОТОР portal хийнэ: body руу гарвал Radix-ийн scroll
+ * lock (react-remove-scroll) жагсаалтын wheel/touch scroll-ыг хаадаг байсан.
  */
 export const TextAutocomplete = React.forwardRef<
   HTMLInputElement,
@@ -44,15 +52,46 @@ export const TextAutocomplete = React.forwardRef<
   ref,
 ) {
   const field = useFieldProps(aria);
+  const [open, setOpen] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const setRefs = React.useCallback(
+    (el: HTMLInputElement | null) => {
+      inputRef.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
+    [ref],
+  );
+  // Нээх үед л тодорхойлно (dialog render хийгдсэний дараа).
+  const [container, setContainer] = React.useState<HTMLElement | null>(null);
+  function handleOpenChange(next: boolean) {
+    if (next)
+      setContainer(
+        inputRef.current?.closest<HTMLElement>("[role=dialog]") ?? null,
+      );
+    setOpen(next);
+  }
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
   return (
     <AutocompletePrimitive.Root
       items={items}
       value={value}
       onValueChange={(v) => onValueChange(v)}
+      open={open}
+      onOpenChange={handleOpenChange}
       openOnInputClick
     >
       <AutocompletePrimitive.Input
-        ref={ref}
+        ref={setRefs}
         name={name}
         placeholder={placeholder}
         onBlur={onBlur}
@@ -64,7 +103,7 @@ export const TextAutocomplete = React.forwardRef<
         )}
         {...field}
       />
-      <AutocompletePrimitive.Portal>
+      <AutocompletePrimitive.Portal container={container ?? undefined}>
         <AutocompletePrimitive.Positioner
           align="start"
           sideOffset={4}
