@@ -9,6 +9,8 @@
  *   pnpm db:note-chips-dev --sheet             # pending зургийн contact sheet (scratch .html)
  *   pnpm db:note-chips-dev --approve           # бүх pending-ийг батлах
  *   pnpm db:note-chips-dev --approve Бергамот  # зөвхөн эдгээрийг
+ *   pnpm db:note-chips-prod --copy-from-dev          # dev-ийн батлагдсан зургийг prod руу (юу хуулахыг хэвлэнэ)
+ *   pnpm db:note-chips-prod --copy-from-dev --apply  # хуулна (AI дуудахгүй, үнэгүй)
  *
  * Зураг нь 3×3 тороор (нэг дуудлага = 9 нот) үүсч `pending` төлөвтэй
  * хадгалагдана — дэлгүүрт админ «Нотууд» хуудсанд баталсны дараа л гарна.
@@ -19,7 +21,9 @@
  * `--approve`-оор батална; муу зургийг `--generate <нэр>`-ээр дахин үүсгэнэ.
  * (Туг хаалттай үед бараа хадгалахад толь өөрөө бөглөгдөхгүй.)
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { parseEnv } from "node:util";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -30,6 +34,7 @@ import {
   type NoteRow,
 } from "@/lib/notes/generate";
 import { NOTE_GRID_CELLS } from "@/lib/constants";
+import { planNoteCopy } from "@/lib/notes/copy";
 
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -67,6 +72,69 @@ async function main() {
   );
   if (notInDict.length) console.log(`Толь дээр байхгүй: ${notInDict.join(", ")} → --seed`);
   if (orphan.length) console.log(`Аль ч бараанд ороогүй: ${orphan.join(", ")}`);
+
+  if (flag("--copy-from-dev")) {
+    // Release: prod-ийн нэрийг `normalize-notes`-оор нэгтгэж, `--seed`
+    // хийсний дараа. dev дээр баталсан зургийг AI-гүйгээр хуулна.
+    const env = parseEnv(readFileSync(".env.dev", "utf8"));
+    const srcUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+    const srcKey = env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!srcUrl || !srcKey) throw new Error(".env.dev: Supabase түлхүүр алга");
+    if (new URL(srcUrl).host === new URL(url).host)
+      throw new Error("Эх ба зорилтот сан ижил байна — prod-ийн env-ээр ажиллуулна уу");
+    const src = createClient(srcUrl, srcKey, { auth: { persistSession: false } });
+    const { data: srcNotes, error: se } = await src.from("notes").select(NOTE_COLUMNS);
+    if (se) throw se;
+    const plan = planNoteCopy((srcNotes ?? []) as NoteRow[], notes, used);
+    console.log(
+      `\ndev-ээс хуулах: ${plan.copy.length} · аль хэдийн зурагтай: ${plan.kept.length} · dev-д зураггүй: ${plan.missing.length}`,
+    );
+    if (plan.missing.length)
+      console.log(`  Зургийг нь админ «Нотууд»-аас оруулна: ${plan.missing.map((n) => n.name).join(", ")}`);
+    if (!flag("--apply")) {
+      console.log("\n(Юу ч бичээгүй — хуулахын тулд --apply)");
+      return;
+    }
+    let done = 0;
+    for (const { target, source } of plan.copy) {
+      const res = await fetch(source.image_url!);
+      if (!res.ok) {
+        console.log(`  ✗ ${target.name}: татаж чадсангүй (${res.status})`);
+        process.exitCode = 1;
+        continue;
+      }
+      const path = `notes/${target.id}-${randomUUID()}.webp`;
+      const { error: upErr } = await db.storage
+        .from(bucket)
+        .upload(path, Buffer.from(await res.arrayBuffer()), {
+          contentType: "image/webp",
+          cacheControl: "31536000",
+        });
+      if (upErr) {
+        console.log(`  ✗ ${target.name}: ${upErr.message}`);
+        process.exitCode = 1;
+        continue;
+      }
+      const { error: ue } = await db
+        .from("notes")
+        .update({
+          name_en: source.name_en,
+          visual: source.visual,
+          image_url: db.storage.from(bucket).getPublicUrl(path).data.publicUrl,
+          image_status: "approved",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", target.id);
+      if (ue) {
+        console.log(`  ✗ ${target.name}: ${ue.message}`);
+        process.exitCode = 1;
+        continue;
+      }
+      done++;
+    }
+    console.log(`\nХуулсан: ${done}/${plan.copy.length}`);
+    return;
+  }
 
   if (flag("--sheet")) {
     const pending = notes.filter((n) => n.image_status === "pending" && n.image_url);
