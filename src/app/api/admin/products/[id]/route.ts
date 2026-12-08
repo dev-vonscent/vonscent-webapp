@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { eventSaleConflictResponse } from "@/features/sales/event-conflict";
 import { revalidatePublic } from "@/lib/cache";
+import { notesWithoutImage } from "@/features/notes/server";
+
 import { productEditSchema } from "@/lib/validators/product";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
@@ -59,7 +61,7 @@ export async function PATCH(
   // `variants` нь FK алдаагаар 500 болж төөрөгдүүлнэ.
   const { data: existing, error: findErr } = await supabase
     .from("products")
-    .select("id, status")
+    .select("id, status, notes_top, notes_heart, notes_base")
     .eq("id", id)
     .maybeSingle();
   if (findErr) {
@@ -82,6 +84,28 @@ export async function PATCH(
       return NextResponse.json({ error: "UPDATE_FAILED" }, { status: 500 });
     }
     if (!hasImage) return NextResponse.json(NO_IMAGE, { status: 409 });
+  }
+
+  // Нотын толь (0208, туг `note_images`): ШИНЭЭР нэмэгдэж буй нот зурагтай
+  // байх ёстой (зургийг админ «Нот шалгах»-аас оруулна). Бараанд аль хэдийн
+  // байсан нотыг шалгахгүй — үлдэгдэл г.м. өөр засварыг түгжихгүйн тулд.
+  const before = new Set<string>([
+    ...((existing.notes_top as string[] | null) ?? []),
+    ...((existing.notes_heart as string[] | null) ?? []),
+    ...((existing.notes_base as string[] | null) ?? []),
+  ]);
+  const imageless = await notesWithoutImage(
+    [
+      ...(input.notesTop ?? []),
+      ...(input.notesHeart ?? []),
+      ...(input.notesBase ?? []),
+    ].filter((n) => !before.has(n.trim())),
+  );
+  if (imageless.length) {
+    return NextResponse.json(
+      { error: "NOTES_WITHOUT_IMAGE", missing: imageless },
+      { status: 400 },
+    );
   }
 
   const productUpdate: Record<string, unknown> = {};

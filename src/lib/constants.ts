@@ -914,6 +914,11 @@ export const FEATURE_FLAGS = {
     description:
       "Барааны карт ба барааны хуудасны галерей (lightbox-ийг оролцуулан) cutout зургийг (product_images.cutout_url, 0206) нэг өнгийн фон дээр ёроолоор нь тэгшилж харуулна. Шинэ барааны үндсэн зураг тугаас үл хамааран AI cutout (gpt-image-2.6-sunburst) — сүүдэртэй packshot үүсгэхээ больсон; хаалттай үед карт тэр зургийг саарал фон дээр буулгасан хувилбараар нь (url) харуулна. Одоо байгаа бараанд scripts/cutout-products.py, scripts/ai-cutouts.ts → pnpm db:upload-cutouts-*. Collection/hero/note зураг хамаарахгүй.",
   },
+  note_images: {
+    label: "Нотын зураг",
+    description:
+      "Барааны хуудасны «Үнэрийн нот»-ыг зурагтай chip болгоно (зөвхөн админ баталсан зураг). Админ → Каталог → Нотууд (/admin/notes, /api/admin/notes/*): AI-аар зураг үүсгэх (3×3 тор), батлах, нэр солих/нэгтгэх (rename_note RPC, 0208). Бараа хадгалахад шинэ нот толь дээр нэмэгдэж зураг нь үүснэ; «Нот шалгах» ойролцоо нэрийг санал болгоно.",
+  },
 } as const satisfies Record<string, FeatureFlagMeta>;
 
 /** Арга хэмжээний талбарын урт (0181 check-тэй ижил). */
@@ -1094,6 +1099,10 @@ export const GIFT_CARD_BUYER_POINTS_LOCK_DAYS = 7;
  * жилд нэг удаа changelog-оос шалгаж ахиулна.
  */
 export const META_GRAPH_API_VERSION = "v26.0";
+
+/** Нотын chip зураг (0208): нэг AI дуудлагад зурах торын нэг талын нүд — 3×3 = 9 нот. */
+export const NOTE_GRID = 3;
+export const NOTE_GRID_CELLS = NOTE_GRID * NOTE_GRID;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;
 

@@ -22,6 +22,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { NoteColumn } from "@/features/products/components/note-column";
+import { NoteTiers } from "@/features/notes/components/note-tiers";
+import { getNoteImages } from "@/features/notes/server";
 import { ProductGallery } from "@/features/products/components/product-gallery";
 import { ProductPurchase } from "@/features/products/components/product-purchase";
 import { ComingSoonPurchase } from "@/features/products/components/coming-soon-purchase";
@@ -108,13 +110,19 @@ export default async function ProductPage({
   const product = await getProductPageBySlug(slug);
   if (!product) notFound();
 
-  const extrasOn = await isFeatureEnabled("extras_shop");
-  const [related, familyLabelMap, bottles] = await Promise.all([
+  const [extrasOn, noteImagesOn] = await Promise.all([
+    isFeatureEnabled("extras_shop"),
+    isFeatureEnabled("note_images"),
+  ]);
+  const [related, familyLabelMap, bottles, noteImages] = await Promise.all([
     getRelated(slug),
     getScentFamilyLabels(),
     // Нэмэлт бараа (0151) — туг хаалттай бол огт асуухгүй. Бэлгийн боодол
     // зөвхөн төлбөрийн хуудсанд (клиентийн засвар 2026-11-21 сл.2).
     extrasOn ? getBottlesFor(product.id) : Promise.resolve([]),
+    // Нотын chip зураг (0208) — туг хаалттай бол хуучин текст.
+    // Нотын толь уншиж чадахгүй бол хуудсыг унагахгүй — хуучин текст нот.
+    noteImagesOn ? getNoteImages().catch(() => null) : Promise.resolve(null),
   ]);
   // Хямдралын chip (сл.10 A): үнийг арга хэмжээ тогтоож байгаа эсэх.
   const activeSizes = product.variants.filter((v) => v.isActive);
@@ -237,11 +245,22 @@ export default async function ProductPage({
             <h2 className="mb-4 font-serif text-xl font-semibold">
               Үнэрийн нот
             </h2>
-            <div className="bg-secondary grid grid-cols-1 gap-3 rounded-lg p-5 sm:grid-cols-3 sm:gap-4">
-              <NoteColumn title="Дээд" notes={product.notesTop} />
-              <NoteColumn title="Зүрх" notes={product.notesHeart} />
-              <NoteColumn title="Суурь" notes={product.notesBase} />
-            </div>
+            {noteImages ? (
+              <NoteTiers
+                images={noteImages}
+                tiers={[
+                  { label: "Дээд нот", notes: product.notesTop },
+                  { label: "Зүрх нот", notes: product.notesHeart },
+                  { label: "Суурь нот", notes: product.notesBase },
+                ]}
+              />
+            ) : (
+              <div className="bg-secondary grid grid-cols-1 gap-3 rounded-lg p-5 sm:grid-cols-3 sm:gap-4">
+                <NoteColumn title="Дээд" notes={product.notesTop} />
+                <NoteColumn title="Зүрх" notes={product.notesHeart} />
+                <NoteColumn title="Суурь" notes={product.notesBase} />
+              </div>
+            )}
           </div>
 
           <Accordion type="single" collapsible defaultValue="desc">

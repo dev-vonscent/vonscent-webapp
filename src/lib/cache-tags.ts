@@ -26,3 +26,6 @@ export const CACHE_TAG_LEADERBOARD = "leaderboard";
 /** Нүүрний hero (0182, 0185) — `fetchLiveHeroes`. Хугацаа/улирлын хил дээр
  * `revalidateHero()` зөвхөн үүнийг (tag нь нүүрний ISR бичилтэд наалдана). */
 export const CACHE_TAG_HERO = "hero";
+/** Нотын толь (0208) — барааны хуудасны chip зураг. Админ зураг батлах, нэр
+ * солиход `revalidateNotes()` зөвхөн үүнийг (tag нь барааны хуудсанд наалдана). */
+export const CACHE_TAG_NOTES = "notes";
