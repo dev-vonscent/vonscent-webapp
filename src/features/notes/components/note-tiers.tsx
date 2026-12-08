@@ -13,6 +13,9 @@ import Image from "next/image";
  * самбар (сайт хүрээгүй — globals.css «No borders anywhere»); нот нь товч
  * биш тул дэвсгэр, hover-гүй «зураг + нэр».
  *
+ * Ганц давхаргатай үед (Another 13, Pacific Chill г.м. — үйлдвэрлэгч нотоо
+ * давхаргаар хуваагаагүй) гарчиг гаргахгүй: «Зүрх нот» гэх нь худал.
+ *
  * Hover хийж болдог төхөөрөмжид зураг дээр очиход 96px болж томорно.
  * Зураггүй (батлагдаагүй) нот эхний үсэгтэй дугуйгаар.
  */
@@ -25,6 +28,7 @@ export function NoteTiers({
 }) {
   const visible = tiers.filter((t) => t.notes.length > 0);
   if (visible.length === 0) return null;
+  const labelled = visible.length > 1;
   return (
     <div className="@container space-y-3">
       {visible.map((tier) => (
@@ -32,9 +36,11 @@ export function NoteTiers({
           key={tier.label}
           className="bg-secondary/60 rounded-2xl p-3.5 sm:p-4"
         >
-          <h3 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-            {tier.label}
-          </h3>
+          {labelled && (
+            <h3 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
+              {tier.label}
+            </h3>
+          )}
           <ul className="grid grid-cols-2 gap-3 @lg:grid-cols-3">
             {[...new Set(tier.notes)].map((note) => (
               <NoteItem key={note} name={note} src={images[note]} />

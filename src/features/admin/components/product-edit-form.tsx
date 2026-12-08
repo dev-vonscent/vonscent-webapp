@@ -285,11 +285,12 @@ export function ProductEditForm({
       );
       if (res.ok) {
         setDirty(false);
-        // Repricing is the highest-stakes thing this form does and it used to
-        // complete in silence, on a list whose filters had been reset.
+        // Хадгалсан өөрчлөлт хэрэглэгчид шууд харагдана гэдгийг хэлнэ. Үнэ
+        // сольсон эсэхээс үл хамаарна — нот, тайлбар засахад «Шинэ үнэ» гэх нь
+        // төөрөгдүүлдэг (үнэ дан засах цонх: quick-price-dialog).
         toast.success(
           status === "active"
-            ? `«${form.name}» хадгалагдлаа. Шинэ үнэ сайтад шууд харагдана.`
+            ? `«${form.name}» хадгалагдлаа. Өөрчлөлт сайтад шууд харагдана.`
             : status === "coming_soon"
               ? `«${form.name}» хадгалагдлаа. Сайтад «Тун удахгүй» гэж харагдана, захиалах боломжгүй.`
               : `«${form.name}» хадгалагдлаа. Бараа сайтад харагдахгүй байна.`,
