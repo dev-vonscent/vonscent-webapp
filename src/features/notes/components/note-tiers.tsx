@@ -13,7 +13,7 @@ import Image from "next/image";
  * самбар (сайт хүрээгүй — globals.css «No borders anywhere»); нот нь товч
  * биш тул дэвсгэр, hover-гүй «зураг + нэр».
  *
- * Hover хийж болдог төхөөрөмжид зураг дээр очиход 160px болж томорно.
+ * Hover хийж болдог төхөөрөмжид зураг дээр очиход 96px болж томорно.
  * Зураггүй (батлагдаагүй) нот эхний үсэгтэй дугуйгаар.
  */
 export function NoteTiers({
@@ -56,22 +56,22 @@ function NoteItem({ name, src }: { name: string; src?: string }) {
             alt=""
             width={40}
             height={40}
-            // Hover-ийн 160px-тэй ижил `sizes` → нэг URL, нэг CDN request.
-            sizes="160px"
+            // Hover-ийн 96px-тэй ижил `sizes` → нэг URL, нэг CDN request.
+            sizes="96px"
             className="bg-muted ring-background size-9 rounded-full object-cover ring-2 sm:size-10"
           />
           {/* Томруулсан харагдац — зөвхөн hover-той төхөөрөмжид. */}
           <span
             aria-hidden
-            className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden size-40 max-w-none -translate-x-1/2 [@media(hover:hover)]:block"
+            className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden size-24 max-w-none -translate-x-1/2 [@media(hover:hover)]:block"
           >
             <Image
               src={src}
               alt=""
-              width={160}
-              height={160}
-              sizes="160px"
-              className="border-background size-40 scale-95 rounded-full border-4 object-cover opacity-0 shadow-lg transition duration-150 group-hover:scale-100 group-hover:opacity-100 motion-reduce:transition-none"
+              width={96}
+              height={96}
+              sizes="96px"
+              className="border-background size-24 scale-95 rounded-full border-3 object-cover opacity-0 shadow-lg transition duration-150 group-hover:scale-100 group-hover:opacity-100 motion-reduce:transition-none"
             />
           </span>
         </span>
