@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { EmptyState } from "@/components/shared/empty-state";
+import { TextAutocomplete } from "@/components/shared/text-autocomplete";
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { NOTE_GRID_CELLS } from "@/lib/constants";
 import { toast } from "@/lib/toast";
@@ -445,7 +447,7 @@ function NoteEditDialog({
   const [visual, setVisual] = React.useState("");
   const [rename, setRename] = React.useState("");
   const [saving, setSaving] = React.useState<null | "save" | "rename">(null);
-  const listId = React.useId();
+  const [confirm, confirmDialog] = useConfirm();
 
   React.useEffect(() => {
     if (!note) return;
@@ -455,6 +457,19 @@ function NoteEditDialog({
   }, [note]);
 
   if (!note) return null;
+  // Аль нэг үгийн эхлэлээр шүүнэ: «Ам» → Амбра, Ягаан амтат…; «Бергамот»,
+  // «Заамар» гэх мэт дундаасаа таарсан нь санал болгоход төөрөгдүүлдэг.
+  const q = rename.trim().toLowerCase();
+  const renameOptions = names.filter(
+    (n) =>
+      n !== note.name &&
+      (!q ||
+        n.toLowerCase().startsWith(q) ||
+        n
+          .toLowerCase()
+          .split(/[\s-]+/)
+          .some((w) => w.startsWith(q))),
+  );
   const dirty = nameEn.trim() !== note.name_en || visual.trim() !== note.visual;
   const target = rename.trim();
   const merges =
@@ -479,6 +494,17 @@ function NoteEditDialog({
 
   async function doRename() {
     if (!note || !target || target === note.name) return;
+    // Нэгтгэл буцаагдахгүй (энэ нот устана) — дахин асууна.
+    if (
+      merges &&
+      !(await confirm({
+        title: `«${note.name}»-ийг «${target}» руу нэгтгэх үү?`,
+        description: `${note.usage} барааны нот «${target}» болж, «${note.name}» толь дээрээс устана. Буцаах боломжгүй.`,
+        confirmLabel: "Нэгтгэх",
+        destructive: true,
+      }))
+    )
+      return;
     setSaving("rename");
     const res = await adminFetch<{ products: number }>(
       "/api/admin/notes/rename",
@@ -509,12 +535,12 @@ function NoteEditDialog({
     >
       <div className="space-y-5">
         {note.image_url && (
-          <div className="bg-muted relative mx-auto size-40 overflow-hidden rounded-full">
+          <div className="bg-muted relative mx-auto size-28 overflow-hidden rounded-full">
             <Image
               src={note.image_url}
               alt=""
               fill
-              sizes="160px"
+              sizes="112px"
               className="object-cover"
             />
           </div>
@@ -552,7 +578,7 @@ function NoteEditDialog({
           </LoadingButton>
           {imageGenEnabled && (
             <LoadingButton
-              variant="outline"
+              variant="secondary"
               loading={busy}
               disabled={busy || dirty || saving !== null}
               title={dirty ? "Эхлээд хадгална уу" : undefined}
@@ -564,29 +590,26 @@ function NoteEditDialog({
           )}
         </div>
 
-        <div className="space-y-2 border-t pt-5">
+        {/* Тусдаа самбар: нэр солих нь бүх бараанд нөлөөлдөг өөр төрлийн
+            үйлдэл (сайт хүрээгүй тул border-t тусгаарлалт харагддаггүй). */}
+        <div className="bg-secondary/60 space-y-2 rounded-xl p-4">
           <Label htmlFor="note-rename">Нэр солих / өөр нот руу нэгтгэх</Label>
-          <Input
+          <TextAutocomplete
             id="note-rename"
-            list={listId}
+            items={renameOptions}
             value={rename}
-            placeholder={note.name}
-            onChange={(e) => setRename(e.target.value)}
+            placeholder="Шинэ нэр эсвэл байгаа нот"
+            onValueChange={setRename}
+            className="bg-background"
           />
-          <datalist id={listId}>
-            {names
-              .filter((n) => n !== note.name)
-              .map((n) => (
-                <option key={n} value={n} />
-              ))}
-          </datalist>
           <p className="text-muted-foreground text-xs">
             {merges
               ? `«${target}» толь дээр байгаа тул нэгтгэнэ: ${note.usage} барааны «${note.name}» нь «${target}» болж, энэ нот устана.`
               : `${note.usage} барааны нотын нэр хамт солигдоно.`}
           </p>
           <LoadingButton
-            variant={merges ? "destructive" : "outline"}
+            variant={merges ? "destructive" : "secondary"}
+            className={merges ? undefined : "bg-background"}
             loading={saving === "rename"}
             disabled={!target || target === note.name || saving !== null}
             onClick={() => void doRename()}
@@ -595,6 +618,7 @@ function NoteEditDialog({
           </LoadingButton>
         </div>
       </div>
+      {confirmDialog}
     </ResponsiveDialog>
   );
 }

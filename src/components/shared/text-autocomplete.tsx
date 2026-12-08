@@ -15,6 +15,11 @@ import { cn } from "@/lib/utils";
  *
  * Жагсаалтад байхгүй утга бичиж болно (Combobox-оос ялгаа нь энэ). Тохирох
  * зүйл байхгүй үед popup нуугдана.
+ *
+ * Radix Dialog/Sheet дотор: Radix Escape-ийг document-ийн capture шатанд
+ * барьдаг тул popup нээлттэй үед Escape дарахад dialog бүхэлдээ хаагддаг
+ * байсан. Popup нээлттэй үед window-ийн capture шатанд (document-оос өмнө)
+ * Escape-ийг өөрсдөө барьж зөвхөн popup-ийг хаана.
  */
 export const TextAutocomplete = React.forwardRef<
   HTMLInputElement,
@@ -44,11 +49,24 @@ export const TextAutocomplete = React.forwardRef<
   ref,
 ) {
   const field = useFieldProps(aria);
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
   return (
     <AutocompletePrimitive.Root
       items={items}
       value={value}
       onValueChange={(v) => onValueChange(v)}
+      open={open}
+      onOpenChange={setOpen}
       openOnInputClick
     >
       <AutocompletePrimitive.Input
