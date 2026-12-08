@@ -255,6 +255,12 @@ export function ProductForm({
         setResult(
           "Demo горим: Supabase холбогдсоны дараа бараа бодитоор хадгалагдана.",
         );
+      } else if (res.error === "NOTES_WITHOUT_IMAGE") {
+        // Шинэ нотын зургийг админ «Нот шалгах»-аас оруулна (0208).
+        setResult(
+          `Зураггүй шинэ нот: ${(res.data?.missing ?? []).join(", ")}. «Үнэрийн нот» хэсгийн «Нот шалгах»-д зургийг нь оруулаад дахин «Хадгалах» дарна уу.`,
+        );
+        setNoteCheckSignal((n) => n + 1);
       } else if (res.error === "NOTES_UNTRANSLATED") {
         // AI зураг хадгалмагц үүснэ — англи нэргүй нот түүнд орохгүй тул
         // эхлээд бөглүүлнэ.

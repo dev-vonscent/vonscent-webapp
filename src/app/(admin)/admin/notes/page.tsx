@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { isImageGenConfigured } from "@/lib/env";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { listAdminNotes } from "@/features/notes/server";
 import { NoteManager } from "@/features/admin/components/note-manager";
@@ -17,9 +16,9 @@ export default async function NotesPage() {
       <PageHeader
         title="Нотууд"
         count={notes.length}
-        description="Барааны хуудасны нотын зураг. AI-аар үүссэн зураг батлагдсаны дараа л дэлгүүрт гарна; батлаагүй нот нэрийн эхний үсэгтэй дугуйгаар харагдана."
+        description="Барааны хуудасны нотын зураг. Нот дээр дарж зургийг солих эсвэл нэрийг өөрчилнө. Шинэ нот бараа хадгалах үед «Нот шалгах»-аас нэмэгдэнэ."
       />
-      <NoteManager notes={notes} imageGenEnabled={isImageGenConfigured} />
+      <NoteManager notes={notes} />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { NOTE_GRID, NOTE_GRID_CELLS } from "@/lib/constants";
 
+export { ABSTRACT_NOTE_VISUALS, noteSubject } from "@/lib/notes/prompt";
+
 /**
  * Нотын chip зураг (0208, туг `note_images`): нэг орцны ойрын зураг, барааны
  * хуудсанд дугуйгаар тайрагдаж нотын нэрний өмнө гарна.
@@ -10,8 +12,10 @@ import { NOTE_GRID, NOTE_GRID_CELLS } from "@/lib/constants";
  * нэг хэв маягтай гарна. `quality: low` хангалттай (chip-ийн хэмжээнд ялгаа
  * харагдахгүй, токен ~45% бага).
  *
- * Batch script (`scripts/note-chips.ts`) болон админы route хоёулаа ашигладаг
- * тул `server-only` / env импортлохгүй — түлхүүрийг дуудагч өгнө.
+ * AI үүсгэлтийг зөвхөн batch script (`scripts/note-chips.ts`) ашиглана —
+ * prod-д анх бүх нотын зургийг нэг дор үүсгэхэд. Шинэ нотын зургийг админ
+ * өөрөө үүсгэж (`lib/notes/prompt.ts`-ийн prompt) оруулна → `toNoteChip`.
+ * `server-only` / env импортлохгүй — түлхүүрийг дуудагч өгнө.
  *
  * `sharp`-ийг ЗӨВХӨН хайчлах үед ачаална (lazy): энэ модуль `features/notes/
  * server.ts`-ээр дамжин барааны хуудас руу ордог бөгөөд native модуль
@@ -24,50 +28,9 @@ async function loadSharp() {
 }
 
 export const NOTE_CHIP_MODEL = "gpt-image-2.6-sunburst";
-/** Хадгалах хэмжээ: hover-ийн томруулсан харагдац (160px) × 2. */
+/** Хадгалах хэмжээ: chip (36–40px) ба hover-ийн томруулга (96px) retina-д хангалттай. */
 export const NOTE_CHIP_PX = 320;
 const SOURCE_PX = 1024;
-
-/**
- * Хийсвэр нотын (зурагдах биет байхгүй) дүрслэл, англи нэрээр. Админ нот бүрт
- * `notes.visual`-аар дарж бичиж болно; энэ нь анхны утга.
- */
-export const ABSTRACT_NOTE_VISUALS: Record<string, string> = {
-  musk: "soft fluffy white cotton fibers",
-  "white musk": "soft white cotton bolls and pale feathers",
-  woods: "stacked cut logs of pale and dark wood",
-  "woody notes": "stacked cut logs of pale and dark wood",
-  ambergris: "a smooth weathered grey-white lump of ambergris on wet sand",
-  ambroxan: "smooth grey and blue sea pebbles",
-  ambrox: "smooth grey and blue sea pebbles",
-  ambrofix: "smooth warm-toned beach pebbles",
-  amberwood: "glowing amber resin on a piece of dark wood",
-  aldehydes: "sparkling champagne bubbles rising in clear liquid",
-  "marine notes": "clear turquoise sea water with a breaking wave",
-  "ozonic notes": "fresh blue sky with soft white clouds",
-  "mineral notes": "wet grey slate stones",
-  "mineral amber": "golden amber crystals on grey mineral rock",
-  "cashmere wood": "soft beige cashmere fabric folds on pale wood",
-  clearwood: "pale smooth patchouli wood shavings",
-  "clearwood™": "pale smooth patchouli wood shavings",
-  citrus: "a mix of sliced lemon, orange and lime",
-  "citrus notes": "a mix of sliced lemon, orange and lime",
-  "amber notes": "glowing golden amber resin chunks",
-  "oriental woods": "dark resinous agarwood chips with spices",
-  vanillin: "white vanillin crystals next to a vanilla pod",
-  ambermax: "warm golden amber crystals",
-  "helvetolide®": "soft white musk powder and cotton",
-  "akigalawood®": "dark patchouli leaves on cut wood",
-  orcanox: "smooth sea-washed grey stones",
-  "georgywood®": "pale blond wood shavings",
-  "powdery notes": "soft pale pink face powder with a powder puff",
-};
-
-/** Нотыг зурахад өгөх тайлбар: админы `visual` → хийсвэрийн анхны утга → англи нэр. */
-export function noteSubject(note: { name_en: string; visual: string }): string {
-  if (note.visual) return note.visual;
-  return ABSTRACT_NOTE_VISUALS[note.name_en.toLowerCase()] ?? note.name_en;
-}
 
 export function buildNoteGridPrompt(subjects: string[]): string {
   // 9-өөс цөөн нот үед ч тор 3×3 хэвээр байх ёстой (хайчлалт 3×3-аар):
@@ -87,10 +50,7 @@ No text, no labels, no numbers, no hands, no bottles.`;
  * зааглыг яг 1/3, 2/3 дээр тавьдаггүй тул хүлээгдэж буй байрлалын ±6%-д
  * хамгийн цайвар мөр/баганыг хайна. Олдохгүй бол тэнцүү хуваана.
  */
-function findGutters(
-  brightness: Float64Array,
-  size: number,
-): number[] {
+function findGutters(brightness: Float64Array, size: number): number[] {
   const out: number[] = [];
   const win = Math.round(size * 0.06);
   for (let k = 1; k < NOTE_GRID; k++) {
@@ -212,4 +172,24 @@ export async function generateNoteChips(
     throw new Error(json?.error?.message || `OpenAI error (${res.status})`);
   }
   return sliceNoteGrid(Buffer.from(b64, "base64"), subjects.length);
+}
+
+/**
+ * Админы оруулсан зураг → chip: голоос нь дөрвөлжин тайрч 320px webp.
+ * Задарч чадахгүй (зураг биш) бол null.
+ */
+export async function toNoteChip(
+  input: ArrayBuffer | Buffer,
+): Promise<Buffer | null> {
+  const sharp = await loadSharp();
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
+  try {
+    return await sharp(buf, { failOn: "error" })
+      .rotate()
+      .resize(NOTE_CHIP_PX, NOTE_CHIP_PX, { fit: "cover" })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch {
+    return null;
+  }
 }

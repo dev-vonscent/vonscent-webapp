@@ -99,8 +99,8 @@ const nextConfig: NextConfig = {
       "/api/admin/products/[id]/images",
       "/api/admin/products/[id]/generate-image",
       "/api/admin/products/[id]/regenerate-image",
-      // Нотын chip зураг (0208): 3×3 торыг sharp-аар хайчилна.
-      "/api/admin/notes/generate",
+      // Нотын зураг (0208): админы оруулсныг sharp-аар 320px webp болгоно.
+      "/api/admin/notes/image",
       // Нүүрний hero (0182–0183): upload, AI мастерыг webp болгох.
       "/api/admin/heroes",
       // OG cards re-encode WebP photos to JPEG (lib/og.tsx). Keys are matched

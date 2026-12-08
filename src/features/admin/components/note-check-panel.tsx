@@ -8,6 +8,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
 import type { NoteLookup } from "@/lib/ai/notes-en";
+import { noteSubject } from "@/lib/notes/prompt";
+import {
+  CopyNotePromptButton,
+  NoteImageUploadButton,
+} from "@/features/notes/components/note-image-actions";
 
 type Row = { en: string; isAbstract: boolean };
 
@@ -17,7 +22,11 @@ const keyOf = (notes: string[]) => notes.join("|");
  * «Бергамот, Ягаан перец» дахь нэг нотыг сольж, давхардлыг хасна — «Нот
  * шалгах»-ын санал болгосон нэрийг формын текстэд буулгахад.
  */
-export function replaceNoteInText(text: string, from: string, to: string): string {
+export function replaceNoteInText(
+  text: string,
+  from: string,
+  to: string,
+): string {
   const out: string[] = [];
   for (const raw of text.split(",")) {
     const n = raw.trim();
@@ -41,7 +50,9 @@ export function replaceNoteInText(text: string, from: string, to: string): strin
  *
  * Нотын толь (0208, туг `note_images`) нээлттэй үед толь дээр байхгүй нотыг
  * «Шинэ нот» гэж тэмдэглэж, ойролцоо нэр байвал нэг товчоор солуулна
- * (`onReplace`) — ижил нот өөр нэрээр давхар бүртгэгдэхгүйн тулд.
+ * (`onReplace`) — ижил нот өөр нэрээр давхар бүртгэгдэхгүйн тулд. Зураггүй
+ * нотод админ prompt хуулж, өөрөө үүсгэсэн зургаа оруулна — эс бөгөөс сервер
+ * барааг хадгалахгүй (NOTES_WITHOUT_IMAGE).
  */
 export function NoteCheckPanel({
   notes,
@@ -57,6 +68,7 @@ export function NoteCheckPanel({
   const [dictionary, setDictionary] = React.useState<
     Record<string, string | null>
   >({});
+  const [withoutImage, setWithoutImage] = React.useState<string[]>([]);
   const [rows, setRows] = React.useState<Record<string, Row>>({});
   const [checkedKey, setCheckedKey] = React.useState("");
   const [checking, setChecking] = React.useState(false);
@@ -74,14 +86,12 @@ export function NoteCheckPanel({
     const res = await adminFetch<{
       notes: NoteLookup[];
       dictionary?: Record<string, string | null>;
-    }>(
-      "/api/admin/note-translations/lookup",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes }),
-      },
-    );
+      withoutImage?: string[];
+    }>("/api/admin/note-translations/lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes }),
+    });
     setChecking(false);
     if (!res.ok || !res.data) {
       setMsg(`Шалгаж чадсангүй: ${res.ok ? "хариу ирсэнгүй" : res.error}`);
@@ -90,6 +100,7 @@ export function NoteCheckPanel({
     const found = res.data.notes;
     setLookup(found);
     setDictionary(res.data.dictionary ?? {});
+    setWithoutImage(res.data.withoutImage ?? []);
     setRows(
       Object.fromEntries(
         found.map((n) => [n.mn, { en: n.en, isAbstract: n.isAbstract }]),
@@ -188,10 +199,59 @@ export function NoteCheckPanel({
           </p>
           {newNotes.length > 0 && (
             <p className="text-muted-foreground text-xs">
-              {newNotes.length} нот толь дээр шинэ — хадгалахад нэмэгдэж зураг нь
-              үүснэ. Өөр нэрээр бүртгэгдсэн нот бол санал болгосон нэрийг сонгоно
-              уу.
+              {newNotes.length} нот толь дээр шинэ. Өөр нэрээр бүртгэгдсэн нот
+              бол санал болгосон нэрийг сонгоно уу.
             </p>
+          )}
+          {withoutImage.length > 0 && (
+            <div className="bg-background space-y-3 rounded-md p-3">
+              <p className="text-sm font-medium">
+                {withoutImage.length} нот зураггүй — зургийг нь оруулахгүй бол
+                бараа хадгалагдахгүй.
+              </p>
+              <p className="text-muted-foreground text-xs">
+                «Prompt хуулах» → ChatGPT-д буулгаж зураг үүсгэнэ → шалгаад
+                «Зураг оруулах». Дугуйгаар тайрагдах тул гол зүйл нь төвдөө
+                байвал зохино.
+              </p>
+              <ul className="space-y-3">
+                {withoutImage.map((mn) => {
+                  const r = rows[mn];
+                  const subject = r
+                    ? noteSubject({
+                        name_en: r.isAbstract ? "" : r.en.trim(),
+                        visual: "",
+                      })
+                    : "";
+                  return (
+                    <li
+                      key={mn}
+                      className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-center"
+                    >
+                      <span className="min-w-0 text-sm font-medium">
+                        {mn}
+                        {!subject && (
+                          <span className="text-muted-foreground block text-xs font-normal">
+                            Prompt-д англи нэр хэрэгтэй — доор бөглөнө үү.
+                          </span>
+                        )}
+                      </span>
+                      {/* Mobile-д хоёр товч тэгш хоёр баганад, нэрийн доор. */}
+                      <div className="grid grid-cols-2 gap-2 sm:contents">
+                        <CopyNotePromptButton subject={subject} />
+                        <NoteImageUploadButton
+                          name={mn}
+                          hasImage={false}
+                          onDone={() =>
+                            setWithoutImage((w) => w.filter((x) => x !== mn))
+                          }
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
           {stale && (
             <p className="text-warning text-xs">

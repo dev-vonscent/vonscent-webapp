@@ -1,20 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { after } from "next/server";
 import { unstable_cache } from "next/cache";
-import * as Sentry from "@sentry/nextjs";
 import { CACHE_TAG_NOTES } from "@/lib/cache-tags";
-import { env, isImageGenConfigured, isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured } from "@/lib/env";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SEED_PRODUCTS } from "@/features/products/seed";
-import { STORAGE_BUCKET } from "@/lib/storage/storage";
-import {
-  NOTE_COLUMNS,
-  ensureNotes,
-  generateNoteImages,
-  type NoteRow,
-} from "@/lib/notes/generate";
+import { NOTE_COLUMNS, type NoteRow } from "@/lib/notes/generate";
 
 /**
  * Нотын толь (0208, туг `note_images`) — серверийн тал.
@@ -27,7 +19,7 @@ import {
 /**
  * Батлагдсан зурагтай нот → зургийн URL. Барааны хуудас бүр уншдаг.
  *
- * `revalidate` өгөөгүй: зөвхөн админы үйлдэл (батлах, татгалзах, нэр солих)
+ * `revalidate` өгөөгүй: зөвхөн админы үйлдэл (зураг оруулах, нэр солих)
  * өөрчилдөг бөгөөд тэр бүрд `revalidateNotes()` tag-ийг цэвэрлэдэг.
  */
 export const getNoteImages = cache(
@@ -76,11 +68,18 @@ export async function listAdminNotes(): Promise<AdminNote[]> {
     notes_heart: string[];
     notes_base: string[];
   }[]) {
-    for (const n of new Set([...p.notes_top, ...p.notes_heart, ...p.notes_base]))
+    for (const n of new Set([
+      ...p.notes_top,
+      ...p.notes_heart,
+      ...p.notes_base,
+    ]))
       usage.set(n, (usage.get(n) ?? 0) + 1);
   }
+  // Дэлгүүртэй ижил дүрэм: батлагдаагүй (script-ийн хоцорсон pending г.м.)
+  // зураг «зураггүй» гэж харагдана.
   return ((notes ?? []) as NoteRow[]).map((n) => ({
     ...n,
+    image_url: n.image_status === "approved" ? n.image_url : null,
     usage: usage.get(n.name) ?? 0,
   }));
 }
@@ -113,44 +112,28 @@ export async function listNoteNames(): Promise<string[]> {
   return ((data as { name: string }[] | null) ?? []).map((r) => r.name);
 }
 
-/** Зургийг сонгосон нотуудад (≤9 нэг тор) үүсгэнэ — админы товч. */
-export async function generateForIds(ids: string[]) {
+/**
+ * Дэлгүүрт зураггүй харагдах нотууд (`names`-ээс): толь дээр байхгүй, эсвэл
+ * батлагдсан зураггүй. Туг хаалттай / сангүй үед хоосон — шалгалт хийгдэхгүй.
+ *
+ * Шинэ нотын зургийг админ өөрөө оруулдаг тул бараа хадгалах route-ууд
+ * үүгээр зураггүй шинэ нотыг хориглоно (NOTES_WITHOUT_IMAGE).
+ */
+export async function notesWithoutImage(names: string[]): Promise<string[]> {
+  const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+  if (!isSupabaseConfigured || wanted.length === 0) return [];
+  if (!(await isFeatureEnabled("note_images"))) return [];
   const db = createAdminClient();
-  if (!db) throw new Error("NO_DB");
+  if (!db) return [];
   const { data, error } = await db
     .from("notes")
-    .select(NOTE_COLUMNS)
-    .in("id", ids);
-  if (error) throw new Error(error.message);
-  return generateNoteImages(
-    db,
-    { apiKey: env.openaiKey, bucket: STORAGE_BUCKET },
-    (data ?? []) as NoteRow[],
+    .select("name")
+    .in("name", wanted)
+    .eq("image_status", "approved")
+    .not("image_url", "is", null);
+  if (error) throw new Error(`notes: ${error.message}`);
+  const ok = new Set(
+    ((data as { name: string }[] | null) ?? []).map((r) => r.name),
   );
-}
-
-/**
- * Бараа хадгалсны дараа: шинэ нотыг толь дээр нэмж, зургийг нь ар талд
- * үүсгэнэ (`after()` — админ хүлээхгүй). Туг хаалттай үед юу ч бичихгүй:
- * prod дээр нээгдэхээс өмнө өгөгдөл хуримтлагдах ёсгүй. Зураг `pending`
- * төлөвтэй үүснэ — админ батлах хүртэл дэлгүүрт гарахгүй.
- */
-export function syncNotesAfterSave(names: string[]): void {
-  if (!isSupabaseConfigured || names.length === 0) return;
-  after(async () => {
-    try {
-      if (!(await isFeatureEnabled("note_images"))) return;
-      const db = createAdminClient();
-      if (!db) return;
-      const added = await ensureNotes(db, names);
-      if (added.length === 0 || !isImageGenConfigured) return;
-      await generateNoteImages(
-        db,
-        { apiKey: env.openaiKey, bucket: STORAGE_BUCKET },
-        added,
-      );
-    } catch (e) {
-      Sentry.captureException(e);
-    }
-  });
+  return wanted.filter((n) => !ok.has(n));
 }

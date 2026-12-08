@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { revalidatePublic } from "@/lib/cache";
-import { syncNotesAfterSave } from "@/features/notes/server";
+import { notesWithoutImage } from "@/features/notes/server";
 import { productInputSchema } from "@/lib/validators/product";
 import { isSupabaseConfigured, isImageGenConfigured } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,9 +18,6 @@ import { hasVisibleImage } from "@/features/admin/lib/product-status";
 import { getUntranslatedNotes } from "@/features/admin/note-translations";
 import type { ProductStatus } from "@/lib/constants";
 import { variantSaleColumns } from "@/features/products/sale";
-
-/** Шинэ нотын зураг `after()`-д үүсдэг (нэг тор 30–60 секунд). */
-export const maxDuration = 300;
 
 function slugify(name: string, brand: string) {
   return `${brand}-${name}`
@@ -112,6 +109,21 @@ export async function POST(req: Request) {
       : null;
   const aiMode =
     input.generateImage && isImageGenConfigured && Boolean(referenceImageUrl);
+
+  // Нотын толь (0208, туг `note_images`): зураггүй нот дэлгүүрт хоосон
+  // дугуйгаар гарна. Шинэ нотын зургийг админ «Нот шалгах»-аас өөрөө
+  // оруулдаг тул түүнгүйгээр хадгалахгүй.
+  const imageless = await notesWithoutImage([
+    ...input.notesTop,
+    ...input.notesHeart,
+    ...input.notesBase,
+  ]);
+  if (imageless.length) {
+    return NextResponse.json(
+      { error: "NOTES_WITHOUT_IMAGE", missing: imageless },
+      { status: 400 },
+    );
+  }
 
   // Нотын зураг хадгалмагц үүснэ — англи нэргүй нот чимээгүй орхигдож, админ
   // дараа нь орчуулаад дахин үүсгэх (давхар зардал) ёсгүй. Форм «Нот шалгах»
@@ -299,12 +311,6 @@ export async function POST(req: Request) {
   }
 
   revalidatePublic();
-  // Шинэ нот → нотын толь + зураг (туг `note_images` нээлттэй үед, ар талд).
-  syncNotesAfterSave([
-    ...input.notesTop,
-    ...input.notesHeart,
-    ...input.notesBase,
-  ]);
   // `status` is what the product actually is now — the form tells the admin
   // when that differs from what they picked (AI images pending, publish failed).
   return NextResponse.json({ ok: true, id: productId, slug, status });

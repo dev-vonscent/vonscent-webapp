@@ -56,3 +56,14 @@ describe("sliceNoteGrid", () => {
     }
   });
 });
+
+describe("buildNotePrompt", () => {
+  it("нэг орцыг дөрвөлжин, төвд нь зуруулна", async () => {
+    const { buildNotePrompt } = await import("@/lib/notes/prompt");
+    const p = buildNotePrompt("Bergamot");
+    expect(p).toContain("Bergamot");
+    expect(p).toMatch(/square/i);
+    expect(p).toMatch(/no text/i);
+    expect(p).not.toMatch(/grid/i);
+  });
+});
