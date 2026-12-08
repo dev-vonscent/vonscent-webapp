@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ImageOff } from "lucide-react";
+import { ImageOff, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
@@ -143,6 +143,7 @@ function NoteEditDialog({
   const router = useRouter();
   const [rename, setRename] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
   React.useEffect(() => {
@@ -198,6 +199,40 @@ function NoteEditDialog({
     toast.success(
       `«${note.name}» → «${target}» (${res.data?.products ?? 0} бараа).`,
     );
+    onClose();
+    router.refresh();
+  }
+
+  async function doDelete() {
+    if (!note || note.usage > 0) return;
+    if (
+      !(await confirm({
+        title: `«${note.name}»-ийг устгах уу?`,
+        description:
+          "Аль ч бараанд ороогүй тул нот зурагтайгаа хамт толь дээрээс устна.",
+        confirmLabel: "Устгах",
+        destructive: true,
+      }))
+    )
+      return;
+    setDeleting(true);
+    const res = await adminFetch("/api/admin/notes/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: note.name }),
+    });
+    setDeleting(false);
+    if (!res.ok) {
+      toast.error(
+        res.error.includes("NOTE_IN_USE")
+          ? "Энэ нот бараанд орсон байна — өөр нот руу нэгтгэнэ үү."
+          : res.error,
+        "Устгаж чадсангүй",
+      );
+      router.refresh();
+      return;
+    }
+    toast.success(`«${note.name}» устлаа.`);
     onClose();
     router.refresh();
   }
@@ -269,6 +304,20 @@ function NoteEditDialog({
             {merges ? "Нэгтгэх" : "Нэр солих"}
           </LoadingButton>
         </div>
+
+        {/* Зөвхөн аль ч бараанд ороогүй нотод — бараанд орсныг нэгтгэнэ. */}
+        {note.usage === 0 && (
+          <LoadingButton
+            variant="ghost"
+            className="text-destructive hover:text-destructive w-full"
+            loading={deleting}
+            disabled={deleting || saving}
+            onClick={() => void doDelete()}
+          >
+            <Trash2 className="size-4" />
+            Нотыг устгах
+          </LoadingButton>
+        )}
       </div>
       {confirmDialog}
     </ResponsiveDialog>
