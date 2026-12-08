@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Award,
+  Leaf,
   BadgePercent,
   CalendarHeart,
   BellRing,
@@ -155,6 +156,13 @@ const GROUPS: NavGroup[] = [
         flag: "perfume_requests",
       },
       { href: "/admin/scent-families", label: "Үнэрийн төрөл", icon: Tags },
+      // Нотын толь ба chip зураг (0208).
+      {
+        href: "/admin/notes",
+        label: "Нотууд",
+        icon: Leaf,
+        flag: "note_images",
+      },
       { href: "/admin/tags", label: "Нэмэлт таг", icon: Tag },
     ],
   },

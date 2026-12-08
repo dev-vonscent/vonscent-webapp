@@ -14,6 +14,21 @@ type Row = { en: string; isAbstract: boolean };
 const keyOf = (notes: string[]) => notes.join("|");
 
 /**
+ * «Бергамот, Ягаан перец» дахь нэг нотыг сольж, давхардлыг хасна — «Нот
+ * шалгах»-ын санал болгосон нэрийг формын текстэд буулгахад.
+ */
+export function replaceNoteInText(text: string, from: string, to: string): string {
+  const out: string[] = [];
+  for (const raw of text.split(",")) {
+    const n = raw.trim();
+    if (!n) continue;
+    const v = n === from ? to : n;
+    if (!out.includes(v)) out.push(v);
+  }
+  return out.join(", ");
+}
+
+/**
  * «Нот шалгах» — бараа үүсгэх формд, хадгалахаас ӨМНӨ.
  *
  * AI лавлах зурагтай бараа хадгалмагц нотын зураг үүсдэг бөгөөд англи нэргүй
@@ -23,16 +38,25 @@ const keyOf = (notes: string[]) => notes.join("|");
  *
  * `openSignal` нэмэгдэх бүрд (сервер NOTES_UNTRANSLATED буцаасан) өөрөө
  * шалгаж, харагдах газар гүйлгэнэ.
+ *
+ * Нотын толь (0208, туг `note_images`) нээлттэй үед толь дээр байхгүй нотыг
+ * «Шинэ нот» гэж тэмдэглэж, ойролцоо нэр байвал нэг товчоор солуулна
+ * (`onReplace`) — ижил нот өөр нэрээр давхар бүртгэгдэхгүйн тулд.
  */
 export function NoteCheckPanel({
   notes,
-  openSignal,
+  openSignal = 0,
+  onReplace,
 }: {
   notes: string[];
-  openSignal: number;
+  openSignal?: number;
+  onReplace?: (from: string, to: string) => void;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [lookup, setLookup] = React.useState<NoteLookup[] | null>(null);
+  const [dictionary, setDictionary] = React.useState<
+    Record<string, string | null>
+  >({});
   const [rows, setRows] = React.useState<Record<string, Row>>({});
   const [checkedKey, setCheckedKey] = React.useState("");
   const [checking, setChecking] = React.useState(false);
@@ -47,7 +71,10 @@ export function NoteCheckPanel({
     }
     setChecking(true);
     setMsg(null);
-    const res = await adminFetch<{ notes: NoteLookup[] }>(
+    const res = await adminFetch<{
+      notes: NoteLookup[];
+      dictionary?: Record<string, string | null>;
+    }>(
       "/api/admin/note-translations/lookup",
       {
         method: "POST",
@@ -62,6 +89,7 @@ export function NoteCheckPanel({
     }
     const found = res.data.notes;
     setLookup(found);
+    setDictionary(res.data.dictionary ?? {});
     setRows(
       Object.fromEntries(
         found.map((n) => [n.mn, { en: n.en, isAbstract: n.isAbstract }]),
@@ -89,6 +117,7 @@ export function NoteCheckPanel({
     return valid(r) && (r.en.trim() !== n.en || r.isAbstract !== n.isAbstract);
   });
   const missing = (lookup ?? []).filter((n) => n.source === null);
+  const newNotes = (lookup ?? []).filter((n) => n.mn in dictionary);
   const stale = lookup !== null && checkedKey !== keyOf(notes);
 
   function patch(mn: string, next: Partial<Row>) {
@@ -157,6 +186,13 @@ export function NoteCheckPanel({
               ? `${missing.length} нот англи нэргүй — бөглөхгүй бол зурагт орохгүй, AI зурагтай бараа хадгалагдахгүй.`
               : "Бүх нот англи нэртэй. Буруу байвал засаад хадгална уу."}
           </p>
+          {newNotes.length > 0 && (
+            <p className="text-muted-foreground text-xs">
+              {newNotes.length} нот толь дээр шинэ — хадгалахад нэмэгдэж зураг нь
+              үүснэ. Өөр нэрээр бүртгэгдсэн нот бол санал болгосон нэрийг сонгоно
+              уу.
+            </p>
+          )}
           {stale && (
             <p className="text-warning text-xs">
               Нот өөрчлөгдсөн байна — «Нот шалгах»-ыг дахин дарна уу.
@@ -168,17 +204,41 @@ export function NoteCheckPanel({
               return (
                 <li
                   key={n.mn}
-                  className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[10rem_1fr_auto]"
+                  className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(10rem,auto)_1fr_auto]"
                 >
-                  <span
-                    className={
-                      n.source === null
-                        ? "text-destructive text-sm font-medium"
-                        : "text-sm font-medium"
-                    }
-                  >
-                    {n.mn}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span
+                      className={
+                        n.source === null
+                          ? "text-destructive text-sm font-medium"
+                          : "text-sm font-medium"
+                      }
+                    >
+                      {n.mn}
+                    </span>
+                    {n.mn in dictionary && (
+                      <span className="text-muted-foreground text-xs">
+                        Шинэ нот
+                      </span>
+                    )}
+                    {dictionary[n.mn] && onReplace && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          onReplace(n.mn, dictionary[n.mn]!);
+                          setLookup(null);
+                          toast.success(
+                            `«${n.mn}» → «${dictionary[n.mn]}». Дахин шалгана уу.`,
+                          );
+                        }}
+                      >
+                        «{dictionary[n.mn]}» болгох
+                      </Button>
+                    )}
+                  </div>
                   <Input
                     aria-label={`${n.mn} — англи нэр`}
                     aria-invalid={n.source === null && !valid(r)}

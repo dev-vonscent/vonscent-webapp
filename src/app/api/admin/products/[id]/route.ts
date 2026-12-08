@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { eventSaleConflictResponse } from "@/features/sales/event-conflict";
 import { revalidatePublic } from "@/lib/cache";
+import { syncNotesAfterSave } from "@/features/notes/server";
+
 import { productEditSchema } from "@/lib/validators/product";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
@@ -23,6 +25,9 @@ import {
   variantSaleColumns,
   type StoredSaleColumns,
 } from "@/features/products/sale";
+
+/** Шинэ нотын зураг `after()`-д үүсдэг (нэг тор 30–60 секунд). */
+export const maxDuration = 300;
 
 async function guard() {
   if (!isSupabaseConfigured) return { demo: true as const };
@@ -239,6 +244,12 @@ export async function PATCH(
   }
 
   revalidatePublic();
+  // Шинэ нот → нотын толь + зураг (туг `note_images` нээлттэй үед, ар талд).
+  syncNotesAfterSave([
+    ...(input.notesTop ?? []),
+    ...(input.notesHeart ?? []),
+    ...(input.notesBase ?? []),
+  ]);
   if (lowStockFailed) {
     // Dialog/форм `error`-г шууд харуулдаг тул операторын үгээр.
     return NextResponse.json(

@@ -3,6 +3,7 @@ import {
   CACHE_TAG_CATALOG,
   CACHE_TAG_HERO,
   CACHE_TAG_LEADERBOARD,
+  CACHE_TAG_NOTES,
   CACHE_TAG_STOCK,
   CACHE_TAG_TAXONOMY,
 } from "./cache-tags";
@@ -109,6 +110,11 @@ export function revalidateLeaderboard() {
  */
 export function revalidateHero() {
   revalidateTag(CACHE_TAG_HERO, "max");
+}
+
+/** Нотын зураг батлагдах/татгалзах — зөвхөн нотын толийг уншсан хуудсууд. */
+export function revalidateNotes() {
+  revalidateTag(CACHE_TAG_NOTES, "max");
 }
 
 /**

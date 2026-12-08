@@ -33,7 +33,7 @@ import { DescriptionFields } from "./description-fields";
 import { type GalleryImage } from "./product-images";
 import { ProductImageStudio } from "./product-image-studio";
 import { BottleStylePicker } from "./bottle-style-picker";
-import { NoteCheckPanel } from "./note-check-panel";
+import { NoteCheckPanel, replaceNoteInText } from "./note-check-panel";
 import { BrandSelect } from "./brand-select";
 import { ConcentrationSelect } from "./concentration-select";
 import { ProductStatusPicker } from "./product-status-picker";
@@ -440,7 +440,18 @@ export function ProductForm({
               onChange={(e) => set("notesBase", e.target.value)}
             />
           </Field>
-          <NoteCheckPanel notes={allNotes} openSignal={noteCheckSignal} />
+          <NoteCheckPanel
+            notes={allNotes}
+            openSignal={noteCheckSignal}
+            onReplace={(from, to) =>
+              setForm((f) => ({
+                ...f,
+                notesTop: replaceNoteInText(f.notesTop, from, to),
+                notesHeart: replaceNoteInText(f.notesHeart, from, to),
+                notesBase: replaceNoteInText(f.notesBase, from, to),
+              }))
+            }
+          />
         </CardContent>
       </Card>
 
