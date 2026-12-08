@@ -9,7 +9,7 @@ import { adminFetch } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { NoteLookup } from "@/lib/ai/notes-en";
-import { notePromptFor } from "@/lib/notes/prompt";
+import { buildNotePrompt } from "@/lib/notes/prompt";
 import {
   CopyNotePromptButton,
   NoteImageUploadButton,
@@ -198,8 +198,8 @@ export function NoteCheckPanel({
             {needsImage.size > 0 && (
               // Нэг мөр заавар — товчнууд өөрсдөө ойлгомжтой.
               <p className="text-muted-foreground text-xs">
-                Зураггүй нот байвал бараа хадгалагдахгүй. Prompt-ийг ChatGPT-д
-                өгч зураг үүсгээд оруулна уу.
+                Зураггүй нот байвал бараа хадгалагдахгүй. Prompt дахь монгол
+                нэрийг англиар сольж ChatGPT-д өгөөд, үүссэн зургаа оруулна уу.
               </p>
             )}
             {stale && (
@@ -279,9 +279,9 @@ export function NoteCheckPanel({
                   </div>
                   {noImage && (
                     <div className="grid grid-cols-2 gap-2 sm:flex">
-                      <CopyNotePromptButton
-                        prompt={notePromptFor(n.mn, r.isAbstract ? "" : r.en)}
-                      />
+                      {/* Шинэ нот: монгол нэрээр — админ англи нэрийг өөрөө мэддэг тул
+                          prompt дахь тэр үгийг англиар сольж ашиглана. */}
+                      <CopyNotePromptButton prompt={buildNotePrompt(n.mn)} />
                       <NoteImageUploadButton
                         name={n.mn}
                         hasImage={false}

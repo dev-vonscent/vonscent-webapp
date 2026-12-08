@@ -54,13 +54,11 @@ export function buildNotePrompt(subject: string): string {
 }
 
 /**
- * «Нот шалгах»-ын prompt: англи нэр байхгүй үед ч хуулж болно — монгол
- * нэрийг өгч ChatGPT-ээр орчуулуулна (prompt хэзээ ч идэвхгүй болохгүй).
+ * «Нотууд» dialog-ийн prompt: англи нэр/дүрслэл байвал түүгээр, үгүй бол
+ * монгол нэрээр — админ тэр үгийг англиар сольж ашиглана.
  */
 export function notePromptFor(mn: string, en: string, visual = ""): string {
-  const subject = noteSubject({ name_en: en.trim(), visual: visual.trim() });
   return buildNotePrompt(
-    subject ||
-      `the perfume ingredient whose Mongolian name is "${mn}" (translate it and show the real ingredient)`,
+    noteSubject({ name_en: en.trim(), visual: visual.trim() }) || mn,
   );
 }
