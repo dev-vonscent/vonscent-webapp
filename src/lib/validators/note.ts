@@ -20,3 +20,6 @@ export const noteRenameSchema = z
     message: "Шинэ нэр хуучинтайгаа ижил байна.",
     path: ["to"],
   });
+
+/** Аль ч бараанд ороогүй нотыг толь дээрээс устгах. */
+export const noteDeleteSchema = z.object({ name: noteNameSchema });
