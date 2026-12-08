@@ -16,7 +16,7 @@ import {
   CopyNotePromptButton,
   NoteImageUploadButton,
 } from "@/features/notes/components/note-image-actions";
-import { noteSubject } from "@/lib/notes/prompt";
+import { notePromptFor } from "@/lib/notes/prompt";
 import { toast } from "@/lib/toast";
 
 export interface ManagedNote {
@@ -232,7 +232,9 @@ function NoteEditDialog({
               hasImage={Boolean(note.image_url)}
               onDone={() => router.refresh()}
             />
-            <CopyNotePromptButton subject={noteSubject(note)} />
+            <CopyNotePromptButton
+              prompt={notePromptFor(note.name, note.name_en, note.visual)}
+            />
           </div>
           <p className="text-muted-foreground text-center text-xs">
             Prompt-ийг ChatGPT-д буулгаж зураг үүсгээд, шалгасан зургаа оруулна.

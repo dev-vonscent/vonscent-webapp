@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { prepareUpload } from "@/lib/storage/prepare-upload";
-import { buildNotePrompt } from "@/lib/notes/prompt";
+
 import { toast } from "@/lib/toast";
 
 /**
@@ -19,11 +19,11 @@ import { toast } from "@/lib/toast";
 
 /** Зураг үүсгэх prompt-ийг clipboard руу хуулна. */
 export function CopyNotePromptButton({
-  subject,
+  prompt,
   size = "sm",
 }: {
-  /** Англиар: юуг зурах (`noteSubject`). Хоосон бол товч идэвхгүй. */
-  subject: string;
+  /** Бэлэн prompt (`lib/notes/prompt.ts`). */
+  prompt: string;
   size?: "sm" | "default";
 }) {
   return (
@@ -31,11 +31,9 @@ export function CopyNotePromptButton({
       type="button"
       size={size}
       variant="secondary"
-      disabled={!subject}
-      title={subject ? undefined : "Эхлээд англи нэрийг бөглөнө үү"}
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(buildNotePrompt(subject));
+          await navigator.clipboard.writeText(prompt);
           toast.success(
             "Prompt хуулагдлаа — ChatGPT-д буулгаж зураг үүсгэнэ үү.",
           );

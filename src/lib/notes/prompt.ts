@@ -52,3 +52,15 @@ export function noteSubject(note: { name_en: string; visual: string }): string {
 export function buildNotePrompt(subject: string): string {
   return `A square close-up macro photograph of ${subject} — a single perfume ingredient that fills the frame, centered so it still reads when cropped to a circle. Natural soft daylight, rich true-to-life color, high detail. No text, no labels, no numbers, no hands, no bottles.`;
 }
+
+/**
+ * «Нот шалгах»-ын prompt: англи нэр байхгүй үед ч хуулж болно — монгол
+ * нэрийг өгч ChatGPT-ээр орчуулуулна (prompt хэзээ ч идэвхгүй болохгүй).
+ */
+export function notePromptFor(mn: string, en: string, visual = ""): string {
+  const subject = noteSubject({ name_en: en.trim(), visual: visual.trim() });
+  return buildNotePrompt(
+    subject ||
+      `the perfume ingredient whose Mongolian name is "${mn}" (translate it and show the real ingredient)`,
+  );
+}

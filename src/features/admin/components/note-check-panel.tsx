@@ -7,8 +7,9 @@ import { LoadingButton } from "@/components/shared/loading-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import type { NoteLookup } from "@/lib/ai/notes-en";
-import { noteSubject } from "@/lib/notes/prompt";
+import { notePromptFor } from "@/lib/notes/prompt";
 import {
   CopyNotePromptButton,
   NoteImageUploadButton,
@@ -128,7 +129,6 @@ export function NoteCheckPanel({
     return valid(r) && (r.en.trim() !== n.en || r.isAbstract !== n.isAbstract);
   });
   const missing = (lookup ?? []).filter((n) => n.source === null);
-  const newNotes = (lookup ?? []).filter((n) => n.mn in dictionary);
   const stale = lookup !== null && checkedKey !== keyOf(notes);
 
   function patch(mn: string, next: Partial<Row>) {
@@ -166,127 +166,78 @@ export function NoteCheckPanel({
     await check();
   }
 
+  const needsImage = new Set(withoutImage);
+  const summary = [
+    needsImage.size > 0 && `${needsImage.size} нотод зураг хэрэгтэй`,
+    missing.length > 0 && `${missing.length} нотод англи нэр хэрэгтэй`,
+  ].filter(Boolean);
+
   return (
     <div ref={ref} className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <LoadingButton
-          loading={checking}
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => void check()}
-        >
-          Нот шалгах
-        </LoadingButton>
-        <p className="text-muted-foreground text-xs">
-          Нот бүр үнэрийн зурагт ямар англи нэрээр орохыг хадгалахаас өмнө
-          шалгана.
-        </p>
-      </div>
+      <LoadingButton
+        loading={checking}
+        type="button"
+        size="sm"
+        variant="secondary"
+        onClick={() => void check()}
+      >
+        Нот шалгах
+      </LoadingButton>
 
       {lookup && (
         <div
-          className={
-            missing.length
-              ? "bg-warning/10 space-y-3 rounded-md p-4"
-              : "bg-muted/40 space-y-3 rounded-md p-4"
-          }
+          className={cn(
+            "space-y-4 rounded-md p-4",
+            summary.length ? "bg-warning/10" : "bg-muted/40",
+          )}
         >
-          <p className="text-sm font-medium">
-            {missing.length
-              ? `${missing.length} нот англи нэргүй — бөглөхгүй бол зурагт орохгүй, AI зурагтай бараа хадгалагдахгүй.`
-              : "Бүх нот англи нэртэй. Буруу байвал засаад хадгална уу."}
-          </p>
-          {newNotes.length > 0 && (
-            <p className="text-muted-foreground text-xs">
-              {newNotes.length} нот толь дээр шинэ. Өөр нэрээр бүртгэгдсэн нот
-              бол санал болгосон нэрийг сонгоно уу.
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {summary.length ? summary.join(" · ") : "Бүх нот бэлэн."}
             </p>
-          )}
-          {withoutImage.length > 0 && (
-            <div className="bg-background space-y-3 rounded-md p-3">
-              <p className="text-sm font-medium">
-                {withoutImage.length} нот зураггүй — зургийг нь оруулахгүй бол
-                бараа хадгалагдахгүй.
-              </p>
+            {needsImage.size > 0 && (
+              // Нэг мөр заавар — товчнууд өөрсдөө ойлгомжтой.
               <p className="text-muted-foreground text-xs">
-                «Prompt хуулах» → ChatGPT-д буулгаж зураг үүсгэнэ → шалгаад
-                «Зураг оруулах». Дугуйгаар тайрагдах тул гол зүйл нь төвдөө
-                байвал зохино.
+                Зураггүй нот байвал бараа хадгалагдахгүй. Prompt-ийг ChatGPT-д
+                өгч зураг үүсгээд оруулна уу.
               </p>
-              <ul className="space-y-3">
-                {withoutImage.map((mn) => {
-                  const r = rows[mn];
-                  const subject = r
-                    ? noteSubject({
-                        name_en: r.isAbstract ? "" : r.en.trim(),
-                        visual: "",
-                      })
-                    : "";
-                  return (
-                    <li
-                      key={mn}
-                      className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-center"
-                    >
-                      <span className="min-w-0 text-sm font-medium">
-                        {mn}
-                        {!subject && (
-                          <span className="text-muted-foreground block text-xs font-normal">
-                            Prompt-д англи нэр хэрэгтэй — доор бөглөнө үү.
-                          </span>
-                        )}
-                      </span>
-                      {/* Mobile-д хоёр товч тэгш хоёр баганад, нэрийн доор. */}
-                      <div className="grid grid-cols-2 gap-2 sm:contents">
-                        <CopyNotePromptButton subject={subject} />
-                        <NoteImageUploadButton
-                          name={mn}
-                          hasImage={false}
-                          onDone={() =>
-                            setWithoutImage((w) => w.filter((x) => x !== mn))
-                          }
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-          {stale && (
-            <p className="text-warning text-xs">
-              Нот өөрчлөгдсөн байна — «Нот шалгах»-ыг дахин дарна уу.
-            </p>
-          )}
+            )}
+            {stale && (
+              <p className="text-warning text-xs">
+                Нот өөрчлөгдсөн — дахин шалгана уу.
+              </p>
+            )}
+          </div>
+
           <ul className="space-y-2">
             {lookup.map((n) => {
               const r = rowOf(n);
+              const noImage = needsImage.has(n.mn);
               return (
                 <li
                   key={n.mn}
-                  className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(10rem,auto)_1fr_auto]"
+                  className="bg-background/70 space-y-2 rounded-md p-3"
                 >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span
-                      className={
-                        n.source === null
-                          ? "text-destructive text-sm font-medium"
-                          : "text-sm font-medium"
-                      }
+                      className={cn(
+                        "text-sm font-medium",
+                        (noImage || n.source === null) && "text-destructive",
+                      )}
                     >
                       {n.mn}
                     </span>
                     {n.mn in dictionary && (
-                      <span className="text-muted-foreground text-xs">
-                        Шинэ нот
+                      <span className="bg-background text-muted-foreground rounded px-1.5 py-0.5 text-[11px]">
+                        Шинэ
                       </span>
                     )}
                     {dictionary[n.mn] && onReplace && (
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
-                        className="h-7 px-2 text-xs"
+                        variant="link"
+                        className="h-7 px-1 text-xs underline"
                         onClick={() => {
                           onReplace(n.mn, dictionary[n.mn]!);
                           setLookup(null);
@@ -295,49 +246,67 @@ export function NoteCheckPanel({
                           );
                         }}
                       >
-                        «{dictionary[n.mn]}» болгох
+                        «{dictionary[n.mn]}» гэж солих уу?
                       </Button>
                     )}
                   </div>
-                  <Input
-                    aria-label={`${n.mn} — англи нэр`}
-                    aria-invalid={n.source === null && !valid(r)}
-                    placeholder="Жишээ нь: Peony"
-                    value={r.en}
-                    disabled={r.isAbstract}
-                    onChange={(e) => patch(n.mn, { en: e.target.value })}
-                    // Барааны формын дотор байгаа тул Enter нь барааг
-                    // хадгалахгүй, орчуулгыг хадгална.
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void save();
-                      }
-                    }}
-                  />
-                  <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={r.isAbstract}
-                      onCheckedChange={(v) =>
-                        patch(n.mn, { isAbstract: Boolean(v) })
-                      }
+                  <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
+                    <Input
+                      aria-label={`${n.mn} — англи нэр`}
+                      aria-invalid={n.source === null && !valid(r)}
+                      placeholder="Англи нэр, ж: Peony"
+                      value={r.en}
+                      disabled={r.isAbstract}
+                      onChange={(e) => patch(n.mn, { en: e.target.value })}
+                      // Барааны формын дотор байгаа тул Enter нь барааг
+                      // хадгалахгүй, орчуулгыг хадгална.
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void save();
+                        }
+                      }}
                     />
-                    Дүрслэх боломжгүй
-                  </label>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={r.isAbstract}
+                        onCheckedChange={(v) =>
+                          patch(n.mn, { isAbstract: Boolean(v) })
+                        }
+                      />
+                      Дүрслэх боломжгүй
+                    </label>
+                  </div>
+                  {noImage && (
+                    <div className="grid grid-cols-2 gap-2 sm:flex">
+                      <CopyNotePromptButton
+                        prompt={notePromptFor(n.mn, r.isAbstract ? "" : r.en)}
+                      />
+                      <NoteImageUploadButton
+                        name={n.mn}
+                        hasImage={false}
+                        onDone={() =>
+                          setWithoutImage((w) => w.filter((x) => x !== n.mn))
+                        }
+                      />
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
+
           <div className="flex flex-wrap items-center gap-3">
-            <LoadingButton
-              loading={saving}
-              type="button"
-              size="sm"
-              onClick={save}
-              disabled={dirty.length === 0}
-            >
-              Англи нэрийг хадгалах
-            </LoadingButton>
+            {dirty.length > 0 && (
+              <LoadingButton
+                loading={saving}
+                type="button"
+                size="sm"
+                onClick={save}
+              >
+                Англи нэрийг хадгалах
+              </LoadingButton>
+            )}
             <Button
               type="button"
               size="sm"
