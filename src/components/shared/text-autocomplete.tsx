@@ -20,6 +20,9 @@ import { cn } from "@/lib/utils";
  * барьдаг тул popup нээлттэй үед Escape дарахад dialog бүхэлдээ хаагддаг
  * байсан. Popup нээлттэй үед window-ийн capture шатанд (document-оос өмнө)
  * Escape-ийг өөрсдөө барьж зөвхөн popup-ийг хаана.
+ *
+ * Мөн popup-ийг dialog ДОТОР portal хийнэ: body руу гарвал Radix-ийн scroll
+ * lock (react-remove-scroll) жагсаалтын wheel/touch scroll-ыг хаадаг байсан.
  */
 export const TextAutocomplete = React.forwardRef<
   HTMLInputElement,
@@ -50,6 +53,24 @@ export const TextAutocomplete = React.forwardRef<
 ) {
   const field = useFieldProps(aria);
   const [open, setOpen] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const setRefs = React.useCallback(
+    (el: HTMLInputElement | null) => {
+      inputRef.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
+    [ref],
+  );
+  // Нээх үед л тодорхойлно (dialog render хийгдсэний дараа).
+  const [container, setContainer] = React.useState<HTMLElement | null>(null);
+  function handleOpenChange(next: boolean) {
+    if (next)
+      setContainer(
+        inputRef.current?.closest<HTMLElement>("[role=dialog]") ?? null,
+      );
+    setOpen(next);
+  }
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -66,11 +87,11 @@ export const TextAutocomplete = React.forwardRef<
       value={value}
       onValueChange={(v) => onValueChange(v)}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={handleOpenChange}
       openOnInputClick
     >
       <AutocompletePrimitive.Input
-        ref={ref}
+        ref={setRefs}
         name={name}
         placeholder={placeholder}
         onBlur={onBlur}
@@ -82,7 +103,7 @@ export const TextAutocomplete = React.forwardRef<
         )}
         {...field}
       />
-      <AutocompletePrimitive.Portal>
+      <AutocompletePrimitive.Portal container={container ?? undefined}>
         <AutocompletePrimitive.Positioner
           align="start"
           sideOffset={4}
