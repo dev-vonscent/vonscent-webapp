@@ -1,6 +1,8 @@
+import * as React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SideImage } from "@/components/shared/side-image";
+import { getMenuPerks } from "@/features/content/api";
 import { QUIZ_QUESTIONS } from "@/features/quiz/questions";
 import { ML_SIZES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -11,9 +13,11 @@ const QUIZ_STEPS = 1 + QUIZ_QUESTIONS.length;
 type IntentCard = {
   index: string;
   eyebrow: string;
+  /** `\n` — утсан дээр тэнд мөр таслана (desktop-д энгийн зай). */
   title: string;
   body: string;
-  meta: string[];
+  /** `sale` — хямдралын chip, барааны картын хувьтай ижил `bg-sale`. */
+  meta: { label: string; sale?: boolean }[];
   cta: string;
   href: string;
   image: string;
@@ -21,13 +25,18 @@ type IntentCard = {
   imagePosition: string;
 };
 
-const CARDS: IntentCard[] = [
+/**
+ * `pct` — өөрийн багцын хямдрал (Админ → Тохиргоо → `customDiscountPct`).
+ * Текстэд шууд «5%» бичвэл админ өөрчлөхөд хуучирна; 0 (хаалттай) бол
+ * хувь огт дурдахгүй.
+ */
+const cardsFor = (pct: number): IntentCard[] => [
   {
     index: "01",
-    eyebrow: "Үнэрийн тест",
-    title: "Үнэрээ ол",
-    body: "Ямар үнэртэй ус сонгохоо мэдэхгүй байна уу? Хэдхэн асуултад хариулаад тохирох үнэртнүүдээ олоорой",
-    meta: [`${QUIZ_STEPS} асуулт`, "30 секунд"],
+    eyebrow: "Хялбар тест",
+    title: "Өөрт тохирох үнэртнээ\nолоорой",
+    body: "Ямар үнэртэй ус сонгохоо мэдэхгүй байна уу? Хэдхэн асуултад хариулахад л болно",
+    meta: [{ label: `${QUIZ_STEPS} асуулт` }, { label: "30 секунд" }],
     cta: "Эхлэх",
     href: "/quiz",
     image: "/quiz-side.webp",
@@ -35,10 +44,18 @@ const CARDS: IntentCard[] = [
   },
   {
     index: "02",
-    eyebrow: "Өөрийн багц",
-    title: "Дуртай үнэртнүүдээ багцал",
-    body: "4 ба түүнээс дээш төрлийн үнэртэн сонгоод хямдралтай үнээр аваарай",
-    meta: ["4+ үнэртэн", `${ML_SIZES[0]}–${ML_SIZES[ML_SIZES.length - 1]} мл`],
+    eyebrow: "Илүү хямдаар турш",
+    title: "Сонирхсон үнэртнүүдээрээ багц үүсгэх",
+    body:
+      pct > 0
+        ? `4 ба түүнээс дээш төрлийн үнэртэн сонгоод нийт үнээсээ ${pct}% хямд аваарай`
+        : "4 ба түүнээс дээш төрлийн үнэртэн сонгоод өөрийн багцаа үүсгээрэй",
+    meta: [
+      { label: "4+ үнэртэн" },
+      pct > 0
+        ? { label: `${pct}% хямд`, sale: true }
+        : { label: `${ML_SIZES[0]}–${ML_SIZES[ML_SIZES.length - 1]} мл` },
+    ],
     cta: "Багц үүсгэх",
     href: "/collections/build",
     image: "/collection.webp",
@@ -62,12 +79,16 @@ const CARDS: IntentCard[] = [
  *
  * Утсан дээр (`< md`) карт нягт мөр болно: картын өндрөөр зураг + гарчиг +
  * meta + сум. Тайлбар нуугдаж, CTA зөвхөн сум (нэр нь sr-only) — хоёр зам
- * нэг дэлгэцэд зэрэг харагдах ёстой.
+ * нэг дэлгэцэд зэрэг харагдах ёстой. Сум eyebrow-ийн мөрөнд (баруун дээд
+ * буланд) суух тул гарчиг бүтэн өргөнөөр урсаж 2 мөрөнд багтана — сум
+ * гарчгийн хажууд байхад урт гарчиг 3 мөр болж, `auto-rows-fr`-ээр хоёр
+ * картыг хоёуланг нь өндөрсгөдөг байв.
  */
-export function IntentCards() {
+export async function IntentCards() {
+  const { buildDiscountPct } = await getMenuPerks();
   return (
     <div className="grid auto-rows-fr gap-4 md:grid-cols-2">
-      {CARDS.map((card) => (
+      {cardsFor(buildDiscountPct).map((card) => (
         <IntentCardView key={card.href} card={card} />
       ))}
     </div>
@@ -79,7 +100,7 @@ function IntentCardView({ card }: { card: IntentCard }) {
   return (
     <section
       aria-labelledby={titleId}
-      className="force-black bg-card group relative grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-2xl md:grid-cols-1 md:grid-rows-[auto_1fr] md:items-stretch md:gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:grid-rows-1"
+      className="force-black bg-card group relative grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-2xl md:grid-cols-1 md:grid-rows-[auto_1fr] md:items-stretch md:gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:grid-rows-1"
     >
       <SideImage
         src={card.image}
@@ -92,22 +113,31 @@ function IntentCardView({ card }: { card: IntentCard }) {
         fallbackClassName="bg-muted"
       />
 
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 pr-4 md:flex md:flex-col md:items-stretch md:gap-5 md:p-6 lg:order-1 lg:gap-8">
-        <p className="text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-[0.14em] whitespace-nowrap uppercase md:gap-3 md:tracking-[0.2em]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-5 pr-4 md:flex md:flex-col md:items-stretch md:gap-5 md:p-6 lg:order-1 lg:gap-8">
+        <p className="text-muted-foreground flex min-w-0 items-center gap-2 text-xs font-medium tracking-[0.08em] whitespace-nowrap uppercase md:gap-3 md:tracking-[0.2em]">
           <span className="text-foreground tabular-nums">{card.index}</span>
           <span
             aria-hidden
             className="bg-field-edge hidden h-px w-6 md:block"
           />
-          {card.eyebrow}
+          <span className="truncate">{card.eyebrow}</span>
         </p>
 
-        <div className="space-y-1.5 md:space-y-3 lg:my-auto">
+        <div className="col-span-2 space-y-1.5 md:space-y-3 lg:my-auto">
           <h2
             id={titleId}
-            className="text-lg/snug font-semibold tracking-tight text-balance wrap-break-word md:text-3xl/tight"
+            className="text-base/snug font-semibold tracking-tight text-balance wrap-break-word md:text-3xl/tight"
           >
-            {card.title}
+            {card.title.split("\n").map((line, i) => (
+              <React.Fragment key={line}>
+                {i > 0 && (
+                  <>
+                    <br className="md:hidden" />{" "}
+                  </>
+                )}
+                {line}
+              </React.Fragment>
+            ))}
           </h2>
           <p className="text-muted-foreground hidden max-w-md text-pretty md:block">
             {card.body}
@@ -115,10 +145,15 @@ function IntentCardView({ card }: { card: IntentCard }) {
           <ul className="flex flex-wrap gap-1.5 md:gap-2 md:pt-1">
             {card.meta.map((m) => (
               <li
-                key={m}
-                className="bg-secondary text-secondary-foreground rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums md:px-3 md:py-1"
+                key={m.label}
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums md:px-3 md:py-1",
+                  m.sale
+                    ? "bg-sale text-sale-foreground font-semibold"
+                    : "bg-secondary text-secondary-foreground",
+                )}
               >
-                {m}
+                {m.label}
               </li>
             ))}
           </ul>
@@ -126,7 +161,7 @@ function IntentCardView({ card }: { card: IntentCard }) {
 
         <Link
           href={card.href}
-          className="bg-primary text-primary-foreground group-hover:bg-cta group-hover:text-cta-foreground max-md:text-foreground col-start-2 row-span-2 row-start-1 inline-flex size-8 items-center justify-center gap-2 rounded-full text-sm font-medium transition-[gap,background-color,color] duration-300 group-hover:gap-3 after:absolute after:inset-0 after:rounded-2xl motion-reduce:transition-none max-md:bg-transparent md:mt-auto md:h-11 md:w-fit md:justify-start md:px-5"
+          className="bg-primary text-primary-foreground group-hover:bg-cta group-hover:text-cta-foreground max-md:text-foreground col-start-2 row-start-1 inline-flex size-8 items-center justify-center gap-2 rounded-full text-sm font-medium transition-[gap,background-color,color] duration-300 group-hover:gap-3 after:absolute after:inset-0 after:rounded-2xl motion-reduce:transition-none max-md:-my-2 max-md:bg-transparent md:mt-auto md:h-11 md:w-fit md:justify-start md:px-5"
         >
           <span className="max-md:sr-only">{card.cta}</span>
           <ArrowRight aria-hidden className="size-4" />
