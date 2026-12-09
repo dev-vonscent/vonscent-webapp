@@ -12,7 +12,7 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 export default function Loading() {
   return (
     <div
-      className="mx-auto max-w-lg px-4 py-10 md:grid md:max-w-4xl md:grid-cols-[minmax(0,1fr)_420px] md:items-start md:gap-14 md:py-16"
+      className="mx-auto max-w-lg px-4 pt-4 pb-10 md:grid md:max-w-4xl md:grid-cols-[minmax(0,1fr)_420px] md:items-start md:gap-14 md:py-16"
       role="status"
       aria-label="Төлбөрийн хуудас ачаалж байна"
     >

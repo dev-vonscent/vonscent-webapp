@@ -28,7 +28,7 @@ export default async function OrderFindPage({
   const { no } = await searchParams;
 
   return (
-    <div className="mx-auto max-w-md space-y-6 px-4 py-12 md:px-8 md:py-20">
+    <div className="mx-auto max-w-md space-y-6 px-4 pt-4 pb-12 md:px-8 md:py-20">
       <header className="space-y-2 text-center">
         <p className="text-muted-foreground text-xs tracking-[0.15em] uppercase">
           Захиалга хянах

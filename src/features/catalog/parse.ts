@@ -22,10 +22,10 @@ const SORTS = [
   "new",
   "price_asc",
   "price_desc",
-  "name",
-  "popular",
   "discount",
 ] as const;
+// «Нэрээр», «Эрэлттэй» жагсаалтаас хасагдсан (клиент, 2026-12) — хуучин
+// `?sort=name|popular` холбоос «Үндсэн» рүү унана (сонголт хоосон харагдахгүй).
 
 /**
  * Parse Next.js searchParams into typed catalog filters.

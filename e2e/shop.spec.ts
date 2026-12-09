@@ -45,7 +45,7 @@ test("product can be added to the cart and reaches checkout", async ({
 
 test("FAQ fuzzy search filters questions", async ({ page }) => {
   await page.goto("/faq");
-  const input = page.getByPlaceholder("Асуултаар хайх…");
+  const input = page.getByPlaceholder("Асуултаар хайх");
   await expect(input).toBeVisible();
   await input.fill("байхгүйзүйлбайхгүйээ");
   await expect(page.getByText(/илэрц олдсонгүй/)).toBeVisible();

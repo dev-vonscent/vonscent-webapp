@@ -52,7 +52,12 @@ export async function generateMetadata({
     title,
     description,
     openGraph: { title, description, images: [image], type: "website" },
-    twitter: { card: "summary_large_image", title, description, images: [image.url] },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image.url],
+    },
   };
 }
 
@@ -89,13 +94,16 @@ export default async function GiftPage({
     : null;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 md:py-12">
+    <div className="mx-auto max-w-2xl px-4 pt-4 pb-8 md:py-12">
       {/* Нэрэнд тийн ялгал залгахгүй (Болд-оос/Сараа-гаас) — «Илгээгч: …». */}
       <p className="text-muted-foreground text-sm">
         Танд бэлэг ирлээ · Илгээгч:{" "}
         <span className="text-foreground font-medium">{card.fromName}</span>
       </p>
-      <h1 data-page-title className="mt-1 text-3xl font-semibold tracking-tight">
+      <h1
+        data-page-title
+        className="mt-1 text-3xl font-semibold tracking-tight"
+      >
         {card.amount.toLocaleString("mn-MN")}₮-ийн бэлгийн карт
       </h1>
 

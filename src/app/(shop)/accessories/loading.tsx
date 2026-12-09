@@ -10,7 +10,7 @@ export default function Loading() {
     <div
       role="status"
       aria-label="Дагалдах хэрэгсэл ачаалж байна"
-      className="mx-auto max-w-420 px-4 py-8 md:px-8"
+      className="mx-auto max-w-420 px-4 pt-4 pb-8 md:p-8"
     >
       <HeadingSkeleton className="mb-4" />
       <div className="flex gap-2 py-2">

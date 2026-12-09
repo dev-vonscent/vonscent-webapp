@@ -78,7 +78,7 @@ export function FaqSearch({ items }: { items: FaqItem[] }) {
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Асуултаар хайх…"
+          placeholder="Асуултаар хайх"
           className="pl-9"
         />
       </div>

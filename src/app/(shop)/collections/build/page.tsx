@@ -71,7 +71,7 @@ export default async function BuildPage({
   }
 
   return (
-    <div className="mx-auto max-w-352 px-4 py-6 md:px-8">
+    <div className="mx-auto max-w-352 px-4 pt-4 pb-6 md:px-8 md:py-6">
       <h1
         data-page-title
         className="mb-4 font-serif text-2xl font-semibold tracking-tight sm:text-3xl"

@@ -103,10 +103,12 @@ describe("filterByEvent — арга хэмжээний chip", () => {
 });
 
 describe("COLLECTION_SORTS", () => {
-  it("«Хямдрал: их → бага» нь «Онцлох эхэндээ»-гийн дараа (2-т)", async () => {
+  it("каталогийнхтай ижил дараалал: Үндсэн, Үнэ ↑, Үнэ ↓, Хямдралын хувиар", async () => {
     const { COLLECTION_SORTS } = await import("./browse");
-    expect(COLLECTION_SORTS.map((s) => s.value).slice(0, 2)).toEqual([
+    expect(COLLECTION_SORTS.map((s) => s.value)).toEqual([
       "featured",
+      "price_asc",
+      "price_desc",
       "discount",
     ]);
   });

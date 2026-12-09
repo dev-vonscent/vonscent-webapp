@@ -45,7 +45,7 @@ export default async function BottlesPage() {
   );
   return (
     <FilterQueryProvider>
-      <div className="mx-auto max-w-420 px-4 py-8 md:px-8">
+      <div className="mx-auto max-w-420 px-4 pt-4 pb-8 md:p-8">
         <h1
           data-page-title
           className="mb-6 text-3xl font-semibold tracking-tight"

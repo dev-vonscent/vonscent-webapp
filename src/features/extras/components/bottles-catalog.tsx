@@ -39,7 +39,7 @@ import { EXTRA_SORT_OPTIONS, parseExtraSort, sortExtras } from "../lib/sort";
 import { ExtraCard } from "./extra-card";
 import { STICKY_GAP_COVER } from "./sticky-gap";
 
-const SEARCH_PLACEHOLDER = "Брэнд, нэрээр хайх…";
+const SEARCH_PLACEHOLDER = "Брэнд, нэрээр хайх";
 
 /** Tab бүрийн нэг өгүүлбэр — гурван шилний зураг адилхан тул ялгааг үгээр. */
 const TAB_INTRO: Record<BottleKind, string> = {

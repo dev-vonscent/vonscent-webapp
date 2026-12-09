@@ -14,16 +14,17 @@ export type CollectionSort =
   | "discount";
 
 export const COLLECTION_SORTS: { value: CollectionSort; label: string }[] = [
-  { value: "featured", label: "Онцлох эхэндээ" },
-  // Каталогийн 2.7-той ижил нэр, ижил логик (хувиар) — «Онцлох»-ийн дараа.
-  { value: "discount", label: "Хямдрал: их → бага" },
-  { value: "price_asc", label: "Үнэ: бага → их" },
-  { value: "price_desc", label: "Үнэ: их → бага" },
+  // Нэр, дараалал каталогийнхтай ижил (`CATALOG_SORT_OPTIONS`). «Үндсэн» =
+  // онцлох эхэндээ; «Хямдралын хувиар» нь каталогийн 2.7-той ижил логик.
+  { value: "featured", label: "Үндсэн" },
+  { value: "price_asc", label: "Үнэ өсөхөөр" },
+  { value: "price_desc", label: "Үнэ буурахаар" },
+  { value: "discount", label: "Хямдралын хувиар" },
 ];
 
 /**
  * URL-ын `sort` → эрэмбэ. Хуучин «Хэмнэлт: их → бага» (`sort=saved`, ₮-ээр
- * эрэмбэлдэг байсан) холбоос шинэ «Хямдрал: их → бага» руу буна.
+ * эрэмбэлдэг байсан) холбоос шинэ «Хямдралын хувиар» руу буна.
  */
 export function parseCollectionSort(v: string | null): CollectionSort {
   if (v === "saved") return "discount";
@@ -40,7 +41,7 @@ type Sortable = Pick<
 /**
  * Эрэмбэлсэн ШИНЭ массив (тогтвортой — тэнцсэн нь оролтын дарааллаараа).
  *
- * «Хямдрал: их → бага»: багцын бодит хувь (`discountRange.max` — LIVE арга
+ * «Хямдралын хувиар»: багцын бодит хувь (`discountRange.max` — LIVE арга
  * хэмжээ суурь хувийг greatest-ээр орлосон, хэмжээ бүр өөр бол хамгийн их),
  * тэнцвэл арга хэмжээ дуусах мөч ойр нь эхэнд (хугацаагүй нь ард). Хэмнэх ₮
  * биш — үнэтэй 5%-тай багц хямд 10%-тай багцын дунд орохгүй.
