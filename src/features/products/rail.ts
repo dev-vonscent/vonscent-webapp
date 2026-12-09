@@ -4,6 +4,7 @@ import type {
   CollectionCardData,
 } from "@/features/collections/types";
 import { catalogPrice } from "@/features/collections/catalog-filter";
+import { CATALOG_BUNDLE_EVERY } from "@/lib/constants";
 
 /**
  * Нүүрний rail-ийн нэг нүд — ус эсвэл багц. «Эрэлттэй», «Онцлох», «Шинээр
@@ -17,9 +18,7 @@ export const productItem = (product: ProductListItem): RailItem => ({
   kind: "product",
   product,
 });
-export const collectionItem = (
-  collection: CollectionCardData,
-): RailItem => ({
+export const collectionItem = (collection: CollectionCardData): RailItem => ({
   kind: "collection",
   collection: toCardData(collection),
 });
@@ -64,18 +63,26 @@ export function fillRail(
 }
 
 /**
- * Эрэмбэ хадгалан ээлжлүүлнэ: ус₁, багц₁, ус₂, багц₂… Нэг нь дуусвал
- * нөгөөгийнх нь үлдсэн хэсэг араас нь орно.
+ * Эрэмбэ хадгалан `every` ус тутамд нэг багц: ус₁…ус₄, багц₁, ус₅… Ус
+ * дуусвал үлдсэн багц араас нь — гэхдээ дараагийн хуудас үлдсэн бол
+ * (`complete` false) хүлээнэ, эс бөгөөс багцууд хуудас бүрийн сүүлд бөөгнөрнө.
  */
-export function interleave(
+export function sprinkle(
   products: readonly ProductListItem[],
   collections: readonly CollectionCardData[],
+  every: number,
+  complete: boolean,
 ): RailItem[] {
   const out: RailItem[] = [];
-  for (let i = 0; i < Math.max(products.length, collections.length); i++) {
-    if (i < products.length) out.push(productItem(products[i]));
-    if (i < collections.length) out.push(collectionItem(collections[i]));
-  }
+  let j = 0;
+  products.forEach((p, i) => {
+    out.push(productItem(p));
+    if ((i + 1) % every === 0 && j < collections.length)
+      out.push(collectionItem(collections[j++]));
+  });
+  if (complete || products.length === 0)
+    for (; j < collections.length; j++)
+      out.push(collectionItem(collections[j]));
   return out;
 }
 
@@ -182,8 +189,8 @@ const name = (it: RailItem) =>
  * эрэмбэн дэх байрандаа орно; ачаалагдаагүй хуудас үлдсэн үед (`complete`
  * false) сүүлийн усны цаана орох багцууд дараагийн хуудсыг хүлээнэ —
  * эс бөгөөс 24 дэх усны дараа үнэтэй багц гараад, дараагийн хуудсанд
- * хямд ус ирж эрэмбэ эвдэрнэ. Бусад эрэмбэд (санал болгох, шинэ…) эхний
- * мөрүүдэд ээлжилнэ.
+ * хямд ус ирж эрэмбэ эвдэрнэ. Бусад эрэмбэд (санал болгох, шинэ…)
+ * `CATALOG_BUNDLE_EVERY` ус тутамд нэг багц (`sprinkle`).
  */
 export function mixCatalog(
   products: readonly ProductListItem[],
@@ -192,7 +199,8 @@ export function mixCatalog(
   complete: boolean,
 ): RailItem[] {
   const cmp = sortKey(sort);
-  if (!cmp) return interleave(products, collections);
+  if (!cmp)
+    return sprinkle(products, collections, CATALOG_BUNDLE_EVERY, complete);
 
   const ps = products.map(productItem);
   const last = ps[ps.length - 1];
