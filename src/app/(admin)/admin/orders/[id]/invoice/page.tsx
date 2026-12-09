@@ -89,7 +89,7 @@ export default async function InvoicePage({
           <Row key={row.label} {...row} />
         ))}
         <div className="border-border flex justify-between border-t pt-1 font-semibold">
-          <span>Нийт төлөх</span>
+          <span>Нийт төлөх дүн</span>
           <span>{formatPrice(order.total)}</span>
         </div>
       </div>

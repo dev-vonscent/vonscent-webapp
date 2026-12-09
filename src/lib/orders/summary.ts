@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/format";
 import {
+  MANUAL_SALE_LABEL,
   parseSaleBreakdown,
   saleTotalOf,
   type SaleRow,
@@ -15,9 +16,9 @@ import {
  * дэлгэц бүр зөвхөн ХЭРХЭН зурахаа мэднэ.
  *
  * Дараалал нь мөнгө хөдөлсний дараалал (task 10, клиентийн шийдвэр
- * 2026-11-17; засвар 2026-11-21 сл.8): Үндсэн үнийн нийлбэр → − Багцын
- * хямдрал → − Арга хэмжээ / Хямдрал → = Нийт барааны үнэ → − Купон (10%)
- * → − V point → + Хүргэлт. Купон нь хямдралын ДАРААХ
+ * 2026-11-17; засвар 2026-11-21 сл.8, 2026-12-09): Нийт үндсэн дүн → − Багцын
+ * хямдрал → − Арга хэмжээ / Энгийн хямдрал → = Хямдралтай дүн → − Купон
+ * (10%) → − V point → = Хөнгөлөлттэй дүн → + Хүргэлт. Купон нь хямдралын ДАРААХ
  * дүнгээс бодогддог (`validate_coupon`) тул арга хэмжээг купоноос өмнө
  * харуулна — эс бөгөөс мөрүүд тоогоор зөв уншигдахгүй. «Нийт төлөх» энд
  * БАЙХГҮЙ — тэр нь дэлгэц бүрт өөр жинтэй (том тоо, зураас) тул байрандаа
@@ -76,7 +77,7 @@ export function orderSummaryRows(
     // Үндсэн үнийн нийлбэр = багцын өмнөх дүн (`gross_subtotal`, хямдарсан
     // мөрийн үнээр) + хямдрал.
     rows.push({
-      label: "Нийт үндсэн үнэ",
+      label: "Нийт үндсэн дүн",
       value: formatPrice((o.grossSubtotal ?? o.subtotal) + sale),
     });
   } else {
@@ -93,7 +94,7 @@ export function orderSummaryRows(
 
   for (const r of sales) {
     rows.push({
-      label: r.label,
+      label: saleRowLabel(r.label),
       value: `−${formatPrice(r.amount)}`,
       credit: true,
     });
@@ -101,10 +102,11 @@ export function orderSummaryRows(
 
   // Хямдралын (багц, арга хэмжээ, гар хямдрал) дараах барааны дүн — купон
   // энэ дүнгээс бодогдоно (`validate_coupon`) тул купоноос ӨМНӨ (клиентийн
-  // засвар 2026-11-21 сл.8, хуучин нэр нь «Хямдарсан үнэ», купоны дараа).
+  // засвар 2026-11-21 сл.8, хуучин нэр нь «Хямдарсан үнэ», купоны дараа;
+  // 2026-12-09-нд «Нийт барааны үнэ» → «Хямдралтай дүн»).
   if (bundle > 0 || sale > 0) {
     rows.push({
-      label: "Нийт барааны үнэ",
+      label: "Хямдралтай дүн",
       value: formatPrice(o.subtotal),
       strong: true,
     });
@@ -126,6 +128,19 @@ export function orderSummaryRows(
     });
   }
 
+  // Купон, V point-ын дараах дүн — хүргэлтээс ӨМНӨ (клиентийн засвар
+  // 2026-12-09). Аль нь ч байхгүй бол дээрх дүнтэй ижил тоо давтагдах тул
+  // нууна.
+  if (o.discount > 0 || o.loyaltyUsed > 0) {
+    rows.push({
+      label: "Хөнгөлөлттэй дүн",
+      value: formatPrice(
+        Math.max(o.subtotal - o.discount - o.loyaltyUsed, 0),
+      ),
+      strong: true,
+    });
+  }
+
   if (opts.shipping !== false) {
     rows.push({
       label: "Хүргэлт",
@@ -137,8 +152,20 @@ export function orderSummaryRows(
 }
 
 /**
+ * Гар хямдралын мөр — арга хэмжээнд ороогүй барааны хямдрал. Сан
+ * (`order_items.sale_label`, `orders.sale_breakdown`, 0189) «Хямдрал» гэж
+ * хадгалдаг тул нэрийг зөвхөн харуулахдаа солино: хуучин захиалга ч,
+ * checkout-ын урьдчилсан тооцоо ч ижил нэртэй гарна.
+ */
+const MANUAL_SALE_DISPLAY = "Энгийн хямдрал";
+
+function saleRowLabel(label: string): string {
+  return label === MANUAL_SALE_LABEL ? MANUAL_SALE_DISPLAY : label;
+}
+
+/**
  * «Купон (10%)» → «Купон · КОД» → «Хөнгөлөлт». Хувь нь зөвхөн хөнгөлөлт
- * «Нийт барааны үнэ»-ийн яг тэр хувь байх үед — дээд хязгаартай
+ * «Хямдралтай дүн»-гийн яг тэр хувь байх үед — дээд хязгаартай
  * (`max_discount`) купон таслагдсан бол «10%» нь тоотой таарахгүй тул кодоор.
  */
 function couponLabel(o: OrderSummarySource): string {

@@ -215,7 +215,7 @@ export default async function OrderStatusPage({
           ))}
           <Separator />
           <div className="flex justify-between gap-3 font-semibold">
-            <span>Нийт төлөх</span>
+            <span>Нийт төлөх дүн</span>
             <span className="tabular-nums">{formatPrice(order.total)}</span>
           </div>
         </CardContent>

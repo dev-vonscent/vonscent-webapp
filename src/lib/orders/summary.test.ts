@@ -20,7 +20,7 @@ describe("orderSummaryRows", () => {
 
   it("багцын хямдрал байхад үндсэн үнэ ба хямдралыг тусад нь", () => {
     const rows = orderSummaryRows({ ...base, grossSubtotal: 120_000 });
-    expect(rows[0]).toMatchObject({ label: "Нийт үндсэн үнэ" });
+    expect(rows[0]).toMatchObject({ label: "Нийт үндсэн дүн" });
     expect(rows[1]).toMatchObject({
       label: "Багцын хямдрал",
       value: "−20,000₮",
@@ -44,7 +44,7 @@ describe("orderSummaryRows", () => {
     expect(rows[1]).toMatchObject({ label: "Купон · VS10", value: "−5,000₮" });
   });
 
-  it("багцын хямдралын дараа «Нийт барааны үнэ» купоноос ӨМНӨ (сл.8)", () => {
+  it("багцын хямдралын дараа «Хямдралтай дүн» купоноос ӨМНӨ (сл.8)", () => {
     const rows = orderSummaryRows({
       ...base,
       grossSubtotal: 120_000,
@@ -53,10 +53,11 @@ describe("orderSummaryRows", () => {
     expect(
       labels({ ...base, grossSubtotal: 120_000, discount: 5_000 }),
     ).toEqual([
-      "Нийт үндсэн үнэ",
+      "Нийт үндсэн дүн",
       "Багцын хямдрал",
-      "Нийт барааны үнэ",
+      "Хямдралтай дүн",
       "Хөнгөлөлт",
+      "Хөнгөлөлттэй дүн",
       "Хүргэлт",
     ]);
     // Купон энэ дүнгээс бодогдоно — купоны дараах дүн биш.
@@ -102,8 +103,8 @@ describe("orderSummaryRows", () => {
 });
 
 /**
- * Задаргааны мөрүүдийн тэмдэгтэй нийлбэр — «Нийт барааны үнэ» (дэд дүн)-гээс
- * бусад нь. Эцсийн дүнтэй ЯГ таарах ёстой (task 10, шийдвэр 1).
+ * Задаргааны мөрүүдийн тэмдэгтэй нийлбэр — дэд дүнгүүдээс («Хямдралтай дүн»,
+ * «Хөнгөлөлттэй дүн») бусад нь. Эцсийн дүнтэй ЯГ таарах ёстой (task 10, шийдвэр 1).
  */
 function signedSum(rows: ReturnType<typeof orderSummaryRows>): number {
   return rows
@@ -138,12 +139,13 @@ describe("orderSummaryRows — арга хэмжээ (0189)", () => {
     expect(coupon).toBe(27_000);
     expect(total).toBe(240_000);
     expect(orderSummaryRows(example).map((r) => [r.label, r.value])).toEqual([
-      ["Нийт үндсэн үнэ", "300,000₮"],
+      ["Нийт үндсэн дүн", "300,000₮"],
       ["Багцын хямдрал", "−10,000₮"],
       ["Black Friday", "−20,000₮"],
-      ["Нийт барааны үнэ", "270,000₮"],
+      ["Хямдралтай дүн", "270,000₮"],
       ["Купон · VS10", "−27,000₮"],
       ["V point", "−10,000₮"],
+      ["Хөнгөлөлттэй дүн", "233,000₮"],
       ["Хүргэлт", "+7,000₮"],
     ]);
     expect(signedSum(orderSummaryRows(example))).toBe(total);
@@ -168,11 +170,12 @@ describe("orderSummaryRows — арга хэмжээ (0189)", () => {
     const rows = orderSummaryRows(o);
     expect(rows[0]).toMatchObject({ value: "130,000₮" });
     expect(rows.map((r) => r.label)).toEqual([
-      "Нийт үндсэн үнэ",
+      "Нийт үндсэн дүн",
       "Цагаан сар",
-      "Хямдрал",
-      "Нийт барааны үнэ",
+      "Энгийн хямдрал",
+      "Хямдралтай дүн",
       "Купон · P15",
+      "Хөнгөлөлттэй дүн",
       "Хүргэлт",
     ]);
     expect(signedSum(rows)).toBe(sub - pct + 8_000);
@@ -199,6 +202,49 @@ describe("orderSummaryRows — арга хэмжээ (0189)", () => {
     ).toEqual(["Барааны дүн", "Хүргэлт"]);
   });
 
+  it("купон, V point байхгүй бол «Хөнгөлөлттэй дүн» нуугдана", () => {
+    const rows = orderSummaryRows({
+      ...base,
+      grossSubtotal: 110_000,
+      saleBreakdown: [{ label: "Хямдрал", amount: 5_000 }],
+    });
+    expect(rows.map((r) => r.label)).toEqual([
+      "Нийт үндсэн дүн",
+      "Багцын хямдрал",
+      "Энгийн хямдрал",
+      "Хямдралтай дүн",
+      "Хүргэлт",
+    ]);
+  });
+
+  it("клиентийн жишээ (VS-2248): 526,000 → 487,200 → 430,480 → 438,480", () => {
+    const rows = orderSummaryRows({
+      subtotal: 487_200,
+      grossSubtotal: 509_900,
+      saleBreakdown: [
+        { label: "Black Friday", amount: 12_600 },
+        { label: "Хямдрал", amount: 3_500 },
+      ],
+      discount: 48_720,
+      couponPct: 10,
+      couponCode: "VS-FJDD2P",
+      loyaltyUsed: 8_000,
+      shippingFee: 8_000,
+    });
+    expect(rows.map((r) => [r.label, r.value])).toEqual([
+      ["Нийт үндсэн дүн", formatPrice(526_000)],
+      ["Багцын хямдрал", `−${formatPrice(22_700)}`],
+      ["Black Friday", `−${formatPrice(12_600)}`],
+      ["Энгийн хямдрал", `−${formatPrice(3_500)}`],
+      ["Хямдралтай дүн", formatPrice(487_200)],
+      ["Купон (10%)", `−${formatPrice(48_720)}`],
+      ["V point", `−${formatPrice(8_000)}`],
+      ["Хөнгөлөлттэй дүн", formatPrice(430_480)],
+      ["Хүргэлт", `+${formatPrice(8_000)}`],
+    ]);
+    expect(signedSum(rows)).toBe(438_480);
+  });
+
   it("хүргэлтийн мөрийг орхиж болно (checkout өөрөө зурна)", () => {
     expect(
       orderSummaryRows(base, { shipping: false }).map((r) => r.label),
@@ -218,11 +264,12 @@ describe("§5 жишээ — арга хэмжээнд орсон багц (16.7
       shippingFee: 6000,
     });
     expect(rows.map((r) => [r.label, r.value])).toEqual([
-      ["Нийт үндсэн үнэ", formatPrice(100000)],
+      ["Нийт үндсэн дүн", formatPrice(100000)],
       ["Black Friday", `−${formatPrice(10000)}`],
-      ["Нийт барааны үнэ", formatPrice(90000)],
+      ["Хямдралтай дүн", formatPrice(90000)],
       ["Купон · BF10", `−${formatPrice(9000)}`],
       ["V point", `−${formatPrice(5000)}`],
+      ["Хөнгөлөлттэй дүн", formatPrice(76000)],
       ["Хүргэлт", `+${formatPrice(6000)}`],
     ]);
   });
@@ -238,11 +285,12 @@ describe("§5 жишээ — арга хэмжээнд орсон багц (16.7
       shippingFee: 6000,
     });
     expect(rows.map((r) => r.label)).toEqual([
-      "Нийт үндсэн үнэ",
+      "Нийт үндсэн дүн",
       "Багцын хямдрал",
-      "Нийт барааны үнэ",
+      "Хямдралтай дүн",
       "Купон · BF10",
       "V point",
+      "Хөнгөлөлттэй дүн",
       "Хүргэлт",
     ]);
     expect(rows[2].value).toBe(formatPrice(95000));

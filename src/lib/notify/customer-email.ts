@@ -310,6 +310,6 @@ function summaryLines(order: {
       label: r.label,
       value: r.value,
     })),
-    { label: "Нийт төлөх", value: formatPrice(order.total), strong: true },
+    { label: "Нийт төлөх дүн", value: formatPrice(order.total), strong: true },
   ];
 }
