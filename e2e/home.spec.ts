@@ -160,6 +160,15 @@ test.describe("утас 390px", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test("дотоод хуудсанд ч header-ээс хайлт нээгдэнэ", async ({ page }) => {
+    await page.goto("/about");
+    await page.locator("header").getByRole("button", { name: "Хайх" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Хайлт" });
+    await expect(dialog.getByRole("combobox")).toBeFocused();
+    await dialog.getByRole("button", { name: "Хаах" }).tap();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test("доод цэс ба drawer-оос үндсэн хуудсууд хүрэгдэнэ", async ({ page }) => {
     await page.goto("/");
     // Каталог нь доод цэсэнд — drawer давтахгүй (mobile-menu.tsx

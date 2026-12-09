@@ -131,6 +131,16 @@ function getShortcutLabel() {
   return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 }
 
+const OPEN_EVENT = "global-search:open";
+
+/**
+ * Палетийг өөр товчноос нээнэ (утасны дотоод хуудасны header). Ингэснээр
+ * `GlobalSearch` нэг л instance хэвээр — ⌘K давхар бүртгэгдэхгүй.
+ */
+export function openGlobalSearch() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 export function GlobalSearch({
   trigger = "icon",
   className,
@@ -182,8 +192,13 @@ export function GlobalSearch({
         setOpen((v) => !v);
       }
     }
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, []);
 
   React.useEffect(() => {
