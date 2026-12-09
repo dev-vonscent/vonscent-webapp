@@ -40,10 +40,10 @@ describe("size options (task 15, 4, 2.6)", () => {
       v(20, { price: 80000, basePrice: 80000 }),
     ]);
     const hint = (i: number) => sizeHint(opts, opts[i])?.text;
-    expect(hint(0)).toBe("30 цацалт, эрсдэлгүй туршилт");
-    expect(hint(1)).toBe("Цүнхэнд багтах, өдөр бүрийн хэмжээ");
-    expect(hint(2)).toBe("Аялалд, онгоцонд ч зөвшөөрөгдөнө");
-    expect(hint(3)).toBe("Дуртай үнэртнээ хамгийн хямдаар, удаан хэрэглэ");
+    expect(hint(0)).toBe("Бага зардлаар шинэ үнэр туршиж үзэх");
+    expect(hint(1)).toBe("Халаасанд багтах, авч явахад тохиромжтой");
+    expect(hint(2)).toBe("Аялал зугаалга, урт хугацааны хэрэглээ");
+    expect(hint(3)).toBe("Хамгийн хямд, хамгийн хэмнэлттэй сонголт");
     expect(sizeHint(opts, null)).toBeNull();
     expect(opts.map((o) => sizeHint(opts, o)?.kind)).toEqual([
       "trial",
@@ -70,7 +70,7 @@ describe("size options (task 15, 4, 2.6)", () => {
       v(20, { price: 80000, basePrice: 80000 }),
     ]);
     expect(sizeHint(tie, tie[1])?.text).toBe(
-      "Дуртай үнэртнээ хамгийн хямдаар, удаан хэрэглэ",
+      "Хамгийн хямд, хамгийн хэмнэлттэй сонголт",
     );
   });
 
@@ -81,7 +81,7 @@ describe("size options (task 15, 4, 2.6)", () => {
       v(20, { price: 80000, basePrice: 80000 }),
     ]);
     expect(sizeHint(off, off[1])?.text).toBe(
-      "Дуртай үнэртнээ хамгийн хямдаар, удаан хэрэглэ",
+      "Хамгийн хямд, хамгийн хэмнэлттэй сонголт",
     );
     const sold = productSizeOptions([
       v(10, { ...cheap10, inStock: false, sellable: false }),
@@ -141,11 +141,11 @@ describe("size options (task 15, 4, 2.6)", () => {
     ).toBe("v5");
   });
 
-  it("2ml-ийн цацалт SPRAYS_PER_ML-ээс, картын тоотой ижил", () => {
+  it("2ml-ийн цацалт SPRAYS_PER_ML-ээс — картын тоо", () => {
     const opts = productSizeOptions([v(2)]);
     const n = 2 * SPRAYS_PER_ML;
     expect(sizeHint(opts, opts[0])?.text).toBe(
-      `${n} цацалт, эрсдэлгүй туршилт`,
+      "Бага зардлаар шинэ үнэр туршиж үзэх",
     );
     expect(opts[0].sprays).toBe(`${n} цацалт`);
   });
@@ -172,7 +172,7 @@ describe("size options (task 15, 4, 2.6)", () => {
       `Нийт ${2 * 2 * SPRAYS_PER_ML} цацалт, эрсдэлгүй туршилт`,
     );
     expect(sizeHint(opts, opts[1])?.text).toBe(
-      "Цүнхэнд багтах, өдөр бүрийн хэмжээ",
+      "Халаасанд багтах, авч явахад тохиромжтой",
     );
   });
 

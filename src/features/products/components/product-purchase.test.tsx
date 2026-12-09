@@ -106,7 +106,7 @@ describe("ProductPurchase", () => {
     expect(head()).toContain("12,000₮");
     expect(head()).not.toMatch(/−\d+%/);
     expect(screen.getByTestId("size-hint").textContent).toBe(
-      "30 цацалт, эрсдэлгүй туршилт",
+      "Бага зардлаар шинэ үнэр туршиж үзэх",
     );
 
     await userEvent.click(screen.getByRole("radio", { name: /^5ml/ }));
@@ -116,7 +116,7 @@ describe("ProductPurchase", () => {
     expect(screen.getByTestId("size-price-pct").className).toContain("bg-sale");
     expect(head()).toContain("/ 5ml");
     expect(screen.getByTestId("size-hint").textContent).toBe(
-      "Цүнхэнд багтах, өдөр бүрийн хэмжээ",
+      "Халаасанд багтах, авч явахад тохиромжтой",
     );
     const hint = screen.getByTestId("size-hint");
     expect(hint.getAttribute("data-kind")).toBe("pocket");
@@ -136,14 +136,14 @@ describe("ProductPurchase", () => {
     const box = screen.getByTestId("size-hint-box");
     const sizers = [...box.querySelectorAll("[aria-hidden=true].invisible")];
     expect(sizers.map((n) => n.textContent)).toEqual([
-      "30 цацалт, эрсдэлгүй туршилт",
-      "Цүнхэнд багтах, өдөр бүрийн хэмжээ",
-      "Аялалд, онгоцонд ч зөвшөөрөгдөнө",
-      "Дуртай үнэртнээ хамгийн хямдаар, удаан хэрэглэ",
+      "Бага зардлаар шинэ үнэр туршиж үзэх",
+      "Халаасанд багтах, авч явахад тохиромжтой",
+      "Аялал зугаалга, урт хугацааны хэрэглээ",
+      "Хамгийн хямд, хамгийн хэмнэлттэй сонголт",
     ]);
     // Харагдах мөр нь сонгосон хэмжээнийх л, бусад нь зөвхөн өндрийн хэмжүүр.
     expect(screen.getByTestId("size-hint").textContent).toBe(
-      "30 цацалт, эрсдэлгүй туршилт",
+      "Бага зардлаар шинэ үнэр туршиж үзэх",
     );
     await userEvent.click(screen.getByRole("radio", { name: "20ml" }));
     expect(box.querySelectorAll("[aria-hidden=true].invisible")).toHaveLength(
@@ -327,7 +327,7 @@ describe("ProductPurchase", () => {
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
-  it("qty ≥ 2 → total inside «Сагсанд нэмэх», no separate sum line; «Захиалах» stays plain", async () => {
+  it("qty ≥ 2 → total inside «Сагсанд нэмэх», no separate sum line; «Шууд захиалах» stays plain", async () => {
     render(<ProductPurchase product={product(SIZES)} />);
     const cart = () =>
       screen.getAllByRole("button", { name: /Сагсанд нэмэх/ })[0];
@@ -336,8 +336,8 @@ describe("ProductPurchase", () => {
     expect(cart().textContent).toBe("Сагсанд нэмэх · 24,000₮");
     expect(screen.queryByText(/ш ×/)).toBeNull();
     expect(
-      screen.getAllByRole("button", { name: "Захиалах" })[0].textContent,
-    ).toBe("Захиалах");
+      screen.getAllByRole("button", { name: "Шууд захиалах" })[0].textContent,
+    ).toBe("Шууд захиалах");
   });
 
   it("warns «Үлдэгдэл хомс» when + is pressed at the stock limit", async () => {

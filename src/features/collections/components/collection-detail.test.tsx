@@ -107,7 +107,7 @@ describe("CollectionDetail size buttons", () => {
     );
     await userEvent.click(screen.getByRole("radio", { name: "10ml ×4" }));
     expect(screen.getByTestId("size-hint").textContent).toBe(
-      "Аялалд, онгоцонд ч зөвшөөрөгдөнө",
+      "Аялал зугаалга, урт хугацааны хэрэглээ",
     );
   });
 
