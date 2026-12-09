@@ -175,7 +175,7 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
           disabled={!available}
           onClick={onBuyNow}
         >
-          {available ? "Захиалах" : "Дууссан"}
+          {available ? "Шууд захиалах" : "Дууссан"}
         </Button>
 
         {/* `outline` нь хүрээгүй системд ghost-оос ялгарахгүй тул энэ товч

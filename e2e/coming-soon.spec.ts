@@ -15,7 +15,7 @@ function buyButtons(page: Page) {
       name: "Сагсанд нэмэх",
       includeHidden: true,
     }),
-    buy: page.getByRole("button", { name: "Захиалах", includeHidden: true }),
+    buy: page.getByRole("button", { name: "Шууд захиалах", includeHidden: true }),
   };
 }
 

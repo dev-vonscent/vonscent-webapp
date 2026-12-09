@@ -4,7 +4,7 @@ import { packshotUrl } from "@/lib/packshot";
 import { useFeatureFlag } from "@/components/feature-flags";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, Check } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -273,7 +273,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
                 ? selectedBottleLocked
                   ? "Түр байхгүй"
                   : "Дууссан"
-                : "Захиалах"}
+                : "Шууд захиалах"}
           </Button>
         </div>
 
@@ -294,15 +294,6 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
           />
         </Button>
       </div>
-
-      {/* Availability + delivery promise right where the buying decision
-          happens (Baymard: reassure before the add-to-cart, not after). */}
-      {!soldOut && selected?.inStock && (
-        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-          <Check className="text-success size-3.5" />
-          Нөөцөд бэлэн · Улаанбаатарт маргааш хүргэх боломжтой
-        </p>
-      )}
 
       {selected && (
         <MobileBuyBar

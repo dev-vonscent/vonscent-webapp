@@ -89,7 +89,7 @@ export function MobileBuyBar({
           onClick={onBuyNow}
           className="bg-cta text-cta-foreground hover:bg-cta/90 shrink-0 rounded-full"
         >
-          Захиалах
+          Шууд захиалах
         </Button>
       </div>
     </div>
