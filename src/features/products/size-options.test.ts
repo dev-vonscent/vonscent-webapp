@@ -150,7 +150,7 @@ describe("size options (task 15, 4, 2.6)", () => {
     expect(opts[0].sprays).toBe(`${n} цацалт`);
   });
 
-  it("багцын 2ml — «Нийт N цацалт» (ml × гишүүд), бусад нь ижил", () => {
+  it("багцын 2ml — олон тоогоор, бусад нь ижил", () => {
     const row = { variantId: "x", price: 1, inStock: true };
     const members = ["a", "b"].map((id) => ({
       productId: id,
@@ -169,7 +169,7 @@ describe("size options (task 15, 4, 2.6)", () => {
       })),
     } as unknown as Parameters<typeof bundleSizeOptions>[0]);
     expect(sizeHint(opts, opts[0])?.text).toBe(
-      `Нийт ${2 * 2 * SPRAYS_PER_ML} цацалт, эрсдэлгүй туршилт`,
+      "Бага зардлаар шинэ үнэрүүд туршиж үзэх",
     );
     expect(sizeHint(opts, opts[1])?.text).toBe(
       "Халаасанд багтах, авч явахад тохиромжтой",
