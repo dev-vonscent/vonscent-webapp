@@ -617,7 +617,7 @@ function OrderRecap({ view }: { view: PaymentView }) {
               бол зөвхөн чимэг. */}
           <div className="gold-rule mt-3.5" />
           <div className="mt-3.5 flex items-baseline justify-between gap-3">
-            <span className="text-sm font-medium">Нийт төлөх</span>
+            <span className="text-sm font-medium">Нийт төлөх дүн</span>
             <span className="text-xl font-semibold tabular-nums">
               {formatPrice(view.total)}
             </span>

@@ -386,7 +386,7 @@ describe("the order recap", () => {
     // Хүргэлт нь НЭМЭГДЭЖ байгаа нь тэмдгээсээ уншигдана.
     expect(screen.getByText("+9,000₮")).toBeTruthy();
     // Нийт дүн нь дээрх том тооноос гадна тооцооны төгсгөлд бас гарна.
-    expect(screen.getByText("Нийт төлөх")).toBeTruthy();
+    expect(screen.getByText("Нийт төлөх дүн")).toBeTruthy();
     expect(screen.getAllByText("45,000₮")).toHaveLength(2);
     expect(screen.getByText("VS-1042")).toBeTruthy();
   });
@@ -459,7 +459,7 @@ describe("the order recap", () => {
           ?.replace(/[^\d]/g, "") ?? 0,
       );
     expect(rows.reduce((n, li) => n + amount(li), 0)).toBe(VS2247_BASE_TOTAL);
-    expect(screen.getByText("Нийт үндсэн үнэ").nextSibling?.textContent).toBe(
+    expect(screen.getByText("Нийт үндсэн дүн").nextSibling?.textContent).toBe(
       "776,000₮",
     );
   });

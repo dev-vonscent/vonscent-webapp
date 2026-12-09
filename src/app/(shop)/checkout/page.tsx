@@ -2286,7 +2286,7 @@ export default function CheckoutPage() {
                     дараа нь өсөх нь амласнаа зөрчсөнтэй адил. */}
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-medium">
-                  {hasAddress ? "Нийт төлөх төлбөр" : "Хүргэлтгүй дүн"}
+                  {hasAddress ? "Нийт төлөх дүн" : "Хүргэлтгүй дүн"}
                 </span>
                 <span className="text-2xl font-semibold tabular-nums">
                   {formatPrice(shownTotal)}
@@ -2454,7 +2454,7 @@ export default function CheckoutPage() {
             <div className="bg-secondary/85 shadow-lift pointer-events-auto mb-3 flex w-full items-center gap-3 rounded-full py-2 pr-2 pl-4 backdrop-blur">
               <div className="min-w-0 flex-1">
                 <p className="text-muted-foreground truncate text-[11px]">
-                  {hasAddress ? "Нийт төлөх" : "Хүргэлтгүй дүн"}
+                  {hasAddress ? "Нийт төлөх дүн" : "Хүргэлтгүй дүн"}
                 </p>
                 <p className="text-base/tight font-semibold tabular-nums">
                   {formatPrice(shownTotal)}
