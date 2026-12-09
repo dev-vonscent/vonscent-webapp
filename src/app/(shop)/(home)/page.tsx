@@ -94,8 +94,8 @@ function sellableFirst<T extends { soldOut: boolean }>(list: T[]): T[] {
  *
  * Home — storefront order (task 3, 2026-11): rail-ууд Эрэлттэй →
  * Хямдралтай → Шинээр ирсэн → Онцлох (админы хэсгүүд):
- *   campaign hero → shortcuts → Эрэлттэй → quiz / bundle cards →
- *   Хямдралтай (туг `sale_display`) → Шинээр ирсэн → admin curated blocks
+ *   campaign hero → shortcuts → Эрэлттэй → Хямдралтай (туг
+ *   `sale_display`) → quiz / bundle cards → Шинээр ирсэн → admin curated blocks
  *   («Онцлох» г.м., админы дарааллаар) → Брэндээр → Тун удахгүй →
  *   reviews → (footer, parallel slot).
  * Эрэлттэй / Хямдралтай / Шинээр ирсэн нь кодын хэсэг (`home_sections`-д
@@ -132,11 +132,14 @@ export default async function HomePage() {
           <BestSellersSection />
         </Suspense>
 
-        <IntentCards />
-
         {/* Туг хаалттай бол юу ч гаргахгүй (fallback ч үгүй). */}
         <Suspense fallback={null}>
           <SaleSection />
+        </Suspense>
+
+        {/* Багцын хямдралын хувь тохиргооноос (layout-ын цэстэй нэг уншилт). */}
+        <Suspense fallback={null}>
+          <IntentCards />
         </Suspense>
 
         <Suspense fallback={<CarouselSkeleton action />}>
