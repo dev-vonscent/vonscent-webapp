@@ -162,8 +162,8 @@ test.describe("утас 390px", () => {
 
   test("доод цэс ба drawer-оос үндсэн хуудсууд хүрэгдэнэ", async ({ page }) => {
     await page.goto("/");
-    // Каталог / Багц нь доод цэсэнд — drawer тэдгээрийг давтахгүй
-    // (mobile-menu.tsx `MENU_HIDDEN`); «Үнэрээ олох» нүүрний IntentCards-д.
+    // Каталог нь доод цэсэнд — drawer давтахгүй (mobile-menu.tsx
+    // `MENU_HIDDEN`); «Үнэрээ олох» нүүрний IntentCards-д.
     const bottom = page.getByRole("navigation", { name: "Үндсэн цэс" });
     for (const href of ["/catalog", "/collections"]) {
       await expect(bottom.locator(`a[href="${href}"]`)).toBeVisible();

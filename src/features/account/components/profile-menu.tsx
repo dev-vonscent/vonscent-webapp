@@ -246,15 +246,24 @@ export function MenuAvatar({
   src,
   name,
   size,
+  plainClassName,
 }: {
   src: string | null;
   name: string;
   size: number;
+  /** Түвшний хүрээгүй энгийн дугуйд л — ж: картын өнгөнөөс ялгах дэвсгэр. */
+  plainClassName?: string;
 }) {
   const flagOn = useFeatureFlag("user_tiers");
   const { data, isPending } = useMyTier();
   const avatar = (
-    <TierAvatar tier={data?.tier} src={src} name={name} size={size} />
+    <TierAvatar
+      tier={data?.tier}
+      src={src}
+      name={name}
+      size={size}
+      className={data?.tier ? undefined : plainClassName}
+    />
   );
   if (!flagOn || !isPending) return avatar;
   const slot = tierFrameSlot(size, "standard");

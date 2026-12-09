@@ -30,6 +30,7 @@ import {
   type StoreNavItem,
 } from "./store-nav";
 import { NavNewBadge } from "./nav-new-badge";
+import type { MenuPerks } from "./menu-perks";
 
 /** Page titles for the mobile compact header (exact path or longest prefix). */
 /** Доод төгсгөлөөс энэ px дотор бол «төгсгөлд хүрсэн» — доод цэс дахин гарна. */
@@ -117,8 +118,11 @@ function usePageTitleVisible(pathname: string): boolean {
 
 export function SiteHeader({
   menuSocial,
+  menuPerks = null,
   menus = {},
 }: {
+  /** Гар утасны цэсний тайлбарт орох тохиргооны тоонууд (`getMenuPerks`). */
+  menuPerks?: MenuPerks | null;
   /** Гар утасны цэсэн дэх сошиал холбоосууд. */
   menuSocial?: React.ReactNode;
   /**
@@ -290,6 +294,7 @@ export function SiteHeader({
               <MobileMenu
                 className="-ml-2 size-11 md:hidden"
                 social={menuSocial}
+                perks={menuPerks}
               />
               <div className="md:w-full md:max-w-xl md:justify-self-center md:[grid-area:search]">
                 <GlobalSearch trigger="adaptive" />
