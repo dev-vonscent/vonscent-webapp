@@ -4,16 +4,20 @@ import { ContactFab, MenuSocialLinks } from "@/components/shared/social-links";
 import { BottomNav } from "@/components/shared/bottom-nav";
 import { WelcomeGiftDialog } from "@/features/campaigns/components/welcome-gift-dialog";
 import { SkipLink } from "@/components/shared/skip-link";
+import { getMenuPerks } from "@/features/content/api";
 
-export default function AccountLayout({
+export default async function AccountLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Цэсний тайлбарын тоо — алдаа гарвал тоогүй тайлбар (shop layout-тай ижил).
+  const menuPerks = await getMenuPerks().catch(() => null);
   return (
     <>
       <SkipLink />
       <SiteHeader
+        menuPerks={menuPerks}
         menuSocial={
           <Suspense fallback={null}>
             <MenuSocialLinks />

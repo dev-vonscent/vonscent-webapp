@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Gem,
   KeyRound,
+  Palette,
   LogOut,
   Pencil,
   Ticket,
@@ -23,6 +24,7 @@ import { AddressBook } from "@/features/account/components/address-book";
 import { PasscodeDialog } from "@/features/account/components/passcode-dialog";
 import { ProfileEditDialog } from "@/features/account/components/profile-edit-dialog";
 import { EmailSettings } from "@/features/account/components/email-settings";
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { useSignOutConfirm } from "@/features/account/components/use-sign-out-confirm";
 import { isPhoneEmail } from "@/lib/auth/phone-email";
 import { formatPhone } from "@/lib/format";
@@ -357,6 +359,15 @@ export default function ProfilePage() {
             <ChevronRight className="text-muted-foreground ml-auto size-4" />
           </button>
         )}
+
+        {/* Загвар солих — утасны цэсний доод хэсэгт бас бий (хоёр газар).
+            Мөр нь товч биш: switch өөрөө дарагдана. Дүрс, нэр нь desktop-ийн
+            профайл цэстэй (profile-menu.tsx) ижил. */}
+        <div className="bg-card flex w-full items-center gap-4 rounded-xl p-4">
+          <IconCircle icon={Palette} />
+          <span className="font-medium">Загвар</span>
+          <ThemeSwitcher className="ml-auto" />
+        </div>
       </div>
 
       {/* Email notifications — register, change, or switch off */}
