@@ -381,8 +381,11 @@ export default async function OrderDetailPage({
         </Badge>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
+      {/* Баганууд min-w-0: сэтгэгдлийн картын `truncate` нэр (nowrap) grid-ийн
+          баганыг текстийн бүтэн өргөнөөр тэлүүлж утсан дээр хуудсыг баруун
+          тийш гаргадаг байсан. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
           {/* Items */}
           <Card>
             <CardContent className="divide-border divide-y p-0">
@@ -486,7 +489,7 @@ export default async function OrderDetailPage({
         </div>
 
         {/* Summary + shipping */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardContent className="space-y-3 p-5 text-sm">
               <h2 className="font-medium">Дүн</h2>
