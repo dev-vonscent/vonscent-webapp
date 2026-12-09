@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Sheet,
   SheetContent,
@@ -22,6 +23,7 @@ export function CatalogFilterSheet({
   families,
   showKind,
   showSale,
+  labeled,
 }: {
   brands: string[];
   brandLogos: BrandLogos;
@@ -29,9 +31,10 @@ export function CatalogFilterSheet({
   families: ScentFamilyOption[];
   showKind?: boolean;
   showSale?: boolean;
+  labeled?: boolean;
 }) {
   return (
-    <FilterSheet>
+    <FilterSheet labeled={labeled}>
       <CatalogFilters
         brands={brands}
         brandLogos={brandLogos}
@@ -46,59 +49,54 @@ export function CatalogFilterSheet({
 }
 
 /**
- * Mobile filter sheet — slides down from the top, full width with a rounded
- * bottom and a bottom gap. The grab handle at the bottom can be dragged up to
- * dismiss. `children` нь шүүлтүүр өөрөө (үнэртэн, нэмэлт бараа).
+ * Утасны шүүлтүүр — зүүнээс гулсаж, бүтэн өндрөөр (брэндийн урт жагсаалт
+ * багтана). Сагс, мэдэгдэл баруунаас гардаг тул андуурагдахгүй. Сонголт
+ * шууд хэрэглэгдэж, ард нь (баруун зурваст) жагсаалт солигдох нь харагдана
+ * — тусдаа «харуулах» товч хэрэггүй (клиент, 2026-12).
+ * `children` нь шүүлтүүр өөрөө (үнэртэн, нэмэлт бараа).
  */
-export function FilterSheet({ children }: { children: React.ReactNode }) {
+export function FilterSheet({
+  children,
+  labeled = false,
+}: {
+  children: React.ReactNode;
+  /** Утасны каталог: icon + «Шүүлтүүр» гэсэн нэртэй, бүтэн өргөнтэй товч. */
+  labeled?: boolean;
+}) {
   const { activeCount, clearAll } = useFilterQuery();
   const [open, setOpen] = React.useState(false);
-  const contentRef = React.useRef<HTMLDivElement>(null);
-  const startY = React.useRef<number | null>(null);
-
-  function onPointerDown(e: React.PointerEvent) {
-    startY.current = e.clientY;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (contentRef.current) contentRef.current.style.transition = "none";
-  }
-
-  function onPointerMove(e: React.PointerEvent) {
-    if (startY.current === null || !contentRef.current) return;
-    const dy = Math.min(0, e.clientY - startY.current); // only allow dragging up
-    contentRef.current.style.transform = `translateY(${dy}px)`;
-  }
-
-  function endDrag(e: React.PointerEvent) {
-    if (startY.current === null || !contentRef.current) return;
-    const dy = e.clientY - startY.current;
-    startY.current = null;
-    contentRef.current.style.transition = "";
-    contentRef.current.style.transform = "";
-    if (dy < -60) setOpen(false);
-  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button
           variant="secondary"
-          size="icon"
-          className="relative shrink-0 before:absolute before:-inset-0.5 before:content-[''] lg:hidden"
+          size={labeled ? "default" : "icon"}
+          className={cn(
+            "relative shrink-0 lg:hidden",
+            labeled
+              ? "w-full"
+              : "before:absolute before:-inset-0.5 before:content-['']",
+          )}
           aria-label="Шүүлтүүр"
         >
           <SlidersHorizontal className="size-4" />
+          {labeled && <span>Шүүлтүүр</span>}
           {activeCount > 0 && (
-            <span className="bg-foreground text-background absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-semibold">
+            <span
+              className={cn(
+                "bg-foreground text-background flex size-4 items-center justify-center rounded-full text-[10px] font-semibold",
+                !labeled && "absolute -top-1 -right-1",
+              )}
+            >
               {activeCount}
             </span>
           )}
         </Button>
       </SheetTrigger>
       <SheetContent
-        ref={contentRef}
-        side="top"
-        overlayClassName="bg-black/10"
-        className="border-border bg-card/60 flex max-h-[80vh] flex-col gap-4 rounded-b-2xl pb-3 backdrop-blur-lg lg:hidden"
+        side="left"
+        className="border-border w-[85%] max-w-sm gap-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
       >
         {/*
           One row with the sheet's close button: that button sits at
@@ -114,20 +112,9 @@ export function FilterSheet({ children }: { children: React.ReactNode }) {
             </Button>
           )}
         </div>
-        <div className="no-scrollbar -mx-2 flex-1 overflow-y-auto px-2">
+        <div className="no-scrollbar -mx-2 min-h-0 flex-1 overflow-y-auto px-2">
           {children}
         </div>
-        <button
-          type="button"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          aria-label="Хаах"
-          className="flex w-full touch-none items-center justify-center pt-2"
-        >
-          <span className="bg-muted-foreground/40 h-1.5 w-12 rounded-full" />
-        </button>
       </SheetContent>
     </Sheet>
   );

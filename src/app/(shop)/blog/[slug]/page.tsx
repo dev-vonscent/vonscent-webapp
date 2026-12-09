@@ -70,7 +70,7 @@ export default async function BlogPostPage({
   const related = await getRelatedPosts(slug, 2);
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-12 md:px-8">
+    <article className="mx-auto max-w-3xl px-4 pt-4 pb-12 md:px-8 md:py-12">
       <JsonLd data={articleJsonLd(post)} />
       <Breadcrumb aria-label="Замын мөр" className="mb-6">
         <BreadcrumbList>

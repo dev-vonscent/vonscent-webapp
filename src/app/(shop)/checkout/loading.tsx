@@ -4,7 +4,7 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 export default function Loading() {
   return (
     <div
-      className="mx-auto max-w-352 px-4 py-8 md:px-8"
+      className="mx-auto max-w-352 px-4 pt-4 pb-8 md:px-8 md:pt-8"
       role="status"
       aria-label="Ачаалж байна"
     >

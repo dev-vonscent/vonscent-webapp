@@ -330,7 +330,7 @@ export function GlobalSearch({
                 value={value}
                 onValueChange={setValue}
                 placeholder={
-                  extrasOn ? "Бүх бараанаас хайх…" : SEARCH_PLACEHOLDER
+                  extrasOn ? "Бүх бараанаас хайх" : SEARCH_PLACEHOLDER
                 }
                 className="placeholder:text-muted-foreground h-11 w-full border-0 bg-transparent pr-11 pl-10.5 text-base outline-none md:h-10 md:text-sm"
               />

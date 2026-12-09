@@ -51,7 +51,7 @@ export default async function CollectionsPage() {
   })();
 
   return (
-    <div className="mx-auto max-w-420 px-4 py-6 md:px-8">
+    <div className="mx-auto max-w-420 px-4 pt-4 pb-6 md:px-8 md:py-6">
       {/*
         Толгой нь хоёр замыг зэрэг харуулна: дээр нь бэлэн багцууд (энэ
         хуудас өөрөө), доор нь бүтэн өргөнөөр өөрөө үүсгэх banner. Өмнө нь

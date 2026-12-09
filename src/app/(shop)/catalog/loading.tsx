@@ -9,15 +9,15 @@ import { CatalogBodySkeleton } from "@/features/catalog/components/catalog-body-
  */
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-420 px-4 py-8 md:px-8">
-      <HeadingSkeleton className="mb-6" />
+    <div className="mx-auto max-w-420 px-4 pt-4 pb-8 md:p-8">
+      <HeadingSkeleton className="mb-4 lg:mb-6" />
 
       {/* Sort bar — desktop only */}
       <div className="hidden items-center justify-end py-2 lg:flex">
         <SkeletonBlock className="h-9 w-45" />
       </div>
 
-      <CatalogBodySkeleton />
+      <CatalogBodySkeleton stacked />
     </div>
   );
 }

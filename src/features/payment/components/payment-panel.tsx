@@ -341,7 +341,7 @@ export function PaymentPanel({
   return (
     <div
       className={cn(
-        "mx-auto px-4 py-10 md:py-16",
+        "mx-auto px-4 pt-4 pb-10 md:py-16",
         // One narrow column on a phone; two on a desktop, where a 512px
         // column in the middle of a 1440px window reads as a phone screen
         // someone forgot to lay out. The left rail carries what is being

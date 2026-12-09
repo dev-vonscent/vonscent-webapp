@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PackageOpen, Search, X } from "lucide-react";
+import { ArrowUpDown, PackageOpen, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { GENDERS, GENDER_LABEL } from "@/lib/constants";
@@ -78,7 +77,7 @@ function SearchInput({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Багц хайх…"
+        placeholder="Багц хайх"
         aria-label="Хайх"
         className="px-9 [&::-webkit-search-cancel-button]:hidden"
       />
@@ -188,7 +187,7 @@ export function CollectionBrowser({
     const g = params.get("gender");
     return GENDERS.includes(g as Gender) ? (g as Gender) : "all";
   });
-  // Хуучин `sort=saved` (₮-ээр) → «Хямдрал: их → бага» (хувиар).
+  // Хуучин `sort=saved` (₮-ээр) → «Хямдралын хувиар» (хувиар).
   const [sort, setSort] = React.useState<CollectionSort>(() =>
     parseCollectionSort(params.get("sort")),
   );
@@ -256,8 +255,13 @@ export function CollectionBrowser({
 
   const sortSelect = (
     <Select value={sort} onValueChange={(v) => setSort(v as CollectionSort)}>
-      <SelectTrigger className="w-auto shrink-0">
-        <SelectValue />
+      {/* Каталогийн утасны товчтой ижил: icon + «Эрэмбэлэх» (`CatalogSort labeled`). */}
+      <SelectTrigger
+        aria-label="Эрэмбэлэх"
+        className="w-auto shrink-0 justify-center gap-2 font-medium [&>svg:last-child]:hidden"
+      >
+        <ArrowUpDown className="size-4" />
+        <span>Эрэмбэлэх</span>
       </SelectTrigger>
       <SelectContent>
         {COLLECTION_SORTS.map((s) => (
@@ -277,7 +281,7 @@ export function CollectionBrowser({
         шилждэг байв: хүйс, үнэ, эрэмбэ гэсэн гурван хяналтад дэлгэцийн
         дөрөвний нэгийг зарцуулж, «Эрэгтэй»/«Эмэгтэй» нь тэнд тасардаг байсан.
         Хүйс зүүн талдаа, хайлт ба эрэмбэ баруун талдаа. Үнийн гулсуур
-        байхгүй — хэдхэн багцад «Үнэ: бага → их» эрэмбэ нь хангалттай.
+        байхгүй — хэдхэн багцад «Үнэ өсөхөөр» эрэмбэ нь хангалттай.
       */}
       {showControls && (
         <div className="border-border flex flex-wrap items-center gap-x-6 gap-y-3 border-y py-3">

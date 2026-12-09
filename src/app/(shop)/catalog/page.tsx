@@ -141,12 +141,6 @@ export default async function CatalogPage({
       }
     : perfumeBounds;
   const collections = bundles.items;
-  const counts = [
-    filters.kind !== "bundle" && `${result.total} бараа`,
-    bundles.total > 0 && `${bundles.total} багц`,
-  ]
-    .filter(Boolean)
-    .join(", ");
   // `getBrands()` is the list that actually has products (and their order);
   // the brands table only supplies the artwork.
   const brandLogos = Object.fromEntries(
@@ -155,21 +149,22 @@ export default async function CatalogPage({
 
   return (
     <FilterQueryProvider>
-      <div className="mx-auto max-w-420 px-4 py-8 md:px-8">
+      <div className="mx-auto max-w-420 px-4 pt-4 pb-8 md:p-8">
         {/* Эрэмбэ desktop-д гарчигтай нэг мөрөнд (тусдаа мөр нь гарчиг ба
             шүүлтүүрийн хооронд ~100px хоосон зай үүсгэдэг байв), утсан дээр
             удирдлагын мөрөнд. */}
-        <div className="mb-6 flex items-end justify-between gap-4">
+        {/* Барааны тоог харуулахгүй — өрсөлдөгчид нөөцийн хэмжээг мэдэх
+            ёсгүй (клиент, 2026-12). */}
+        <div className="mb-4 flex items-end justify-between gap-4 lg:mb-6">
           <div className="min-w-0">
             <h1
               data-page-title
               className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl"
             >
-              {filters.search ? `«${filters.search}» хайлтын үр дүн` : "Каталог"}
+              {filters.search
+                ? `«${filters.search}» хайлтын үр дүн`
+                : "Каталог"}
             </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {counts || "0 бараа"}
-            </p>
           </div>
           <div className="hidden shrink-0 lg:block">
             <CatalogSort />
@@ -177,18 +172,22 @@ export default async function CatalogPage({
         </div>
 
         {/* Controls — mobile only (on desktop the search sits above the sidebar) */}
-        <div className="border-border flex items-center gap-2 border-y py-3 lg:hidden">
-          <CatalogFilterSheet
-            brands={brands}
-            brandLogos={brandLogos}
-            priceBounds={priceBounds}
-            families={families}
-          />
-          <CatalogSort iconOnly />
-          <CatalogSearch className="flex-1" />
+        {/* Хайлт бүтэн өргөнөөр, доор нь шүүлтүүр/эрэмбэ 2 баганаар нэртэй. */}
+        <div className="border-border space-y-2 border-y py-3 lg:hidden">
+          <CatalogSearch />
+          <div className="grid grid-cols-2 gap-2">
+            <CatalogFilterSheet
+              brands={brands}
+              brandLogos={brandLogos}
+              priceBounds={priceBounds}
+              families={families}
+              labeled
+            />
+            <CatalogSort labeled />
+          </div>
         </div>
 
-        <div className="mt-6 flex gap-10">
+        <div className="mt-4 flex gap-10 lg:mt-6">
           {/* Desktop sidebar: search above the filter, sharing its width */}
           <aside className="hidden w-72 shrink-0 lg:block">
             <CatalogSearch className="mb-6" />
@@ -290,7 +289,11 @@ async function resolveEvent(parsed: ReturnType<typeof parseFilters>): Promise<{
   }
   // Эхлэх мөчийн кэшийн завсарт (≤1 мин, cron цэвэрлэнэ) `pub` нь live,
   // жагсаалт хуучин байж болно — «эхэлнэ» гэж харуулна, «дууссан» биш.
-  const state = !pub ? "missing" : pub.state === "live" ? "scheduled" : pub.state;
+  const state = !pub
+    ? "missing"
+    : pub.state === "live"
+      ? "scheduled"
+      : pub.state;
   return {
     filters: { ...parsed, event: undefined },
     eventBanner: {
