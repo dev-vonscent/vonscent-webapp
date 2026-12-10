@@ -117,3 +117,71 @@ export function reminderEmail(
     },
   };
 }
+
+/**
+ * Худалдан авагчид — хүлээн авагч картыг V point болгосон (0210). Кодгүй:
+ * карт аль хэдийн ашиглагдсан.
+ */
+export function buyerRedeemedEmail(
+  card: Pick<GiftCardRow, "token" | "amount" | "recipient_name">,
+  siteUrl: string,
+): { subject: string; doc: EmailDoc } {
+  const base = siteUrl.replace(/\/+$/u, "");
+  const amount = formatGiftAmount(card.amount);
+  return {
+    subject: `${card.recipient_name} бэлгийн картаа хүлээн авлаа`,
+    doc: {
+      preheader: `${amount}-ийн бэлэг тань хүлээн авагдлаа`,
+      hero: {
+        src: emailAssetUrl(siteUrl, `/api/gift-cards/${card.token}/image`),
+        alt: `Бэлгийн карт — ${amount}`,
+        width: 504,
+        height: 318,
+      },
+      heading: "Бэлэг тань хүлээн авагдлаа",
+      paragraphs: [
+        `${card.recipient_name} таны илгээсэн ${amount}-ийн бэлгийн картыг ашиглаж, ` +
+          "картын дүн V point болж түүний дансанд орлоо. Бэлэглэсэнд баярлалаа!",
+      ],
+      cta: { label: "Миний бэлгийн карт", href: `${base}/account/gift-cards` },
+      footerNotes: ["Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая."],
+    },
+  };
+}
+
+export type BuyerExpiryKind = "expiry_30" | "expiry_7";
+
+/**
+ * «Өөрөө өгнө» (хүлээн авагчийн имэйлгүй) карт хугацаа дуусах гэж байна —
+ * худалдан авагчид (0210). Хүлээн авагчид сануулга очих зам байхгүй тул
+ * худалдан авагч л кодоо дамжуулж чадна.
+ */
+export function buyerExpiryEmail(
+  card: Pick<GiftCardRow, "token" | "amount" | "recipient_name" | "code" | "expires_at">,
+  kind: BuyerExpiryKind,
+  siteUrl: string,
+): { subject: string; doc: EmailDoc } {
+  const link = giftUrl(card.token, siteUrl);
+  const base = siteUrl.replace(/\/+$/u, "");
+  const amount = formatGiftAmount(card.amount);
+  const until = card.expires_at ? formatDate(card.expires_at) : null;
+  const days = kind === "expiry_7" ? "7" : "30";
+  return {
+    subject: `${card.recipient_name}-д зориулсан бэлгийн карт ${days} хоногийн дараа дуусна`,
+    doc: {
+      preheader: `${until ?? ""} хүртэл оноо болгох ёстой`,
+      heading: "Бэлгийн картын хугацаа дуусах гэж байна",
+      paragraphs: [
+        `${card.recipient_name}-д зориулж авсан ${amount}-ийн бэлгийн карт хараахан ашиглагдаагүй байна. ` +
+          `${until ?? "Удахгүй"} хүртэл оноо болгоогүй бол карт хүчингүй болно.`,
+        "Холбоос эсвэл кодоо хүлээн авагчдаа дамжуулаарай.",
+      ],
+      cta: { label: "Бэлгийн холбоос", href: link },
+      code: { label: "Бэлгийн код", value: card.code },
+      footerNotes: [
+        `Картаа ${base}/account/gift-cards хуудаснаас харж, имэйлээр илгээх боломжтой.`,
+        "Бэлгийн картыг буцаах боломжгүй.",
+      ],
+    },
+  };
+}

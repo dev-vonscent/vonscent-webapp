@@ -19,6 +19,8 @@ export const NOTIFICATION_KINDS = [
   "order_saved",
   // Хувийн купон дуусахаас 3 хоногийн өмнө (0173/0174).
   "coupon_expiring",
+  // Бэлгийн карт: хүлээн авагч ашигласан, хугацаа дуусах/дууссан (0209/0210).
+  "gift_card",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

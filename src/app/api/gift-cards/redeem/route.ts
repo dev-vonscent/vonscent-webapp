@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { giftCardRedeemSchema } from "@/lib/validators/gift-card";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -6,35 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { callRpc } from "@/lib/supabase/rpc";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { REDEEM_MESSAGES, knownErrorCode } from "@/features/gift-cards/messages";
-import { normalizeGiftCode } from "@/features/gift-cards/lib";
-
-async function ownActiveCard(
-  supabase: NonNullable<ReturnType<typeof createAdminClient>>,
-  userId: string,
-  input: { code?: string; token?: string },
-): Promise<{ amount: number } | null> {
-  let query = supabase
-    .from("gift_cards")
-    .select("amount, buyer_id, status");
-  if (input.token) {
-    query = query.eq("token", input.token.toLowerCase());
-  } else {
-    const code = input.code ? normalizeGiftCode(input.code) : null;
-    if (!code) return null;
-    query = query.eq("code", code);
-  }
-  const { data } = await query.maybeSingle();
-  const row = data as { amount: number; buyer_id: string | null; status: string } | null;
-  return row && row.status === "active" && row.buyer_id === userId
-    ? { amount: row.amount }
-    : null;
-}
+import { notifyBuyerRedeemed } from "@/features/gift-cards/email";
 
 interface RedeemResult {
   ok: boolean;
   reason?: string;
   amount?: number;
   points?: number;
+  card_id?: string;
 }
 
 /**
@@ -83,19 +62,7 @@ export async function POST(req: Request) {
   if (!supabase) {
     return NextResponse.json({ error: "REDEEM_FAILED" }, { status: 503 });
   }
-  // Худалдан авагч өөрийн картаа андуурч (бэлэглэх гэж байснаа) оноо
-  // болгохоос сэргийлнэ: эхний оролдлогод `OWN_CARD` буцааж, client
-  // баталгаажуулалтын цонх гаргаад `confirmOwn: true`-тэй дахин илгээнэ.
-  if (!parsed.data.confirmOwn) {
-    const own = await ownActiveCard(supabase, user.id, parsed.data);
-    if (own) {
-      return NextResponse.json(
-        { error: "OWN_CARD", message: REDEEM_MESSAGES.OWN_CARD, amount: own.amount },
-        { status: 409 },
-      );
-    }
-  }
-
+  // Худалдан авагч өөрийн картаа ашиглахгүй — RPC `OWN_CARD` (0210) буцаана.
   const args = {
     p_user: user.id,
     p_code: parsed.data.code ?? null,
@@ -125,5 +92,8 @@ export async function POST(req: Request) {
       { status: reason === "NOT_FOUND" ? 404 : 409 },
     );
   }
+  // Худалдан авагчид имэйл (0210) — хариуг хүлээлгэхгүй. Хонх нь RPC дотор.
+  const cardId = data.card_id;
+  if (cardId) after(() => notifyBuyerRedeemed(cardId).catch(() => undefined));
   return NextResponse.json({ ok: true, amount: data.amount, points: data.points });
 }

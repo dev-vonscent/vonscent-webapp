@@ -247,6 +247,10 @@ function Ladder({ current }: { current: UserTierKey }) {
           );
         })}
       </ol>
+      <p className="text-muted-foreground text-xs">
+        Нийт худалдан авалтад купоны хөнгөлөлт, V point-оор төлсөн дүн болон
+        бэлгийн картын худалдан авалт тоологдохгүй.
+      </p>
     </section>
   );
 }

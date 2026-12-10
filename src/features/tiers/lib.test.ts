@@ -84,6 +84,36 @@ describe("lifetimeSpendOf", () => {
       ]),
     ).toBe(110_000);
   });
+
+  it("V point-оор төлсөн хэсэг ба бэлгийн картын захиалга тоологдохгүй", () => {
+    expect(
+      lifetimeSpendOf([
+        {
+          payment_status: "paid",
+          status: "delivered",
+          subtotal: 100_000,
+          discount: 10_000,
+          loyalty_used: 30_000,
+          order_type: "goods",
+        },
+        {
+          payment_status: "paid",
+          status: "delivered",
+          subtotal: 50_000,
+          discount: 0,
+          loyalty_used: 50_000,
+        },
+        {
+          payment_status: "paid",
+          status: "delivered",
+          subtotal: 200_000,
+          discount: 0,
+          loyalty_used: 0,
+          order_type: "gift_card",
+        },
+      ]),
+    ).toBe(60_000);
+  });
 });
 
 describe("displayName", () => {

@@ -146,7 +146,12 @@ export function MyGiftCardItem({
   /** `/gift/<token>` бүтэн холбоос — зөвхөн хуваалцах боломжтой үед. */
   url: string | null;
 }) {
-  const [flipped, setFlipped] = React.useState(false);
+  const [flipState, setFlipped] = React.useState(false);
+  const shareable = Boolean(card.code && card.token && url);
+  // Ар тал (код) зөвхөн хуваалцах боломжтой үед. Эргүүлсэн байхад кодоо
+  // оноо болгоход `router.refresh()` ар талыг авдаг ч state үлддэг —
+  // нүүр нь 180° эргэсэн (backface-hidden) хэвээр үлдэж карт алга болдог.
+  const flipped = flipState && shareable;
   const frontRef = React.useRef<HTMLButtonElement>(null);
   const backRef = React.useRef<HTMLButtonElement>(null);
   // Эргүүлсний дараа focus нөгөө тал руу — далд тал `inert` тул focus тэнд
@@ -164,7 +169,6 @@ export function MyGiftCardItem({
     setCanShare(typeof navigator !== "undefined" && "share" in navigator);
   }, []);
 
-  const shareable = Boolean(card.code && card.token && url);
   const bought = card.role === "bought";
   const done = card.status === "redeemed" || card.status === "expired";
 
