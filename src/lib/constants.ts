@@ -788,8 +788,12 @@ export const RATE_LIMITS = {
    * (SMS_OTP.resendCooldownSec) дээр нэмээд 10 минутад 3.
    */
   otpSendPhone: { limit: 3, windowSec: 10 * 60 },
-  /** Мөн IP-ээр — олон дугаар руу ээлжлэн илгээх (SMS pumping)-ээс. */
-  otpSendIp: { limit: 5, windowSec: 10 * 60 },
+  /**
+   * Мөн IP-ээр — олон дугаар руу ээлжлэн илгээх (SMS pumping)-ээс. Операторын
+   * NAT ард олон хэрэглэгч нэг IP-тэй тул 5 хэт хатуу байв (dev туршилт);
+   * зардлыг дугаарын хязгаар + otpSendGlobal хамгаална.
+   */
+  otpSendIp: { limit: 10, windowSec: 10 * 60 },
   /**
    * Бүх хэрэглэгчийн нийлбэр, өдөрт — довтолгооны үед зардлыг таслах дээд
    * хязгаар. Давбал хэрэглэгч verify.mn (өөрөө SMS илгээх) руу шилжинэ.
