@@ -40,7 +40,7 @@ interface RpcVerdict {
 }
 
 /** Субьект юу вэ — hash-ийн угтвар болж, лог уншихад тусална. */
-export type SubjectKind = "user" | "phone";
+export type SubjectKind = "user" | "phone" | "global";
 
 export interface RateLimitOptions {
   /**

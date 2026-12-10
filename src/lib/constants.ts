@@ -782,6 +782,23 @@ export const RATE_LIMITS = {
   giftCardRedeemIp: { limit: 20, windowSec: 60 * 60 },
   /** Бэлгийн картыг имэйлээр (дахин) илгээх — хүний хаяг руу спам болохоос. */
   giftCardSend: { limit: 5, windowSec: 60 * 60 },
+  /**
+   * WeSend OTP илгээх (0205, туг `sms_otp`) — SMS бүрийг БИД төлдөг (80₮,
+   * баярын өдөр ×2) тул verify.mn-ийнхээс хатуу. Нэг дугаарт: 60с cooldown
+   * (SMS_OTP.resendCooldownSec) дээр нэмээд 10 минутад 3.
+   */
+  otpSendPhone: { limit: 3, windowSec: 10 * 60 },
+  /** Мөн IP-ээр — олон дугаар руу ээлжлэн илгээх (SMS pumping)-ээс. */
+  otpSendIp: { limit: 5, windowSec: 10 * 60 },
+  /**
+   * Бүх хэрэглэгчийн нийлбэр, өдөрт — довтолгооны үед зардлыг таслах дээд
+   * хязгаар. Давбал хэрэглэгч verify.mn (өөрөө SMS илгээх) руу шилжинэ.
+   */
+  otpSendGlobal: { limit: 500, windowSec: 24 * 60 * 60 },
+  /** Код шалгах — WeSend өөрөө кодонд 5 буруу зөвшөөрдөг; энэ нь IP-ийн давхарга. */
+  otpCheck: { limit: 20, windowSec: 10 * 60 },
+  /** WeSend webhook — эвент ховор; нууц алдагдсан үеийн хоёр дахь давхарга. */
+  wesendWebhook: { limit: 60, windowSec: 5 * 60 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -926,7 +943,26 @@ export const FEATURE_FLAGS = {
     description:
       "Барааны хуудасны «Үнэрийн нот»-ыг зурагтай chip болгоно (зөвхөн админ баталсан зураг). Админ → Каталог → Нотууд (/admin/notes, /api/admin/notes/*): AI-аар зураг үүсгэх (3×3 тор), батлах, нэр солих/нэгтгэх (rename_note RPC, 0208). Бараа хадгалахад шинэ нот толь дээр нэмэгдэж зураг нь үүснэ; «Нот шалгах» ойролцоо нэрийг санал болгоно.",
   },
+  sms_otp: {
+    label: "SMS код (WeSend)",
+    description:
+      "Бүртгүүлэх, нууц код сэргээх, нууц код солихдоо хэрэглэгч өөрөө 144773 руу SMS илгээхийн (verify.mn) оронд манай илгээсэн 6 оронтой кодыг оруулна (WeSend Verify): /api/auth/otp/send, /api/auth/otp/check, /api/wesend/webhook (кредит багассан мэдэгдэл), verify_mn_sessions.provider/intent (0205). WeSend алдаа өгвөл (кредит дууссан, дэмжигдээгүй дугаар г.м.) хэрэглэгчид verify.mn-ээр үргэлжлүүлэх товч гарна. Хаалттай үед хуучин verify.mn урсгал, OTP route-ууд 404, юу ч бичигдэхгүй. АНХААР: SMS бүрийг бид төлнө (80₮, баярын өдөр ×2).",
+  },
 } as const satisfies Record<string, FeatureFlagMeta>;
+
+/**
+ * SMS OTP (WeSend Verify, туг `sms_otp`). Brand нь SMS-ийн эхэнд «Vonscent:»
+ * болж орно — ЗААВАЛ латин: нэг кирилл үсэг бүх мессежийг Unicode (65
+ * тэмдэгт/хэсэг) болгож үнийг өсгөж болзошгүй.
+ */
+export const SMS_OTP = {
+  brand: "Vonscent",
+  codeLength: 6,
+  /** Кодын амьдрах хугацаа (WeSend: 60–600). */
+  ttlSec: 300,
+  /** Нэг дугаар руу дахин илгээх хүртэл хүлээх хугацаа. */
+  resendCooldownSec: 60,
+} as const;
 
 /** Арга хэмжээний талбарын урт (0181 check-тэй ижил). */
 export const SALE_EVENT_LIMITS = {

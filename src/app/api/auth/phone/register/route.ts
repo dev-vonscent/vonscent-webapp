@@ -36,7 +36,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "NO_DB" }, { status: 500 });
   }
 
-  const session = await consumeVerifiedSession(sessionId);
+  // WeSend-ийн сесс intent-тэй (0205) — өөр урсгалд (ж: change_passcode)
+  // баталгаажсан сессийг энд ашиглуулахгүй. verify.mn-ийн мөр intent=null.
+  const session = await consumeVerifiedSession(sessionId, {
+    intent: "register",
+  });
   if (!session.ok) {
     return NextResponse.json({ error: "NOT_VERIFIED" }, { status: 400 });
   }
