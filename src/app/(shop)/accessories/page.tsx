@@ -31,7 +31,7 @@ export default async function AccessoriesPage() {
     (e) => extraSection(e) === "accessories",
   );
   return (
-    <div className="mx-auto max-w-420 px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-420 px-4 pt-4 pb-8 md:p-8">
       <div className="mb-4">
         <h1 data-page-title className="text-3xl font-semibold tracking-tight">
           Дагалдах хэрэгсэл

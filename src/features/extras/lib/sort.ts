@@ -1,16 +1,13 @@
 import type { ShopExtraListItem } from "../api";
 
-export const EXTRA_SORTS = [
-  "recommended",
-  "price_asc",
-  "price_desc",
-] as const;
+export const EXTRA_SORTS = ["recommended", "price_asc", "price_desc"] as const;
 export type ExtraSort = (typeof EXTRA_SORTS)[number];
 
 export const EXTRA_SORT_LABEL: Record<ExtraSort, string> = {
-  recommended: "Санал болгох",
-  price_asc: "Үнэ: бага → их",
-  price_desc: "Үнэ: их → бага",
+  // Каталогийнхтай ижил нэр (`CATALOG_SORT_OPTIONS`).
+  recommended: "Үндсэн",
+  price_asc: "Үнэ өсөхөөр",
+  price_desc: "Үнэ буурахаар",
 };
 
 /** `CatalogSort`-ийн сонголт. */

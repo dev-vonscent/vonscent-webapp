@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { USER_TIERS, type UserTierKey } from "@/lib/constants";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { tierProgress } from "../lib";
+import { TIER_COLOR, tierProgress } from "../lib";
 import type { TierSummary } from "../types";
 import { useMyTier } from "../use-tier";
 import { TierBadge, TierFrame } from "./tier-frame";
@@ -151,7 +151,9 @@ function Hero({ summary }: { summary: TierSummary }) {
               className="bg-secondary h-2.5 overflow-hidden rounded-full"
             >
               <motion.div
-                className="bg-foreground h-full rounded-full"
+                // Одоогийн түвшний өнгөөр (төлбөрийн хуудасны bar-тай ижил).
+                className="h-full rounded-full"
+                style={{ backgroundColor: TIER_COLOR[tier.key] }}
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.max(ratio * 100, 2)}%` }}
                 transition={{
@@ -247,6 +249,11 @@ function Ladder({ current }: { current: UserTierKey }) {
           );
         })}
       </ol>
+      <p className="text-muted-foreground text-xs">
+        Нийт худалдан авалт нь QPay-ээр төлсөн дүнгээр (бэлгийн картын худалдан
+        авалтыг оруулаад) тоологдоно. Купоны хөнгөлөлт, V point-оор төлсөн дүн
+        тоологдохгүй.
+      </p>
     </section>
   );
 }

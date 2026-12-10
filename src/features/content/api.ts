@@ -16,7 +16,12 @@ import {
 import { getProductsByIds, getProductsByTag } from "@/features/products/api";
 import type { HomeSectionRow } from "@/db/types";
 import type { ProductListItem } from "@/lib/types";
-import type { CollectionCardData } from "@/features/collections/types";
+import {
+  DEFAULT_COLLECTION_SETTINGS,
+  type CollectionCardData,
+} from "@/features/collections/types";
+import { reviewPointsOf } from "@/lib/loyalty";
+import type { MenuPerks } from "@/components/shared/menu-perks";
 import { getFeaturedCollections } from "@/features/collections/api";
 import type { CardStatus } from "@/features/products/card-status";
 import {
@@ -230,6 +235,26 @@ export const getShippingSettings = () =>
   getSetting("shipping", DEFAULT_SHIPPING);
 export const getLoyaltySettings = () => getSetting("loyalty", DEFAULT_LOYALTY);
 export const getStoreSettings = () => getSetting("store", DEFAULT_STORE);
+
+/**
+ * Гар утасны цэсний тайлбарт орох тоонууд — текстэд шууд бичвэл админ
+ * тохиргоог өөрчлөхөд хуучирна. Админ → Тохиргоо хадгалахад
+ * `revalidatePublic()` layout-ыг цэвэрлэдэг тул ISR-д хуучин тоо үлдэхгүй.
+ * Нэг удаагийн `fetchSettings` (сошиал холбоостой хуваалцана).
+ */
+export const getMenuPerks = async (): Promise<MenuPerks> => {
+  const all = await fetchSettings();
+  const collection = {
+    ...DEFAULT_COLLECTION_SETTINGS,
+    ...((all.collection as object | null) ?? {}),
+  };
+  const pct = Number(collection.customDiscountPct);
+  return {
+    buildDiscountPct:
+      collection.customEnabled && Number.isFinite(pct) && pct > 0 ? pct : 0,
+    reviewPoints: reviewPointsOf(all.loyalty),
+  };
+};
 export const getGiftSettings = () => getSetting("gift", DEFAULT_GIFT);
 /** Админы хаасан хүргэлтийн өдрүүд ("yyyy-MM-dd", УБ). */
 export const getDeliveryBlackoutDays = async (): Promise<string[]> =>

@@ -1,11 +1,10 @@
 import { SkeletonBlock } from "@/components/shared/skeletons";
 
-
 /** Блог — a lead post followed by the archive grid. */
 export default function Loading() {
   return (
     <div
-      className="mx-auto max-w-352 px-4 py-12 md:px-8"
+      className="mx-auto max-w-352 px-4 pt-4 pb-12 md:px-8 md:py-12"
       role="status"
       aria-label="Блог ачаалж байна"
     >

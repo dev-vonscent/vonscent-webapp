@@ -98,6 +98,12 @@ export interface AppliedCoupon {
   discount: number;
   /** Хувийн купоны хувь — тооцооны «Купон (10%)» мөр. Мөнгөн купонд null. */
   pct?: number | null;
+  /**
+   * `discount`-ийг сервер ямар барааны дүн дээр бодсон бэ. Хувийн купоны
+   * хөнгөлөлтийг дүн өөрчлөгдөхөд (бэлгийн боодол нэмэх г.м.) дахин шалгалт
+   * ирэхийг хүлээлгүй шууд бодоход хэрэглэнэ (`couponDiscount`).
+   */
+  base?: number;
 }
 
 /** One member line inside a bundle sitting in the cart. */

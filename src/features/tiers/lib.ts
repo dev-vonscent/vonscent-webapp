@@ -10,6 +10,19 @@ import { USER_TIERS, type UserTierKey } from "@/lib/constants";
 
 export type UserTier = (typeof USER_TIERS)[number];
 
+/**
+ * Түвшин бүрийн нэг цул өнгө — медальон/чулууны металл, өнгөнөөс авсан
+ * (явцын bar г.м.). Gradient биш (design.md). Platinum нь цайвар дэвсгэр
+ * дээр уусахгүйн тулд бодит металлаас бага зэрэг бараан.
+ */
+export const TIER_COLOR: Record<UserTierKey, string> = {
+  standard: "#9ca3af",
+  gold: "#d4a537",
+  platinum: "#a9b4c4",
+  sapphire: "#1d4fd8",
+  ruby: "#b8062c",
+};
+
 /** Нийт худалдан авалтад харгалзах түвшин. */
 export function tierForSpend(spend: number): UserTier {
   let tier: UserTier = USER_TIERS[0];
@@ -90,18 +103,19 @@ export function periodRange(
 }
 
 /**
- * Захиалгын жагсаалтаас нийт худалдан авалт — `user_lifetime_spend` (0143)-ийн
- * хуулбар: төлөгдсөн, цуцлагдаагүй захиалгын купоны дараах барааны дүн.
+ * Захиалгын жагсаалтаас нийт худалдан авалт — `user_lifetime_spend` (0212)-ийн
+ * хуулбар: төлөгдсөн, цуцлагдаагүй БҮХ захиалгын QPay-ээр төлсөн дүн
+ * (`orders.total` — хүргэлттэй, купон ба V point хассан). Бэлгийн картын
+ * захиалга ч орно: картыг зөвхөн мөнгөөр авдаг (клиент, 2026-12-10).
  */
 export function lifetimeSpendOf(
   orders: readonly {
     payment_status: string;
     status: string;
-    subtotal: number;
-    discount: number | null;
+    total: number;
   }[],
 ): number {
   return orders
     .filter((o) => o.payment_status === "paid" && o.status !== "cancelled")
-    .reduce((sum, o) => sum + Math.max(o.subtotal - (o.discount ?? 0), 0), 0);
+    .reduce((sum, o) => sum + Math.max(o.total ?? 0, 0), 0);
 }

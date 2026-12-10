@@ -39,6 +39,7 @@ import { reviewPointsOf } from "@/lib/loyalty";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { packshotUrl } from "@/lib/packshot";
 import type { ReviewRejectReason, ReviewStatus } from "@/lib/constants";
+import { customerHistoryNote } from "@/lib/orders/history-note";
 import {
   OrderReviewPrompt,
   type ReviewableItem,
@@ -381,8 +382,11 @@ export default async function OrderDetailPage({
         </Badge>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
+      {/* Баганууд min-w-0: сэтгэгдлийн картын `truncate` нэр (nowrap) grid-ийн
+          баганыг текстийн бүтэн өргөнөөр тэлүүлж утсан дээр хуудсыг баруун
+          тийш гаргадаг байсан. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
           {/* Items */}
           <Card>
             <CardContent className="divide-border divide-y p-0">
@@ -439,12 +443,15 @@ export default async function OrderDetailPage({
             </CardContent>
           </Card>
 
+          {/* `#review` — төлбөр амжилттай дэлгэцийн «Сэтгэгдэл бичих» товч. */}
           {reviewPromptOpen && (
-            <OrderReviewPrompt
-              delivered={order.status === "delivered"}
-              reviewPoints={reviewPoints}
-              items={reviewItems}
-            />
+            <div id="review" className="scroll-mt-24">
+              <OrderReviewPrompt
+                delivered={order.status === "delivered"}
+                reviewPoints={reviewPoints}
+                items={reviewItems}
+              />
+            </div>
           )}
 
           {/* Status history */}
@@ -453,22 +460,25 @@ export default async function OrderDetailPage({
               <CardContent className="p-5">
                 <h2 className="mb-3 font-medium">Төлвийн түүх</h2>
                 <ol className="space-y-3">
-                  {history.map((h) => (
-                    <li key={h.id} className="flex gap-3 text-sm">
-                      <span className="bg-primary mt-1.5 size-2 shrink-0 rounded-full" />
-                      <div>
-                        <p className="font-medium">
-                          {ORDER_STATUS_LABEL[h.status]}
-                        </p>
-                        {h.note && (
-                          <p className="text-muted-foreground">{h.note}</p>
-                        )}
-                        <p className="text-muted-foreground text-xs">
-                          {formatDateTime(h.created_at)}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                  {history.map((h) => {
+                    const note = customerHistoryNote(h.status, h.note);
+                    return (
+                      <li key={h.id} className="flex gap-3 text-sm">
+                        <span className="bg-primary mt-1.5 size-2 shrink-0 rounded-full" />
+                        <div>
+                          <p className="font-medium">
+                            {ORDER_STATUS_LABEL[h.status]}
+                          </p>
+                          {note && (
+                            <p className="text-muted-foreground">{note}</p>
+                          )}
+                          <p className="text-muted-foreground text-xs">
+                            {formatDateTime(h.created_at)}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ol>
               </CardContent>
             </Card>
@@ -486,7 +496,7 @@ export default async function OrderDetailPage({
         </div>
 
         {/* Summary + shipping */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardContent className="space-y-3 p-5 text-sm">
               <h2 className="font-medium">Дүн</h2>
@@ -498,7 +508,7 @@ export default async function OrderDetailPage({
               ))}
               <Separator />
               <div className="flex justify-between gap-3 font-semibold">
-                <span>Нийт төлөх</span>
+                <span>Нийт төлөх дүн</span>
                 <span className="tabular-nums">{formatPrice(order.total)}</span>
               </div>
               <Badge

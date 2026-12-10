@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { renderEmail } from "@/lib/email/layout";
-import { recipientEmail, reminderEmail } from "./email-docs";
+import {
+  buyerExpiryEmail,
+  buyerRedeemedEmail,
+  recipientEmail,
+  reminderEmail,
+} from "./email-docs";
 
 const card = {
   token: "a".repeat(32),
@@ -40,5 +45,23 @@ describe("reminderEmail", () => {
   it("хугацааны сануулга 7 / 30 хоногийг гарчигт", () => {
     expect(reminderEmail(card, "expiry_7", "https://vonscent.mn").subject).toMatch(/7 хоног/u);
     expect(reminderEmail(card, "expiry_30", "https://vonscent.mn").subject).toMatch(/30 хоног/u);
+  });
+});
+
+describe("buyerRedeemedEmail", () => {
+  it("хүлээн авагчийн нэр, кодгүй", () => {
+    const { subject, doc } = buyerRedeemedEmail(card, "https://vonscent.mn");
+    expect(subject).toBe("Сараа бэлгийн картаа хүлээн авлаа");
+    expect(renderEmail(doc).html).not.toContain("VON-7K4P-Q9XM");
+  });
+});
+
+describe("buyerExpiryEmail", () => {
+  it("код, холбоос, хоногтой", () => {
+    const { subject, doc } = buyerExpiryEmail(card, "expiry_7", "https://vonscent.mn");
+    expect(subject).toMatch(/Сараа.*7 хоног/u);
+    const { html } = renderEmail(doc);
+    expect(html).toContain("VON-7K4P-Q9XM");
+    expect(html).toContain(`https://vonscent.mn/gift/${card.token}`);
   });
 });

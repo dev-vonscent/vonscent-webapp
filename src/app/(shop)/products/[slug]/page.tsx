@@ -263,33 +263,8 @@ export default async function ProductPage({
             )}
           </div>
 
-          <Accordion type="single" collapsible defaultValue="desc">
-            {/* Four-part description (0022). Parts the admin left blank are
-                skipped rather than opening onto an empty panel. */}
-            {product.description && (
-              <AccordionItem value="desc">
-                <AccordionTrigger>Дэлгэрэнгүй тайлбар</AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line">
-                  {product.description}
-                </AccordionContent>
-              </AccordionItem>
-            )}
-            {product.notesDescription && (
-              <AccordionItem value="notes-desc">
-                <AccordionTrigger>Үнэрийн нотуудын тайлбар</AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line">
-                  {product.notesDescription}
-                </AccordionContent>
-              </AccordionItem>
-            )}
-            {product.usageDescription && (
-              <AccordionItem value="usage">
-                <AccordionTrigger>Хэрэглэх нөхцөл</AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line">
-                  {product.usageDescription}
-                </AccordionContent>
-              </AccordionItem>
-            )}
+          <Accordion type="single" collapsible defaultValue="info">
+            {/* Хамгийн дээр, анхдагчаар нээлттэй. */}
             <AccordionItem value="info">
               <AccordionTrigger>Барааны мэдээлэл</AccordionTrigger>
               <AccordionContent>
@@ -329,6 +304,32 @@ export default async function ProductPage({
                 </dl>
               </AccordionContent>
             </AccordionItem>
+            {/* Four-part description (0022). Parts the admin left blank are
+                skipped rather than opening onto an empty panel. */}
+            {product.description && (
+              <AccordionItem value="desc">
+                <AccordionTrigger>Дэлгэрэнгүй тайлбар</AccordionTrigger>
+                <AccordionContent className="whitespace-pre-line">
+                  {product.description}
+                </AccordionContent>
+              </AccordionItem>
+            )}
+            {product.notesDescription && (
+              <AccordionItem value="notes-desc">
+                <AccordionTrigger>Үнэрийн нотуудын тайлбар</AccordionTrigger>
+                <AccordionContent className="whitespace-pre-line">
+                  {product.notesDescription}
+                </AccordionContent>
+              </AccordionItem>
+            )}
+            {product.usageDescription && (
+              <AccordionItem value="usage">
+                <AccordionTrigger>Хэрэглэх нөхцөл</AccordionTrigger>
+                <AccordionContent className="whitespace-pre-line">
+                  {product.usageDescription}
+                </AccordionContent>
+              </AccordionItem>
+            )}
             {/* «Хүргэлт» ба «Буцаалт» тусдаа (task 5). */}
             <AccordionItem value="ship">
               <AccordionTrigger>Хүргэлт</AccordionTrigger>

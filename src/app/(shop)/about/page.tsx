@@ -52,7 +52,7 @@ export default async function AboutPage() {
 
   const about = await getAboutSettings();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16 md:px-8">
+    <div className="mx-auto max-w-4xl px-4 pt-4 pb-16 md:px-8 md:py-16">
       <div className="text-center">
         <p className="text-muted-foreground text-sm font-medium tracking-[0.2em] uppercase">
           Бидний тухай

@@ -14,7 +14,8 @@ import { GiftTile, giftLine, giftOffers, type GiftOffer } from "./gift-tile";
  * үнэртний хуудасны «Бэлэглэх бол» хасагдсан).
  *
  * Нэг захиалгын бүх ус нэг боодолд орно (клиент, 2026-11-10) — боодол бүр
- * 1 ширхэг. Хайрцаг + уут зэрэг сонгож болно (хайрцгийг уутанд хийнэ).
+ * 1 ширхэг. Зөвхөн НЭГ боодол сонгоно (клиент, 2026-12-10): өөрийг сонговол
+ * өмнөх нь автоматаар солигдоно, сонгосноо дахин дарвал болино.
  * «Захиалах» замаар бол buy-now мөрийн `addOns`, сагсаар бол сагсны мөр.
  *
  * Боодлын бараа нэг ч байхгүй (туг нээгдсэн ч бараа оруулаагүй, бүгд
@@ -70,7 +71,7 @@ export function CheckoutGiftWrap({
 
   return (
     <div className="space-y-2">
-      <Label>Бэлгийн боодол (заавал биш)</Label>
+      <Label>Бэлгийн боолт хийлгэх эсэх</Label>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-7">
         {offers.map((o) => {
           const line = lineOf(o);
@@ -80,8 +81,16 @@ export function CheckoutGiftWrap({
                 offer={o}
                 selected={line != null}
                 onToggle={() => {
-                  if (line) removeExtra(line.key);
-                  else if (buyNow) addBuyNowAddOn(giftLine(o));
+                  if (line) {
+                    removeExtra(line.key);
+                    return;
+                  }
+                  // Нэг л боодол — өмнө сонгосныг солино.
+                  for (const other of offers) {
+                    const prev = lineOf(other);
+                    if (prev) removeExtra(prev.key);
+                  }
+                  if (buyNow) addBuyNowAddOn(giftLine(o));
                   else addExtra(giftLine(o), 1, 1);
                 }}
               />

@@ -664,6 +664,17 @@ export function PhoneAuthForm({
                 >
                   Бүртгүүлэх
                 </Link>
+                {/* Зочин «Профайл» / «Миний захиалга» дарахад энд ирдэг —
+                    бүртгэлгүй захиалсан хүнд захиалгаа олох зам. */}
+                <span className="mt-2 block">
+                  Зочноор захиалсан уу?{" "}
+                  <Link
+                    href="/order/find"
+                    className="text-foreground underline-offset-4 hover:underline"
+                  >
+                    Захиалгаа хайх
+                  </Link>
+                </span>
               </>
             ) : (
               <>

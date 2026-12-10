@@ -1,11 +1,6 @@
-"use client";
-
-import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-
-const PRESS_DELAY_MS = 90;
 
 /**
  * Нэр нь зураг дээрээ бичигдсэн холбоос карт — каталог цэсний хүйс/улирал,
@@ -20,12 +15,7 @@ const PRESS_DELAY_MS = 90;
  * давхарга тавьж зөвхөн `opacity`-г шилжүүлнэ (compositor дээр жигд). Ижил
  * src/sizes тул браузер нэг л удаа татна. Энд өгөх зураг ӨНГӨТ байх ёстой.
  *
- * Утсан дээр hover байхгүй тул дарахад өнгөтэй болж, хуудас шилжтэл тэр
- * хэвээр (`data-pressed`). CSS `:active` хангалтгүй: хуруу авмагц алга болж,
- * шинэ хуудас ачаалах зуур буцаад саарал болдог. `pointerdown`-оос
- * `PRESS_DELAY_MS` хүлээнэ — гүйлгэх гэж хуруу тавьсан бол браузер тэр
- * хооронд `pointercancel` илгээж, өнгө анивчихгүй. Хурдан товшилтод `click`
- * шууд асаана.
+ * Утсан дээр дарахад өнгө рүү шилжүүлэхгүй — хар цагаанаараа хуудас шилжинэ.
  */
 export function PhotoTile({
   href,
@@ -47,32 +37,10 @@ export function PhotoTile({
   labelClassName?: string;
   revealColor?: boolean;
 }) {
-  const [pressed, setPressed] = React.useState(false);
-  const pressTimer = React.useRef<number | undefined>(undefined);
-  React.useEffect(() => () => window.clearTimeout(pressTimer.current), []);
-  const cancelPress = () => {
-    window.clearTimeout(pressTimer.current);
-    setPressed(false);
-  };
   const imageClass = cn("object-cover", imageClassName);
   return (
     <Link
       href={href}
-      data-pressed={pressed || undefined}
-      onPointerDown={(e) => {
-        if (e.pointerType === "mouse") return;
-        window.clearTimeout(pressTimer.current);
-        pressTimer.current = window.setTimeout(
-          () => setPressed(true),
-          PRESS_DELAY_MS,
-        );
-      }}
-      onPointerCancel={cancelPress}
-      onClick={(e) => {
-        window.clearTimeout(pressTimer.current);
-        // Шинэ таб (cmd/ctrl-click) энэ хуудсыг орхихгүй — өнгө үлдээхгүй.
-        if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setPressed(true);
-      }}
       // touch-callout: iOS дээр удаан дарахад картыг preview болгож ардаа
       // цагаан/саарал тавцан зурдаг — product card-тай ижил дүрэм.
       // draggable: iOS Safari холбоос/зургийг чирэх (drag lift) эхлүүлэхдээ
@@ -106,13 +74,13 @@ export function PhotoTile({
             imageClass,
             // will-change: animation дуусахад Chrome давхаргыг буулгаж нэг
             // анивчуулдаг — давхаргыг байнга барина.
-            "opacity-0 transition-opacity duration-500 ease-out will-change-[opacity] group-hover:opacity-100 group-focus-visible:opacity-100 group-data-pressed:opacity-100 group-data-pressed:duration-300 motion-reduce:transition-none",
+            "opacity-0 transition-opacity duration-500 ease-out will-change-[opacity] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
           )}
         />
       )}
       <span
         aria-hidden
-        className="absolute inset-0 bg-black/20 transition-colors duration-500 group-hover:bg-black/5 group-focus-visible:bg-black/5 group-data-pressed:bg-black/5 group-data-pressed:duration-300 motion-reduce:transition-none"
+        className="absolute inset-0 bg-black/20 transition-colors duration-500 group-hover:bg-black/5 group-focus-visible:bg-black/5 motion-reduce:transition-none"
       />
       <span
         className={cn(

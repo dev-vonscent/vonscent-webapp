@@ -137,7 +137,7 @@ test.describe("утас 390px", () => {
     hasTouch: true,
   });
 
-  test("нэг compact header + хайлт, «Эрэлттэй» эхний дэлгэцэд", async ({
+  test("нэг compact header + хайлт, эхний rail эхний дэлгэцэд", async ({
     page,
   }) => {
     await page.goto("/");
@@ -148,9 +148,10 @@ test.describe("утас 390px", () => {
     await expect(
       header.getByRole("button", { name: "Үнэртэн, брэнд хайх" }),
     ).toHaveCount(0);
-    const hot = page.locator("#home-hot-title");
-    await expect(hot).toBeVisible();
-    const top = (await hot.boundingBox())!.y;
+    // Хямдрал байвал эхний rail нь тэр, үгүй бол «Эрэлттэй».
+    const firstRail = page.locator("#home-sale-title, #home-hot-title").first();
+    await expect(firstRail).toBeVisible();
+    const top = (await firstRail.boundingBox())!.y;
     expect(top).toBeLessThan(844 - 120);
     const overflow = await page.evaluate(
       () =>
@@ -160,10 +161,19 @@ test.describe("утас 390px", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test("дотоод хуудсанд ч header-ээс хайлт нээгдэнэ", async ({ page }) => {
+    await page.goto("/about");
+    await page.locator("header").getByRole("button", { name: "Хайх" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Хайлт" });
+    await expect(dialog.getByRole("combobox")).toBeFocused();
+    await dialog.getByRole("button", { name: "Хаах" }).tap();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test("доод цэс ба drawer-оос үндсэн хуудсууд хүрэгдэнэ", async ({ page }) => {
     await page.goto("/");
-    // Каталог / Багц нь доод цэсэнд — drawer тэдгээрийг давтахгүй
-    // (mobile-menu.tsx `MENU_HIDDEN`); «Үнэрээ олох» нүүрний IntentCards-д.
+    // Каталог нь доод цэсэнд — drawer давтахгүй (mobile-menu.tsx
+    // `MENU_HIDDEN`); «Үнэрээ олох» нүүрний IntentCards-д.
     const bottom = page.getByRole("navigation", { name: "Үндсэн цэс" });
     for (const href of ["/catalog", "/collections"]) {
       await expect(bottom.locator(`a[href="${href}"]`)).toBeVisible();

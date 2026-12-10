@@ -56,6 +56,15 @@ test("guest places a demo order end to end", async ({ page }) => {
   await phone.fill("99118822");
   await expect(phone).toHaveValue("99118822");
 
+  // Хаяг, өдөр хоёулаа дутуу үед алдаа нь НЭГ ДОР гарна — өдрийн алдаа
+  // бусдыг нь засаж дуусахыг хүлээхгүй (клиент, 2026-12).
+  await page
+    .getByRole("button", { name: /Төлбөрийн хуудас руу шилжих|Төлбөр төлөх/ })
+    .first()
+    .click();
+  await expect(page.getByText("Хүргэлтийн хаягаа оруулна уу.")).toBeVisible();
+  await expect(page.getByText("Хүргүүлэх өдрөө сонгоно уу.")).toBeVisible();
+
   // Хаяг нь өөрөө нэг цонх: хуудсан дээр талбарууд нь шууд байхгүй, «Шинэ
   // хаяг нэмэх» товч нь `AddressDialog`-ыг нээнэ.
   await page.getByRole("button", { name: "Шинэ хаяг нэмэх" }).click();
@@ -75,11 +84,17 @@ test("guest places a demo order end to end", async ({ page }) => {
   await dialog.getByPlaceholder("Байр, орц, тоот").fill("45-р байр 12 тоот");
   await dialog.getByRole("button", { name: "Хаяг хэрэглэх" }).click();
   await expect(dialog).toBeHidden();
+  // Хаяг тавигдмагц хаягийн алдаа арилна.
+  await expect(page.getByText("Хүргэлтийн хаягаа оруулна уу.")).toBeHidden();
+
+  // Хүргүүлэх өдөр урьдчилан сонгогддоггүй (клиент, 2026-12) — цонх
+  // хаагдсан тул хуудсан дээрх цорын ганц combobox нь энэ.
+  await pickOption(page, 0);
 
   // Товч нь захиалгыг баталгаажуулдаггүй, төлбөр рүү дамжуулдаг. Утсан дээр
   // наалдсан зурвас нь ижил товчийг давхар гаргадаг тул эхнийхийг нь авна.
   await page
-    .getByRole("button", { name: /Төлбөр төлөх/ })
+    .getByRole("button", { name: /Төлбөрийн хуудас руу шилжих|Төлбөр төлөх/ })
     .first()
     .click();
 

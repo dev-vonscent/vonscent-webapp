@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Field } from "@/components/ui/field";
+import { Field, useFieldProps } from "@/components/ui/field";
 import { FieldError } from "@/components/ui/form-field";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,6 +38,8 @@ import { numAblative } from "@/lib/mn-grammar";
 import { cn } from "@/lib/utils";
 import {
   SHIPPING_ZONES,
+  SUPPORT_HOURS,
+  SUPPORT_PHONE,
   USED_GOODS_CONSENT_LABEL,
   USED_GOODS_CONSENT_TEXT,
   type ShippingZoneConfig,
@@ -50,13 +52,7 @@ import { GRAND_PRIZES_KEY } from "@/features/lucky-wheel/use-wheel";
 import { useFeatureFlag } from "@/components/feature-flags";
 import { CheckoutGiftWrap } from "@/features/extras/components/checkout-gift-wrap";
 import { useGiftPool } from "@/features/gifts/use-gift-pool";
-import {
-  DELIVERY_END_HOUR,
-  DISPATCH_HOUR,
-  MAX_PREORDER_DAYS,
-  formatDeliveryDay,
-  ubDayFromNow,
-} from "@/lib/time";
+import { MAX_PREORDER_DAYS, formatDeliveryDay, ubDayFromNow } from "@/lib/time";
 import { isRemoteAddress, resolveZone, zoneKey } from "@/lib/geo/zone";
 import {
   DELIVERY_BLACKOUT_KEY,
@@ -147,12 +143,87 @@ interface ShippingSettingsShape {
  */
 const NOTE_OPTIONS = ["Бэлгийн боолт хийлгэх"];
 
-const formSchema = checkoutSchema.omit({
-  items: true,
-  collections: true,
-  extras: true,
-  expected: true,
+/**
+ * Тэмдэглэл / унаа явах газар — утсан дээр 2 мөр textarea (урт текст
+ * харагдана), десктоп дээр `Input`-тэй ижил нэг мөрийн өндөр.
+ */
+const NoteInput = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(({ className, ...props }, ref) => {
+  const field = useFieldProps(props);
+  return (
+    <textarea
+      ref={ref}
+      rows={2}
+      className={cn(
+        "bg-secondary placeholder:text-muted-foreground field-edge flex w-full resize-none rounded-md px-3 py-2 text-base placeholder:text-sm md:h-10 md:text-sm",
+        className,
+      )}
+      {...field}
+    />
+  );
 });
+NoteInput.displayName = "NoteInput";
+
+/** Бүртгэлийн утсыг (+976…, зай, зураастай) 8 оронтой болгоно; таарахгүй бол null. */
+function localPhone(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/gu, "");
+  const local =
+    digits.length === 11 && digits.startsWith("976") ? digits.slice(3) : digits;
+  return /^\d{8}$/u.test(local) ? local : null;
+}
+
+/** «Хүргүүлэх өдөр»-ийн доорх хүргэлтийн нөхцөл (клиентийн текст, 2026-12). */
+function DeliveryNotes({ phone }: { phone: string }) {
+  return (
+    <ul className="text-muted-foreground marker:text-muted-foreground list-disc space-y-1 pt-0.5 pl-4 text-xs/relaxed">
+      <li>
+        Хамгийн эртдээ захиалга хийсэн өдрийн маргааш нь өдөртөө багтаж
+        хүргэгдэнэ.
+      </li>
+      <li>
+        {MAX_PREORDER_DAYS} хоногийн доторх хүссэн өдрөө сонгон урьдчилан
+        захиалах боломжтой бөгөөд сонгосон өдөр тань хүргэгдэнэ.
+      </li>
+      <li>
+        Яаралтай хүргүүлэх бол утсаар эсвэл чатаар холбогдож, шуурхай хүргэлтийн
+        боломжийг урьдчилан лавласны дараа захиалгаа өгнө үү.{" "}
+        <strong className="text-foreground font-medium">
+          (Нэмэлт төлбөртэй)
+        </strong>
+      </li>
+      <li>
+        <strong className="text-foreground font-medium">
+          Лавлах утас:{" "}
+          <a
+            href={`tel:${phone}`}
+            className="underline-offset-2 hover:underline"
+          >
+            {phone}
+          </a>{" "}
+          ({SUPPORT_HOURS} цаг)
+        </strong>
+      </li>
+    </ul>
+  );
+}
+
+const formSchema = checkoutSchema
+  .omit({
+    items: true,
+    collections: true,
+    extras: true,
+    expected: true,
+  })
+  .extend({
+    // Өдөр урьдчилан сонгогддоггүй (клиент, 2026-12) — формын шалгалтад
+    // заавал, ингэснээр бусад талбарын алдаатай НЭГ ДОР гарна. Серверийн
+    // схемд optional хэвээр (хуучин клиент, зочны бусад урсгал).
+    deliverOn: z
+      .string({ required_error: "Хүргүүлэх өдрөө сонгоно уу." })
+      .regex(/^\d{4}-\d{2}-\d{2}$/u, "Хүргүүлэх өдрөө сонгоно уу."),
+  });
 type FormValues = z.infer<typeof formSchema>;
 
 /**
@@ -171,8 +242,6 @@ interface CheckoutDraft {
   address: AddressFormValue | null;
   noteTags: string[];
   giftIds: string[];
-  /** «Энэ хаягийг хадгалах» — хуучин ноорогт байхгүй байж болно. */
-  saveAddr?: boolean;
   /**
    * Сонгосон хадгалсан хаягийн id (эсвэл NEW_ADDRESS). Үгүй бол нэвтрэлт
    * ачаалагдахад үндсэн хаяг сонгогдож, сэргээсэн хаягийг дарж бичнэ.
@@ -225,6 +294,14 @@ const LOGIN_HREF = "/login?next=%2Fcheckout";
  * хүлээнэ. Гүйлгэлт нь `smooth` тул энэ зай нүдэнд мэдэгдэхгүй.
  */
 const DIALOG_CLOSE_MS = 150;
+
+/** Хаягийн цонхоор бөглөгддөг талбарууд — хаяг тавигдахад алдаа нь арилна. */
+const ADDRESS_FIELDS = [
+  "shipCity",
+  "shipDistrict",
+  "shipDetail",
+  "shipZone",
+] as const;
 
 const SECTION_ORDER = ["checkout-address", "checkout-recipient"] as const;
 
@@ -364,7 +441,6 @@ export default function CheckoutPage() {
    * чагт байсан тул «бүгд эсвэл юу ч үгүй» гэсэн хоёрхон сонголттой байв.
    */
   const [loyaltyWanted, setLoyaltyWanted] = React.useState(0);
-  const [saveAddr, setSaveAddr] = React.useState(false);
   // Zones come from admin settings (A10); the constants are only a fallback
   // for demo mode / while the settings row loads.
   const [zones, setZones] = React.useState<ShippingZoneConfig[]>([
@@ -413,7 +489,7 @@ export default function CheckoutPage() {
     message: couponMsg,
     pick: pickCoupon,
     clear: clearCoupon,
-  } = useCoupon(subtotal, { enabled: mounted && authed, autoPickBest: true });
+  } = useCoupon(subtotal, { enabled: mounted && authed });
 
   // Гарсан хэрэглэгчийн сагсанд үлдсэн купон зочинд хамаарахгүй — сервер ч
   // татгалзана (0104), тиймээс харуулж хуурахгүй.
@@ -428,6 +504,7 @@ export default function CheckoutPage() {
     setValue,
     getValues,
     setError,
+    clearErrors,
     setFocus,
     formState: { errors },
   } = useForm<FormValues>({
@@ -524,7 +601,6 @@ export default function CheckoutPage() {
       address: draft,
       noteTags,
       giftIds,
-      saveAddr,
       addressChoice,
       loyaltyWanted,
     });
@@ -534,7 +610,6 @@ export default function CheckoutPage() {
     draft,
     noteTags,
     giftIds,
-    saveAddr,
     addressChoice,
     loyaltyWanted,
   ]);
@@ -560,20 +635,25 @@ export default function CheckoutPage() {
    * өөр хүн хүлээж авна» гээд бичсэн нэр нь хаяг солиход алга болдог байв.
    * Буцаж ирсэн draft-ын утга ч мөн адил хадгалагдана.
    */
+  const fillContact = React.useCallback(
+    (key: "contactName" | "contactPhone", v: string | null | undefined) => {
+      if (!v) return;
+      const current = getValues(key) ?? "";
+      if (current && current !== autoContact.current[key]) return;
+      // Өмнөх алдаа (жишээ нь хоосон утас) шинэ утгаар шууд арилна, харин
+      // хадгалсан хаягийн буруу утас (жишээ нь «123») тэр дороо алдаа болж
+      // гарна — илгээсний дараа биш.
+      setValue(key, v, { shouldValidate: true });
+      autoContact.current[key] = v;
+    },
+    [getValues, setValue],
+  );
+
   const applyAddress = React.useCallback(
     (a: AddressRow) => {
-      const fill = (key: "contactName" | "contactPhone", v: string) => {
-        if (!v) return;
-        const current = getValues(key) ?? "";
-        if (current && current !== autoContact.current[key]) return;
-        // Өмнөх алдаа (жишээ нь хоосон утас) шинэ утгаар шууд арилна, харин
-        // хадгалсан хаягийн буруу утас (жишээ нь «123») тэр дороо алдаа болж
-        // гарна — илгээсний дараа биш.
-        setValue(key, v, { shouldValidate: true });
-        autoContact.current[key] = v;
-      };
-      fill("contactName", a.recipient);
-      fill("contactPhone", a.phone);
+      clearErrors(ADDRESS_FIELDS);
+      fillContact("contactName", a.recipient);
+      fillContact("contactPhone", a.phone);
       setValue("shipCity", a.city);
       setValue("shipDistrict", a.district ?? "");
       // Хадгалсан хаяг нь хороогоо чөлөөт текстийн эхэнд авч явдаг
@@ -588,7 +668,7 @@ export default function CheckoutPage() {
       setValue("shipDetail", parts.detail);
       setKhoroo(parts.khoroo);
     },
-    [setValue, getValues],
+    [setValue, fillContact, clearErrors],
   );
 
   // Бүртгүүлэх/нэвтрэх рүү явчихаад буцаж ирсэн бол бөглөсөн зүйлээ эргүүлж
@@ -622,7 +702,6 @@ export default function CheckoutPage() {
         setAddressChoice(saved.addressChoice);
         restoredNewAddress.current = true;
       }
-      setSaveAddr(saved.saveAddr ?? false);
       if (saved.loyaltyWanted) setLoyaltyWanted(saved.loyaltyWanted);
     },
     [setValue],
@@ -701,10 +780,10 @@ export default function CheckoutPage() {
     const days = Array.from({ length: MAX_PREORDER_DAYS }, (_, i) =>
       ubDayFromNow(i + 1),
     );
+    // Өдрийг урьдчилан сонгохгүй (клиент, 2026-12): хэрэглэгч өөрөө сонгоно,
+    // эс тэгвээс «маргааш» гэдгийг анзааралгүй өнгөрөөдөг.
     setDeliveryDays(days);
-    // Ноорогоос сэргээсэн өдрийг дарж бичихгүй.
-    if (!getValues("deliverOn")) setValue("deliverOn", days[0]);
-  }, [setValue, getValues]);
+  }, []);
 
   // Админы хаасан өдрүүд («Дотоод ажилтай») — сонгох боломжгүй, харин
   // жагсаалтад үлдэнэ: өдөр алга болбол хэрэглэгч яагаад гэдгийг мэдэхгүй.
@@ -735,13 +814,13 @@ export default function CheckoutPage() {
   const openDay = firstOpenDay(deliveryDays, blockedDays);
   const allDaysBlocked = deliveryDays.length > 0 && openDay === null;
   const chosenDay = watch("deliverOn");
-  // Сонгосон (эсвэл ноорогоос сэргэсэн) өдөр хаагдсан бол хамгийн ойрын
-  // нээлттэй өдөр рүү шилжүүлнэ. Нээлттэй өдөр сонгосон бол хөндөхгүй.
+  // Сонгосон (эсвэл ноорогоос сэргэсэн) өдөр хаагдсан эсвэл жагсаалтаас
+  // гарсан (хуучин ноорог) бол сонголтыг арилгана — хэрэглэгч дахин сонгоно.
   React.useEffect(() => {
-    if (!openDay) return;
-    if (!chosenDay || blockedDays.has(chosenDay))
-      setValue("deliverOn", openDay);
-  }, [chosenDay, blockedDays, openDay, setValue]);
+    if (!chosenDay || deliveryDays.length === 0) return;
+    if (blockedDays.has(chosenDay) || !deliveryDays.includes(chosenDay))
+      setValue("deliverOn", "");
+  }, [chosenDay, blockedDays, deliveryDays, setValue]);
 
   // Delivery zones + free-shipping threshold are admin-configurable (A10).
   React.useEffect(() => {
@@ -834,7 +913,7 @@ export default function CheckoutPage() {
       ] = await Promise.all([
         supabase
           .from("profiles")
-          .select("loyalty_points")
+          .select("loyalty_points, full_name, phone")
           .eq("id", user.id)
           .maybeSingle(),
         supabase
@@ -857,7 +936,11 @@ export default function CheckoutPage() {
       if (registeredEmail && !getValues("contactEmail")) {
         setValue("contactEmail", registeredEmail);
       }
-      const p = profile as { loyalty_points?: number } | null;
+      const p = profile as {
+        loyalty_points?: number;
+        full_name?: string | null;
+        phone?: string | null;
+      } | null;
       setLoyaltyPoints(p?.loyalty_points ?? 0);
       const rows = (addrs as AddressRow[] | null) ?? [];
       setAddresses(rows);
@@ -867,12 +950,18 @@ export default function CheckoutPage() {
       if (rows[0] && !restoredNewAddress.current) {
         setAddressChoice(rows[0].id);
         applyAddress(rows[0]);
+      } else {
+        // Хадгалсан хаяггүй (эсвэл ноорогоос шинэ хаяг сэргэсэн) бол
+        // хүлээн авагчийг бүртгэлийн нэр, утсаар бөглөнө — хоосон эсвэл
+        // автоматаар бөглөгдсөн талбарыг л (гараар бичсэнийг дарахгүй).
+        fillContact("contactName", p?.full_name?.trim());
+        fillContact("contactPhone", localPhone(p?.phone));
       }
       setLoyaltyRules(
         parseLoyaltyRules((setting as { value?: unknown } | null)?.value),
       );
     })();
-  }, [setValue, getValues, applyAddress]);
+  }, [setValue, getValues, applyAddress, fillContact]);
 
   const keepDraftRef = React.useRef(keepDraft);
   keepDraftRef.current = keepDraft;
@@ -967,8 +1056,11 @@ export default function CheckoutPage() {
   const remoteZone = hasAddress && !zoneBlocked && remoteAddress;
   /** Хаягийн блокийн доор гарах цорын нэг мессеж (талбарууд popup дотор). */
   const addressError =
-    errors.shipCity?.message ??
-    errors.shipDistrict?.message ??
+    // Хот, дүүргийг хэрэглэгч хаягийн цонхонд сонгодог — энд «Хот / аймгаа
+    // сонгоно уу» гэвэл сонгох талбар нь харагдахгүй.
+    (errors.shipCity || errors.shipDistrict
+      ? "Хүргэлтийн хаягаа оруулна уу."
+      : null) ??
     errors.shipDetail?.message ??
     errors.shipZone?.message ??
     null;
@@ -1080,6 +1172,7 @@ export default function CheckoutPage() {
 
   /** Popup-аас гарсан хаягийг формд тавиад сонгогдсон болгоно. */
   function applyDraft(form: AddressFormValue) {
+    clearErrors(ADDRESS_FIELDS);
     setDraft(form);
     setAddressChoice(NEW_ADDRESS);
     setValue("shipCity", form.city);
@@ -1235,7 +1328,6 @@ export default function CheckoutPage() {
           address: draft,
           noteTags,
           giftIds,
-          saveAddr,
           addressChoice,
           loyaltyWanted,
         } satisfies CheckoutDraft,
@@ -1274,7 +1366,7 @@ export default function CheckoutPage() {
     // ЗАСАХ товчтойгоо хамт хариуг нь авна.
     if (khorooMissing) {
       setServerError(
-        "Энэ хаягт хороо дутуу байна. «Хороогоо нэмэх»-ээр гүйцээнэ үү — хүргэлтийн бүс, төлбөр түүнээс тодорхойлогдоно.",
+        "Энэ хаягт хороо дутуу байна. «Хороогоо нэмэх»-ээр гүйцээнэ үү — хүргэлтийн төлбөр түүнээс тодорхойлогдоно.",
       );
       return;
     }
@@ -1329,7 +1421,10 @@ export default function CheckoutPage() {
       couponCode: authed ? coupon?.code : undefined,
       deliverOn: values.deliverOn,
       loyaltyUsed: loyaltyApplied,
-      saveAddress: saveAddr,
+      // Нэвтэрсэн хэрэглэгчийн шинэ хаяг автоматаар хаягийн дэвтэрт орно
+      // (клиент, 2026-12) — «Энэ хаягийг хадгалах» сонголт хасагдсан.
+      // Давхардлыг сервер шүүнэ.
+      saveAddress: authed && addressChoice === NEW_ADDRESS && draft != null,
       giftProductIds: giftIds,
       usedGoodsConsent: needsConsent && usedConsent,
       prizeSpinIds:
@@ -1416,7 +1511,6 @@ export default function CheckoutPage() {
               address: draft,
               noteTags,
               giftIds,
-              saveAddr,
               addressChoice,
               loyaltyWanted,
             } satisfies CheckoutDraft,
@@ -1513,7 +1607,12 @@ export default function CheckoutPage() {
             // Купоны дүнг эх сурвалж дээр нь засна — талбар ч шинэ дүнг хэлнэ.
             setCartCoupon(
               totals.discount > 0
-                ? { code: coupon.code, discount: totals.discount }
+                ? {
+                    code: coupon.code,
+                    discount: totals.discount,
+                    pct: coupon.pct ?? null,
+                    base: subtotal,
+                  }
                 : null,
             );
           }
@@ -1623,7 +1722,7 @@ export default function CheckoutPage() {
                   : data.error === "DETAIL_REQUIRED"
                     ? "Хаягийн байр, орц, тоотоо оруулна уу."
                     : data.error === "ZONE_UNAVAILABLE"
-                      ? "Сонгосон бүсэд хүргэлт хийх боломжгүй байна."
+                      ? "Энэ хаяг руу хүргэлт хийх боломжгүй байна."
                       : data.error === "DELIVERY_DAY_BLOCKED"
                         ? `Сонгосон өдөр ${DELIVERY_BLACKOUT_LABEL.toLowerCase()} тул хүргэлт хийгдэхгүй. Өөр өдөр сонгоно уу.`
                         : data.error === "LOGIN_REQUIRED"
@@ -1668,7 +1767,6 @@ export default function CheckoutPage() {
             address: draft,
             noteTags,
             giftIds,
-            saveAddr,
             addressChoice,
             loyaltyWanted,
           },
@@ -1723,7 +1821,7 @@ export default function CheckoutPage() {
   // нээлттэй ч боодлын бараа байхгүй үед (CheckoutGiftWrap `fallback`).
   const freeWrapChip = (
     <div className="space-y-2">
-      <Label>Нэмэлт сонголт (заавал биш)</Label>
+      <Label>Бэлгийн боолт хийлгэх эсэх</Label>
       <div className="flex flex-wrap gap-2">
         {NOTE_OPTIONS.map((opt) => {
           const on = noteTags.includes(opt);
@@ -1844,16 +1942,6 @@ export default function CheckoutPage() {
               message={addressError ?? undefined}
             />
 
-            {authed && draft && addressChoice === NEW_ADDRESS && (
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox
-                  checked={saveAddr}
-                  onCheckedChange={(v) => setSaveAddr(Boolean(v))}
-                />
-                Энэ хаягийг хадгалах
-              </label>
-            )}
-
             {/* Хороо дутуу хуучин хаяг — хаалт биш, гүйцээх зам. Бүс ба
                 хүргэлтийн үнэ хороо дээр тогтдог тул үүнийг үнийн мөрийн
                 ӨМНӨ хэлнэ: доорх тоо хараахан эцсийнх биш. */}
@@ -1861,7 +1949,7 @@ export default function CheckoutPage() {
               <div className="bg-secondary space-y-2.5 rounded-xl px-3 py-2.5 text-sm">
                 <p>
                   Энэ хаягт <strong>хороо</strong> бичигдээгүй байна. Хүргэлтийн
-                  бүс, төлбөр хорооноос хамаардаг тул гүйцээнэ үү.
+                  төлбөр хорооноос хамаардаг тул гүйцээнэ үү.
                 </p>
                 {/* Энэ блок өөрөө `bg-secondary` тул `variant="secondary"`
                     товч нь дэвсгэртэйгээ ижил дүүргэлттэй болж, дарагдах зүйл
@@ -1890,7 +1978,7 @@ export default function CheckoutPage() {
               <div className="bg-secondary flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm">
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Truck className="size-4" />
-                  Хүргэлт · {selectedZone.name}
+                  Хүргэлт
                 </span>
                 <span className="font-medium">
                   {zoneBlocked ? "хүргэлтгүй" : formatPrice(selectedZone.fee)}
@@ -1899,17 +1987,16 @@ export default function CheckoutPage() {
             )}
 
             {deliveryDays.length > 0 && (
-              <Field
-                label="Хүргүүлэх өдөр"
-                error={errors.deliverOn?.message}
-                hint={`Сонгосон өдрийн ${DISPATCH_HOUR}:00–${DELIVERY_END_HOUR}:00 цагийн хооронд хүргэгдэнэ. Хүргүүлэхийг хүсэж буй цагийн хязгаараа нэмэлт тэмдэглэл хэсэгт бичиж үлдээнэ үү. Заасан цагийн дагуу хүргэхийг хичээх ба энэ нь амлалт биш юм.`}
-              >
+              <Field label="Хүргүүлэх өдөр" error={errors.deliverOn?.message}>
                 <Select
-                  value={chosenDay ?? openDay ?? deliveryDays[0]}
-                  onValueChange={(v) => setValue("deliverOn", v)}
+                  value={chosenDay ?? ""}
+                  onValueChange={(v) => {
+                    setValue("deliverOn", v);
+                    clearErrors("deliverOn");
+                  }}
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Сонгох" />
                   </SelectTrigger>
                   <SelectContent>
                     {deliveryDays.map((day) => {
@@ -1933,6 +2020,7 @@ export default function CheckoutPage() {
                     хийх боломжгүй байна. Дэлгэрэнгүйг утсаар лавлана уу.
                   </p>
                 )}
+                <DeliveryNotes phone={storePhone ?? SUPPORT_PHONE} />
               </Field>
             )}
 
@@ -1967,21 +2055,23 @@ export default function CheckoutPage() {
                 үед энэ талбар нэр, шаардлагаа хоёуланг нь солино. */}
             <Field
               label={
-                remoteZone ? "Унаа явах газар" : "Нэмэлт тэмдэглэл (заавал биш)"
+                remoteZone
+                  ? "Унаа явах газар"
+                  : "Нэмэлт мэдээлэл /заавал бөглөх шаардлагагүй/"
               }
               error={errors.note?.message}
               hint={
                 remoteZone
                   ? "Бид ачааг таны заасан унаанд тавьж өгнө. Унаа хаанаас хөдөлдөг, такси эсвэл автобусны аль нь, хэдэн цаг хүртэл явдгийг бичнэ үү."
-                  : "Хүргэлт хийгдэхтэй холбоотой мэдээллээ бичнэ үү"
+                  : "Хүргэлтийн ачаалал болон түгжрэл зэргээс үүдэн заасан цагт хүргэгдэхгүй байх боломжтой."
               }
             >
-              <Input
+              <NoteInput
                 {...register("note")}
                 placeholder={
                   remoteZone
                     ? "Тэнгэр плаза, Хэнтий Бор-Өндөрийн таксинд тавих, орой 18:00 хүртэл унаа явдаг гэх мэт"
-                    : "Үүдний ресепшинд үлдээх, нэмэлт утасны дугаар гэх мэт"
+                    : "Дэлгүүрт үлдээлгэх, нэмэлт дугаар, оройн цагаар хүргэх гэх мэт"
                 }
               />
             </Field>
@@ -2060,8 +2150,9 @@ export default function CheckoutPage() {
                   шууд зам нь энэ хаяг руу ирэх линк — эс тэгвээс зөвхөн
                   захиалгын дугаар + утсаараа /order/find-ээс хайна. */}
               <Field
-                label="Имэйл (заавал биш)"
+                label="Имэйл /заавал бөглөх шаардлагагүй/"
                 error={errors.contactEmail?.message}
+                hint="Бөглөсөн тохиолдолд захиалгын мэдээлэл болон хүргэлтийн төлөв хянах холбоос илгээгдэнэ."
               >
                 <Input
                   {...register("contactEmail")}
@@ -2070,10 +2161,6 @@ export default function CheckoutPage() {
                   inputMode="email"
                   autoComplete="email"
                 />
-                <p className="text-muted-foreground mt-1.5 text-xs">
-                  Захиалгын дугаар болон төлбөрийн холбоос таны имэйл хаягт
-                  илгээгдэнэ.
-                </p>
               </Field>
             </div>
           </CheckoutSection>
@@ -2112,7 +2199,7 @@ export default function CheckoutPage() {
         <div className="lg:sticky lg:top-24 lg:self-start">
           <Card className="overflow-hidden lg:flex lg:max-h-[calc(100dvh-7rem)] lg:flex-col">
             <CardContent className="space-y-4 p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-              <h2 className="text-lg font-semibold">Захиалгын тойм</h2>
+              <h2 className="text-lg font-semibold">Захиалгын дэлгэрэнгүй</h2>
 
               {unavailable.length > 0 && (
                 <p
@@ -2179,8 +2266,8 @@ export default function CheckoutPage() {
                 )}
               </div>
 
-              <div className="gold-rule" />
-
+              {/* Хэрэгслүүд ба тооцооны хооронд зураас биш зай — нэг картад
+                  дөрвөн хуваагч хэт хэсэгчилсэн харагддаг байв. */}
               {/* Тооцоо: хасагдах нь «−», хүргэлт нь «+». Тэмдэггүй багана
                   дээр 8,000₮ гэсэн тоо нэмэгдэж байна уу, хасагдаж байна уу
                   гэдэг зөвхөн шошгоноос таамаглагддаг байсан. */}
@@ -2239,11 +2326,7 @@ export default function CheckoutPage() {
                 {/* Тэмдэг нь энэ мөрийг ялгаж байгаа тул icon хэрэггүй:
                     бүх шошго нэг зүүн ирмэгээс эхэлсэн багана илүү тайван. */}
                 <SummaryRow
-                  label={
-                    hasAddress && selectedZone
-                      ? `Хүргэлт · ${selectedZone.name}`
-                      : "Хүргэлт"
-                  }
+                  label="Хүргэлт"
                   value={
                     !hasAddress
                       ? "Хаягаас хамаарна"
@@ -2253,29 +2336,6 @@ export default function CheckoutPage() {
                   }
                 />
               </div>
-
-              {/* Энэ худалдан авалт хэдэн оноо авчрах вэ. Зочинд ижил тоог
-                  хуудасны толгой дахь бүртгэлийн санамж аль хэдийн хэлдэг тул
-                  энд давтахгүй — тойм нь ЭНЭ захиалгын баримт байх ёстой. */}
-              {mounted && authed && pointsEarned > 0 && (
-                <p className="text-muted-foreground text-xs">
-                  Энэ захиалгаас{" "}
-                  <strong className="text-foreground font-medium tabular-nums">
-                    +{pointsEarned.toLocaleString("mn-MN")} V point
-                  </strong>{" "}
-                  цугларна
-                </p>
-              )}
-
-              {/* Dispatch cut-off reminder (questions.md №14). */}
-              {mounted && (
-                <p className="bg-secondary rounded-xl px-3 py-2.5 text-xs/relaxed">
-                  <Clock className="mr-1 inline size-3.5 align-[-2px]" />
-                  {`Захиалга ${formatDeliveryDay(
-                    chosenDay ?? openDay ?? deliveryDays[0] ?? "",
-                  )} ${DISPATCH_HOUR}:00–${DELIVERY_END_HOUR}:00 цагийн хооронд хүргэгдэнэ.`}
-                </p>
-              )}
             </CardContent>
 
             {/* Дүн + товч — десктоп дээр гүйдэггүй доод хэсэг. */}
@@ -2286,7 +2346,7 @@ export default function CheckoutPage() {
                     дараа нь өсөх нь амласнаа зөрчсөнтэй адил. */}
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-medium">
-                  {hasAddress ? "Нийт төлөх төлбөр" : "Хүргэлтгүй дүн"}
+                  {hasAddress ? "Нийт төлөх дүн" : "Хүргэлтгүй дүн"}
                 </span>
                 <span className="text-2xl font-semibold tabular-nums">
                   {formatPrice(shownTotal)}
@@ -2405,22 +2465,23 @@ export default function CheckoutPage() {
                   : // Дүн нь хаяг тодорсны дараа л эцсийнх — түүнээс
                     // өмнө товч дээр тоо амлахгүй.
                     serverQuote
-                    ? `Шинэ дүнгээр захиалах · ${formatPrice(shownTotal)}`
-                    : hasAddress
-                      ? `Төлбөр төлөх · ${formatPrice(shownTotal)}`
-                      : "Төлбөр төлөх"}
+                    ? "Шинэ дүнгээр захиалах"
+                    : "Төлбөрийн хуудас руу шилжих"}
               </LoadingButton>
+              {/* Хоёрдогч үйлдэл — утсан дээр «Төлбөр төлөх» наалдсан зурваст
+                  байх тул картын цорын ганц том товч болж, төлбөрийн товч мэт
+                  уншигддаг байв. Ghost нь товч шиг харагдахаа больсон тул
+                  secondary, гэхдээ lg биш — төлбөрийн CTA-гаас намхан. */}
               <LoadingButton
                 type="button"
                 variant="secondary"
-                size="lg"
-                className="w-full gap-2"
+                className="w-full gap-2 text-sm"
                 loading={savingForLater}
                 disabled={submitting}
                 onClick={saveForLater}
               >
                 <Bookmark className="size-4" />
-                Дараа захиалах
+                Дараа захиалахаар хадгалах
               </LoadingButton>
               {resumedSavedId && (
                 <Button
@@ -2435,7 +2496,9 @@ export default function CheckoutPage() {
                   Устгах
                 </Button>
               )}
-              <p className="text-muted-foreground flex items-center justify-center gap-1.5 text-center text-xs">
+              {/* Төлбөрийн товчийн дэргэд л утга учиртай — утсан дээр тэр нь
+                  наалдсан зурваст тул энд «хадгалах»-тай холбоотой мэт. */}
+              <p className="text-muted-foreground hidden items-center justify-center gap-1.5 text-center text-xs lg:flex">
                 <ShieldCheck className="size-3.5" />
                 Аюулгүй төлбөр · QPay
               </p>
@@ -2454,7 +2517,7 @@ export default function CheckoutPage() {
             <div className="bg-secondary/85 shadow-lift pointer-events-auto mb-3 flex w-full items-center gap-3 rounded-full py-2 pr-2 pl-4 backdrop-blur">
               <div className="min-w-0 flex-1">
                 <p className="text-muted-foreground truncate text-[11px]">
-                  {hasAddress ? "Нийт төлөх" : "Хүргэлтгүй дүн"}
+                  {hasAddress ? "Нийт төлөх дүн" : "Хүргэлтгүй дүн"}
                 </p>
                 <p className="text-base/tight font-semibold tabular-nums">
                   {formatPrice(shownTotal)}

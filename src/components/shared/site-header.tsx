@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRoutePathname } from "@/lib/route-pathname";
-import { ArrowLeft, ChevronDown, Heart } from "lucide-react";
+import { ArrowLeft, ChevronDown, Heart, Search } from "lucide-react";
 import { Logo } from "./logo";
 import { MobileMenu } from "./mobile-menu";
 import { CartSheet } from "@/features/cart/components/cart-sheet";
@@ -15,8 +15,9 @@ import {
   NotificationBellPopover,
 } from "@/features/notifications/components/notification-bell";
 import { NotificationCenter } from "@/features/notifications/components/notification-center";
+import { useNotificationUserId } from "@/features/notifications/use-notifications";
 import { selectWishCount, useWishlist } from "@/features/wishlist/store";
-import { GlobalSearch } from "./global-search";
+import { GlobalSearch, openGlobalSearch } from "./global-search";
 import { useFeatureFlagSet } from "@/components/feature-flags";
 import { cn } from "@/lib/utils";
 import { DARK_STAGE_ROUTES } from "@/lib/constants";
@@ -30,6 +31,7 @@ import {
   type StoreNavItem,
 } from "./store-nav";
 import { NavNewBadge } from "./nav-new-badge";
+import type { MenuPerks } from "./menu-perks";
 
 /** Page titles for the mobile compact header (exact path or longest prefix). */
 /** Доод төгсгөлөөс энэ px дотор бол «төгсгөлд хүрсэн» — доод цэс дахин гарна. */
@@ -53,7 +55,7 @@ const TITLES: Record<string, string> = {
   "/wishlist": "Хүслийн жагсаалт",
   "/account": "Миний бүртгэл",
   "/account/orders": "Миний захиалга",
-  "/account/loyalty": "Урамшуулал",
+  "/account/loyalty": "V point",
   "/account/addresses": "Хаягууд",
   "/account/coupons": "Миний купон",
   "/account/gift-cards": "Бэлгийн карт",
@@ -117,8 +119,11 @@ function usePageTitleVisible(pathname: string): boolean {
 
 export function SiteHeader({
   menuSocial,
+  menuPerks = null,
   menus = {},
 }: {
+  /** Гар утасны цэсний тайлбарт орох тохиргооны тоонууд (`getMenuPerks`). */
+  menuPerks?: MenuPerks | null;
   /** Гар утасны цэсэн дэх сошиал холбоосууд. */
   menuSocial?: React.ReactNode;
   /**
@@ -137,6 +142,9 @@ export function SiteHeader({
   // хамгийн өндөр газар тул тэнд чат толгойд гарна.
   const headerChat =
     pathname.startsWith("/checkout") || pathname.startsWith("/pay");
+  // Нэвтэрсэн үед баруун талд хонх нэмэгддэг тул хайлт зүүн тийш (буцахын
+  // хажууд) шилжиж, 2/2 болно — гарчиг голдоо үлдэнэ. Зочинд хэвээр баруунд.
+  const searchLeft = !!useNotificationUserId();
 
   // Hide on scroll down, reveal on scroll up.
   const [hidden, setHidden] = React.useState(false);
@@ -221,14 +229,17 @@ export function SiteHeader({
                 className="from-background pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-linear-to-b to-transparent"
               />
             )}
-            <button
-              type="button"
-              onClick={() => router.back()}
-              aria-label="Буцах"
-              className="bg-secondary/85 text-foreground hover:bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full backdrop-blur transition-colors"
-            >
-              <ArrowLeft className="size-5" />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                aria-label="Буцах"
+                className="bg-secondary/85 text-foreground hover:bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full backdrop-blur transition-colors"
+              >
+                <ArrowLeft className="size-5" />
+              </button>
+              {!hideCart && searchLeft && <MobileSearchButton />}
+            </div>
             {getTitle(pathname) && (
               <span
                 aria-hidden={pageTitleVisible}
@@ -244,6 +255,7 @@ export function SiteHeader({
               өөрийгөө давхардуулна, төлбөр дээр хэрэглэгчийг төлбөрөөс гаргах
               зам болно. */}
             <div className="flex shrink-0 items-center gap-2">
+              {!hideCart && !searchLeft && <MobileSearchButton />}
               {!hideCart && (
                 <NotificationBell
                   triggerVariant="secondary"
@@ -290,6 +302,7 @@ export function SiteHeader({
               <MobileMenu
                 className="-ml-2 size-11 md:hidden"
                 social={menuSocial}
+                perks={menuPerks}
               />
               <div className="md:w-full md:max-w-xl md:justify-self-center md:[grid-area:search]">
                 <GlobalSearch trigger="adaptive" />
@@ -532,5 +545,23 @@ function WishlistLink() {
         </span>
       )}
     </Link>
+  );
+}
+
+/**
+ * Утасны дотоод хуудасны хайлт. Нүүрний header энд нуугддаг тул хайлт ч
+ * хамт алга болж байв — нуугдсан header доторх `GlobalSearch`-ийг нээнэ
+ * (нэг instance, ⌘K давхардахгүй).
+ */
+function MobileSearchButton() {
+  return (
+    <button
+      type="button"
+      onClick={openGlobalSearch}
+      aria-label="Хайх"
+      className="bg-secondary/85 text-foreground hover:bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full backdrop-blur transition-colors"
+    >
+      <Search className="size-5" />
+    </button>
   );
 }

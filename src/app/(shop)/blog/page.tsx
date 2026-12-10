@@ -29,7 +29,7 @@ export default async function BlogPage() {
   const posts = await getBlogPosts();
   const [featured, ...rest] = posts;
   return (
-    <div className="mx-auto max-w-352 px-4 py-12 md:px-8">
+    <div className="mx-auto max-w-352 px-4 pt-4 pb-12 md:px-8 md:py-12">
       <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">
         Блог
       </h1>

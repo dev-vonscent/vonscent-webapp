@@ -54,7 +54,7 @@ export default async function OrderStatusPage({
   if (!order) notFound();
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-4 py-8 md:px-8 md:py-12">
+    <div className="mx-auto max-w-2xl space-y-6 px-4 pt-4 pb-8 md:px-8 md:py-12">
       <header className="space-y-2">
         <p className="text-muted-foreground text-xs tracking-[0.15em] uppercase">
           Захиалгын төлөв
@@ -215,7 +215,7 @@ export default async function OrderStatusPage({
           ))}
           <Separator />
           <div className="flex justify-between gap-3 font-semibold">
-            <span>Нийт төлөх</span>
+            <span>Нийт төлөх дүн</span>
             <span className="tabular-nums">{formatPrice(order.total)}</span>
           </div>
         </CardContent>

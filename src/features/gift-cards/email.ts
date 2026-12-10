@@ -9,10 +9,14 @@ import { resolveRecipient } from "@/lib/notify/customer-email";
 import { notifyAdmin, tgEscape } from "@/lib/notify/telegram";
 import type { GiftCardRow } from "@/db/types";
 import { formatGiftAmount } from "./lib";
+import { callRpc } from "@/lib/supabase/rpc";
 import {
+  buyerExpiryEmail,
+  buyerRedeemedEmail,
   formatSendAt,
   recipientEmail,
   reminderEmail,
+  type BuyerExpiryKind,
   type GiftReminderKind,
 } from "./email-docs";
 
@@ -510,6 +514,143 @@ export async function sendGiftCardReminders(now = new Date()): Promise<number> {
       await logEvent(supabase, card.id, "reminded", null, { kind, ok });
       if (ok) n++;
       // Түр алдаа — дараагийн cron (өдрийн төсөв дотор) дахин оролдоно.
+      else await supabase.from("gift_cards").update({ [column]: null }).eq("id", card.id);
+    }
+  }
+  // «Өөрөө өгнө» карт — худалдан авагчид (0210), үлдсэн төсвөөр.
+  return n + (await sendBuyerExpiryReminders(budget, now));
+}
+
+/** Картын захиалгаас худалдан авагчийн имэйл (баримттай ижил эх сурвалж). */
+async function buyerRecipient(supabase: Admin, card: GiftCardRow) {
+  const { data } = await supabase
+    .from("orders")
+    .select("user_id, contact_email")
+    .eq("id", card.order_id)
+    .maybeSingle();
+  const order = data as { user_id: string | null; contact_email: string | null } | null;
+  return order ? resolveRecipient(supabase, order) : null;
+}
+
+/**
+ * Хүлээн авагч картыг V point болгосны дараа худалдан авагчид имэйл (0210).
+ * Хонхны мэдэгдэл нь `redeem_gift_card` дотор. Redeem нэг л удаа амжилттай
+ * болдог тул эзэмшил хэрэггүй. Best-effort.
+ */
+export async function notifyBuyerRedeemed(cardId: string): Promise<void> {
+  const supabase = createAdminClient();
+  if (!supabase) return;
+  const { data } = await supabase
+    .from("gift_cards")
+    .select("*")
+    .eq("id", cardId)
+    .eq("status", "redeemed")
+    .maybeSingle();
+  const card = data as GiftCardRow | null;
+  if (!card?.buyer_id) return;
+  const to = await buyerRecipient(supabase, card);
+  if (!to) return;
+  const { subject, doc } = buyerRedeemedEmail(card, env.siteUrl);
+  const { html, text } = renderEmail({ ...doc, unsubscribeUrl: to.unsubscribeUrl });
+  const ok = await pacedSend({
+    to: to.email,
+    subject,
+    html,
+    text,
+    replyTo: STORE_INBOX,
+  });
+  await logEvent(supabase, card.id, "buyer_notified", null, { kind: "redeemed", ok });
+}
+
+const BUYER_EXPIRY_COLUMN: Record<BuyerExpiryKind, string> = {
+  expiry_30: "reminded_expiry_30_at",
+  expiry_7: "reminded_expiry_7_at",
+};
+
+/**
+ * Cron: «Өөрөө өгнө» (хүлээн авагчийн имэйлгүй) картын хугацаа дуусах
+ * сануулга — худалдан авагчид, хонх + имэйл (0210). Хүлээн авагчийн
+ * сануулгатай (`sendGiftCardReminders`) ижил багана, өдрийн цаг; тэр нь
+ * имэйлтэй картыг л авдаг тул давхцахгүй. Хонх нь имэйлийн төсөвт
+ * тоологдохгүй.
+ */
+export async function sendBuyerExpiryReminders(
+  budget: number,
+  now = new Date(),
+): Promise<number> {
+  if (budget <= 0 || !isDaytimeUb(now)) return 0;
+  const supabase = createAdminClient();
+  if (!supabase) return 0;
+  const day = 86400e3;
+  const iso = (ms: number) => new Date(now.getTime() + ms).toISOString();
+  const base = () =>
+    supabase
+      .from("gift_cards")
+      .select("*")
+      .eq("status", "active")
+      .is("recipient_email", null)
+      .not("buyer_id", "is", null)
+      .limit(budget);
+  const sets: [BuyerExpiryKind, PromiseLike<{ data: unknown }>][] = [
+    [
+      "expiry_30",
+      base()
+        .is("reminded_expiry_30_at", null)
+        .gt("expires_at", iso(7 * day))
+        .lte("expires_at", iso(30 * day)),
+    ],
+    [
+      "expiry_7",
+      base()
+        .is("reminded_expiry_7_at", null)
+        .gt("expires_at", now.toISOString())
+        .lte("expires_at", iso(7 * day)),
+    ],
+  ];
+
+  let n = 0;
+  for (const [kind, query] of sets) {
+    const { data } = await query;
+    for (const card of (data as GiftCardRow[] | null) ?? []) {
+      if (budget <= 0) return n;
+      const column = BUYER_EXPIRY_COLUMN[kind];
+      const { data: claimed } = await supabase
+        .from("gift_cards")
+        .update({ [column]: now.toISOString() })
+        .eq("id", card.id)
+        .is(column, null)
+        .select("id");
+      if (!(claimed as unknown[] | null)?.length) continue;
+
+      const days = kind === "expiry_7" ? 7 : 30;
+      await callRpc(supabase, "notify_user", {
+        p_user: card.buyer_id,
+        p_kind: "gift_card",
+        p_title: `${card.recipient_name}-д зориулсан бэлгийн карт ${days} хоногийн дараа дуусна`,
+        p_body: "Ашиглагдаагүй байна — холбоос эсвэл кодоо хүлээн авагчдаа дамжуулаарай.",
+        p_url: "/account/gift-cards",
+        p_data: { giftCardId: card.id },
+        p_dedupe: `gift_card:${card.id}:${kind}`,
+      });
+
+      const to = await buyerRecipient(supabase, card);
+      if (!to) continue;
+      const { subject, doc } = buyerExpiryEmail(card, kind, env.siteUrl);
+      const { html, text } = renderEmail({ ...doc, unsubscribeUrl: to.unsubscribeUrl });
+      const ok = await pacedSend({
+        to: to.email,
+        subject,
+        html,
+        text,
+        replyTo: STORE_INBOX,
+      });
+      budget--;
+      await logEvent(supabase, card.id, "reminded", null, {
+        kind: `buyer_${kind}`,
+        ok,
+      });
+      if (ok) n++;
+      // Түр алдаа — дараагийн cron дахин (хонх нь dedupe-тэй, давхардахгүй).
       else await supabase.from("gift_cards").update({ [column]: null }).eq("id", card.id);
     }
   }

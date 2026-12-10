@@ -2,11 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   collectionItem,
   fillRail,
-  interleave,
   mixCatalog,
   mixRandom,
   newestRail,
   scatterCollections,
+  sprinkle,
   sortSaleRail,
   shuffle,
   topUpRandom,
@@ -38,12 +38,35 @@ describe("fillRail", () => {
   });
 });
 
-describe("interleave", () => {
-  it("эрэмбийг хадгалан ээлжлүүлж, үлдсэнийг араас нь залгана", () => {
-    const ids = interleave(ps(3), cs(1)).map((x) =>
-      x.kind === "product" ? x.product.id : x.collection.id,
-    );
-    expect(ids).toEqual(["p1", "c1", "p2", "p3"]);
+describe("sprinkle", () => {
+  const ids = (xs: ReturnType<typeof sprinkle>) =>
+    xs.map((x) => (x.kind === "product" ? x.product.id : x.collection.id));
+
+  it("every ус тутамд нэг багц, эрэмбийг хадгална", () => {
+    expect(ids(sprinkle(ps(5), cs(3), 2, false))).toEqual([
+      "p1",
+      "p2",
+      "c1",
+      "p3",
+      "p4",
+      "c2",
+      "p5",
+    ]);
+  });
+
+  it("бүх хуудас ачаалагдсан бол үлдсэн багц араас нь", () => {
+    expect(ids(sprinkle(ps(3), cs(3), 2, true))).toEqual([
+      "p1",
+      "p2",
+      "c1",
+      "p3",
+      "c2",
+      "c3",
+    ]);
+  });
+
+  it("ус огт байхгүй (зөвхөн багц) бол бүгд гарна", () => {
+    expect(ids(sprinkle([], cs(2), 4, false))).toEqual(["c1", "c2"]);
   });
 });
 
@@ -109,14 +132,14 @@ describe("mixCatalog", () => {
     expect(out.map(key)).toEqual(["p30", "c20", "p10", "c5", "p0", "c0"]);
   });
 
-  it("бусад эрэмбэд ээлжилнэ", () => {
+  it("бусад эрэмбэд CATALOG_BUNDLE_EVERY ус тутамд нэг багц", () => {
     const out = mixCatalog(
-      [pp("p1", 1), pp("p2", 1)],
-      [cc("c1", 1)],
+      ["p1", "p2", "p3", "p4", "p5"].map((id) => pp(id, 1)),
+      [cc("c1", 1), cc("c2", 1)],
       "new",
       false,
     );
-    expect(out.map(key)).toEqual(["p1", "c1", "p2"]);
+    expect(out.map(key)).toEqual(["p1", "p2", "p3", "p4", "c1", "p5"]);
   });
 });
 

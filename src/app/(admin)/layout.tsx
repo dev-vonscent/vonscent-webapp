@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { SkipLink } from "@/components/shared/skip-link";
 import { ScrollReset } from "@/components/shared/scroll-reset";
 import { AdminNavTracker } from "@/features/admin/components/back-link";
+import { NumberWheelGuard } from "@/features/admin/components/number-wheel-guard";
 
 // Admin screens must always show live data — never serve them from the
 // static cache. The layout itself no longer fetches anything: the sidebar
@@ -25,6 +26,7 @@ export default function AdminLayout({
       {/* Жагсаалт → дэлгэрэнгүй → буцахад гүйлгэлт хэвээр (iOS-д ч), шинэ
           хуудас дээрээс эхэлнэ. BackLink-ийн «өмнөх хуудас» эндээс. */}
       <ScrollReset />
+      <NumberWheelGuard />
       <Suspense fallback={null}>
         <AdminNavTracker />
       </Suspense>

@@ -1,19 +1,21 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DeliveryText, ReturnsText } from "./delivery-returns-text";
 
-describe("«Хүргэлт» / «Буцаалт» (task 5)", () => {
-  it("хүргэлтэд зөвхөн хуваарь, орон нутаг — буцаалтын нөхцөлгүй", () => {
-    const t = render(<DeliveryText />).container.textContent ?? "";
-    expect(t).toContain("00:00 цаг хүртэлх захиалга");
-    expect(t).toContain("Орон нутагт");
+describe("«Хүргэлт» / «Буцаалт» (task 5, 2026-12 тоочсон хэлбэр)", () => {
+  it("хүргэлт нь тоочсон жагсаалт — буцаалтын нөхцөлгүй", () => {
+    const { container } = render(<DeliveryText />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    const t = container.textContent ?? "";
+    expect(t).toContain("Орон нутгийн хаяг");
     expect(t).not.toContain("буцаалт");
   });
 
-  it("буцаалтад зөвхөн decant-ийн нөхцөл", () => {
-    const t = render(<ReturnsText />).container.textContent ?? "";
-    expect(t).toMatch(/^Decant бараа/);
-    expect(t).toContain("буцаалт хийх боломжгүйг");
+  it("буцаалт нь тоочсон жагсаалт — хүргэлтийн хуваарьгүй", () => {
+    const { container } = render(<ReturnsText />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    const t = container.textContent ?? "";
+    expect(t).toContain("буцаалт хийх боломжгүй");
     expect(t).not.toContain("хүргэгдэнэ");
   });
 });

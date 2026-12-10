@@ -44,6 +44,31 @@ export function bestOffer(offers: AvailableCoupon[]): AvailableCoupon | null {
   }
   return best;
 }
+/**
+ * Одоогийн дүн дээрх купоны хөнгөлөлт.
+ *
+ * Хадгалсан `discount` нь шалгасан мөчийн дүнгийнх. Дүн өөрчлөгдөхөд сервер
+ * дахин шалгаж дуустал хуучин тоо харагдаж, «Купон (10%)» мөр 10% таарахгүй
+ * болсноос «Купон · КОД» болж гялсхийдэг байв (бэлгийн боодол солих үед).
+ * Хувийн купон, дээд хязгаартаа хүрээгүй байсан бол `validate_coupon`-той
+ * ижил томьёогоор (floor) шууд бодно — дээд хязгаар, доод дүнг дахин шалгалт
+ * засна.
+ */
+export function couponDiscount(
+  coupon: { discount: number; pct?: number | null; base?: number },
+  subtotal: number,
+): number {
+  const { discount, pct, base } = coupon;
+  const uncapped =
+    pct != null &&
+    pct > 0 &&
+    base != null &&
+    base > 0 &&
+    discount === Math.floor((base * pct) / 100);
+  const value = uncapped ? Math.floor((subtotal * pct) / 100) : discount;
+  return Math.min(value, subtotal);
+}
+
 const NETWORK_MESSAGE = "Алдаа гарлаа. Дахин оролдоно уу.";
 
 /**
@@ -123,6 +148,7 @@ export function useCoupon(
             code: data.code ?? value.toUpperCase(),
             discount: data.discount,
             pct: data.pct ?? null,
+            base: subtotal,
           });
           setCode("");
           writeDismissed(false);
@@ -146,11 +172,12 @@ export function useCoupon(
         code: offer.code,
         discount: offer.discount,
         pct: offer.type === "percent" ? offer.value : null,
+        base: subtotal,
       });
       setMessage(null);
       writeDismissed(false);
     },
-    [setCoupon],
+    [setCoupon, subtotal],
   );
 
   const clear = React.useCallback(() => {
@@ -203,6 +230,7 @@ export function useCoupon(
       code: best.code,
       discount: best.discount,
       pct: best.type === "percent" ? best.value : null,
+      base: subtotal,
     });
     setAutoCode(best.code);
     autoCodeRef.current = best.code;
@@ -214,6 +242,7 @@ export function useCoupon(
     offers,
     rearm,
     setCoupon,
+    subtotal,
   ]);
 
   // Хэрэглэсэн купоныг дүн өөрчлөгдөх тутам дахин шалгана: хөнгөлөлт хуучирсан
@@ -239,9 +268,15 @@ export function useCoupon(
           // Хуучин (pct-гүй) хадгалсан купон ч «Купон (10%)» болно.
           if (
             data.discount !== current.discount ||
-            pct !== (current.pct ?? null)
+            pct !== (current.pct ?? null) ||
+            current.base !== subtotal
           ) {
-            setCoupon({ ...current, discount: data.discount, pct });
+            setCoupon({
+              ...current,
+              discount: data.discount,
+              pct,
+              base: subtotal,
+            });
           }
           setMessage(null);
         } else {
@@ -270,7 +305,7 @@ export function useCoupon(
   }, [enabled, appliedCode, subtotal, setCoupon]);
 
   /** Хөнгөлөлт нь дэд дүнгээс хэтрэхгүй (сервер ч мөн адил). */
-  const discount = coupon ? Math.min(coupon.discount, subtotal) : 0;
+  const discount = coupon ? couponDiscount(coupon, subtotal) : 0;
 
   return {
     coupon,

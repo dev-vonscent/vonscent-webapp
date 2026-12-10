@@ -256,7 +256,7 @@ export function ExtraPurchase({
             disabled={disabled}
             onClick={onBuyNow}
           >
-            {soldOut ? (single ? "Зарагдсан" : "Дууссан") : "Захиалах"}
+            {soldOut ? (single ? "Зарагдсан" : "Дууссан") : "Шууд захиалах"}
           </Button>
         </div>
         <Button

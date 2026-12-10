@@ -1,6 +1,6 @@
 "use client";
 
-import { packshotUrl, thumbFitClass } from "@/lib/packshot";
+import { isCutoutUrl, packshotUrl, thumbFitClass } from "@/lib/packshot";
 import { useFeatureFlag } from "@/components/feature-flags";
 import * as React from "react";
 import Image from "next/image";
@@ -33,6 +33,7 @@ import { bundlePrice, memberUnitPrice } from "../pricing";
 import type { BuilderProduct, CollectionSettings } from "../types";
 import type { ScentFamilyOption } from "@/lib/types";
 import type { BrandLogos } from "@/features/products/components/brand-marquee";
+import { flyToTray } from "./fly-to-tray";
 
 /**
  * «Хямдрал: их → бага» байхгүй — угсарсан багц үндсэн үнээр бодогддог (8.2),
@@ -82,6 +83,29 @@ function BuilderInner({
   const [save, setSave] = React.useState(isLoggedIn);
   const [busy, setBusy] = React.useState(false);
 
+  // «Нэмэх» дарсан картын зураг — шинэ жижиг зураг тавиурт render болсны
+  // дараа (layout effect) түүн рүү нисгэнэ.
+  const trayThumbsRef = React.useRef<HTMLDivElement>(null);
+  const pendingFly = React.useRef<{
+    id: string;
+    img: HTMLImageElement;
+  } | null>(null);
+
+  React.useLayoutEffect(() => {
+    const fly = pendingFly.current;
+    pendingFly.current = null;
+    const row = trayThumbsRef.current;
+    if (!fly || !row) return;
+    const target = row.querySelector<HTMLElement>(
+      `[data-tray-thumb="${CSS.escape(fly.id)}"]`,
+    );
+    if (!target) return;
+    // Шинэ зураг төгсгөлд нэмэгддэг — хэвтээ гүйлгээтэй мөрийг төгсгөл рүү
+    // нь гүйлгээд байрлалыг хэмжинэ.
+    row.scrollLeft = row.scrollWidth;
+    flyToTray(fly.img, target);
+  }, [picked]);
+
   // Шүүлт, эрэмбэ, хуудаслалтыг сервер хийсэн — энд зөвхөн харагдац.
   const grid = products;
   const selected = picked;
@@ -129,7 +153,17 @@ function BuilderInner({
     setPicked((prev) => prev.filter((p) => !bad.has(p.productId)));
   }
 
-  function toggle(product: BuilderProduct) {
+  function toggle(
+    product: BuilderProduct,
+    sourceImg?: HTMLImageElement | null,
+  ) {
+    if (
+      sourceImg &&
+      !picked.some((p) => p.productId === product.productId) &&
+      (settings.maxItems == null || picked.length < settings.maxItems)
+    ) {
+      pendingFly.current = { id: product.productId, img: sourceImg };
+    }
     setPicked((prev) => {
       if (prev.some((p) => p.productId === product.productId))
         return prev.filter((p) => p.productId !== product.productId);
@@ -207,37 +241,33 @@ function BuilderInner({
   const tray = (
     <div className="sticky top-(--header-offset) z-30 mb-4 transition-[top] duration-300 ease-out">
       <div className="border-border from-card/95 to-card/90 shadow-lift rounded-2xl border bg-linear-to-b p-3 backdrop-blur sm:p-4">
-        {/* Header — bundle size (left) + running count / price (right) */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {/* Шошгыг бүтнээр нь үлдээнэ — «үнэртэн бүрт өөр хэмжээ сонгож
-              болох уу» гэдэг асуулт байнга ирдэг тул «нэг тус бүрийн» гэдэг
-              нь хариулт нь. Утсан дээр зүүн талд байхдаа гурван мөрөнд
-              тасарч мөрийг сунгадаг байсан тул товчны ДЭЭР нэг мөрөөр. */}
-          <div className="mb-2 flex w-full flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-            <span className="text-muted-foreground text-xs font-medium">
-              Үнэртэн нэг тус бүрийн хэмжээ сонгох
-            </span>
-            <div className="bg-secondary flex items-center gap-0.5 rounded-full p-0.5 *:flex-1 sm:*:flex-none">
-              {BUNDLE_ML_SIZES.map((size) => (
-                <button
-                  key={size}
-                  onClick={() => changeMl(size)}
-                  aria-pressed={size === ml}
-                  className={cn(
-                    // Харагдах өндөр 36px, дарах талбай нь `before:`-ээр 44px
-                    // (DESIGN.md-ийн доод хязгаар) — 44px-ийн цул товч sticky
-                    // тавиурыг хэт өндөр болгодог байв. Десктоп дээр
-                    // нягтруулна (`md:`), учир нь тэнд хулгана нарийн.
-                    "relative flex min-h-9 items-center justify-center rounded-full px-4 text-xs font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] md:min-h-0 md:px-3 md:py-1 md:before:hidden",
-                    size === ml
-                      ? "bg-foreground text-background shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {size}ml
-                </button>
-              ))}
-            </div>
+        {/* Header — bundle size (left) + running count / price (right).
+            Десктоп дээр нэг мөрөнд; утсан дээр хэмжээ дээр, үнэ доор. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div
+            role="group"
+            aria-label="Хэмжээ"
+            className="bg-secondary flex items-center gap-0.5 rounded-full p-0.5 *:flex-1 sm:*:flex-none"
+          >
+            {BUNDLE_ML_SIZES.map((size) => (
+              <button
+                key={size}
+                onClick={() => changeMl(size)}
+                aria-pressed={size === ml}
+                className={cn(
+                  // Харагдах өндөр 36px, дарах талбай нь `before:`-ээр 44px
+                  // (DESIGN.md-ийн доод хязгаар) — 44px-ийн цул товч sticky
+                  // тавиурыг хэт өндөр болгодог байв. Десктоп дээр
+                  // нягтруулна (`md:`), учир нь тэнд хулгана нарийн.
+                  "relative flex min-h-9 items-center justify-center rounded-full px-4 text-xs font-semibold before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] md:min-h-0 md:px-3 md:py-1 md:before:hidden",
+                  size === ml
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {size}ml
+              </button>
+            ))}
           </div>
 
           {/*
@@ -245,9 +275,10 @@ function BuilderInner({
             leaves the customer to work out both what they would have paid and
             what the second number is. Now the old total is struck through, the
             new one stands next to it, and the saving is named — the three
-            facts a discount is actually made of.
+            facts a discount is actually made of. `min-h-5` keeps the row the
+            same height before and after the first price appears.
           */}
-          <div className="flex w-full flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <div className="flex min-h-5 flex-wrap items-baseline gap-x-2.5 gap-y-1 sm:justify-end">
             <span className="text-muted-foreground text-xs">
               <span className="text-foreground font-semibold">
                 {availableSelected.length}
@@ -287,8 +318,11 @@ function BuilderInner({
           active={discountEarned}
         />
 
-        {/* Selected scents — its own full-width row of larger thumbnails */}
-        <div className="mt-3">
+        {/* Selected scents — its own full-width row of larger thumbnails.
+            Хоосон ба дүүрсэн үед ижил өндөртэй (h-17 = 64px зураг + гүйлгээний
+            4px): эс бөгөөс эхний сонголтоор тавиур өндөрсөж, доорх бараанууд
+            доошоо үсэрдэг байв. */}
+        <div className="mt-3 h-17">
           {selected.length === 0 ? (
             <div className="border-border text-muted-foreground flex h-16 items-center justify-center rounded-xl border border-dashed px-3 text-center text-sm">
               {settings.minItems} ба түүнээс дээш төрлийн үнэртэн сонгож багцаа
@@ -296,12 +330,18 @@ function BuilderInner({
               хямдралтай үнээр аваарай
             </div>
           ) : (
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <div
+              ref={trayThumbsRef}
+              className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+            >
               {selected.map((p) => {
                 const bad = !p.variantByMl[ml]?.inStock;
+                const src = packshotUrl(p.image, cutoutOn);
+                const cutout = isCutoutUrl(src);
                 return (
                   <button
                     key={p.productId}
+                    data-tray-thumb={p.productId}
                     onClick={() => toggle(p)}
                     aria-label={`${p.brand} ${p.name} хасах`}
                     title={
@@ -310,20 +350,24 @@ function BuilderInner({
                         : `${p.brand} — ${p.name}`
                     }
                     className={cn(
-                      "bg-muted group relative size-16 shrink-0 overflow-hidden rounded-xl border transition-transform hover:-translate-y-0.5",
+                      // Фон нь зураг дээр биш НҮДЭН дээр: нисэх хооронд
+                      // зөвхөн сав (img) нуугдаж, хоосон фонтой нүд шууд
+                      // харагдана — сав түүн рүү нисэж буухад фон солигдохгүй.
+                      "group relative size-16 shrink-0 overflow-hidden rounded-xl border transition-transform hover:-translate-y-0.5",
+                      cutout ? "bg-packshot" : "bg-muted",
                       bad
                         ? "border-destructive ring-destructive/50 ring-2"
                         : "border-border",
                     )}
                   >
-                    {p.image && (
+                    {src && (
                       <Image
-                        src={packshotUrl(p.image, cutoutOn)!}
+                        src={src}
                         alt={p.name}
                         fill
                         sizes="64px"
                         className={cn(
-                          thumbFitClass(packshotUrl(p.image, cutoutOn)),
+                          cutout ? "object-contain" : "object-cover",
                           bad && "opacity-40 grayscale",
                         )}
                       />
@@ -383,48 +427,53 @@ function BuilderInner({
           тунгалаг хүрээний дүрмээр арилдаг байв. Одоо товч өөрийн төлөвөө
           бичгээр хэлнэ — хэдэн үнэртэн дутуу, эсвэл ямар дүнд үүсэх нь.
         */}
-        {selected.length > 0 && (
-          <Button
-            type="button"
-            size="lg"
-            disabled={!canCreate}
-            onClick={() => {
-              setName("");
-              setOpen(true);
-            }}
-            className="mt-3 w-full"
-          >
-            {unavailableSelected.length > 0
-              ? `${unavailableSelected.length} үнэртэн ${ml}ml-д байхгүй`
-              : availableSelected.length < settings.minItems
-                ? `Багц үүсгэх (${availableSelected.length}/${settings.minItems})`
-                : `Багц үүсгэх · ${formatPrice(price)}`}
-          </Button>
-        )}
+        {/* Хоосон үед ч (идэвхгүй) харагдана — тавиурын өндөр сонголтоос
+            үл хамааран тогтмол байх ёстой. Эхний сонголтоор товч гарч ирэх /
+            сүүлийнхийг хасахад алга болоход тавиур 60px өндөрсөж/намсаж,
+            хөтөч scroll-оо тохируулдаг (scroll anchoring) тул бараанууд
+            үсэрч, толгой (site-header) scroll гэж ойлгоод гарч ирээд алга
+            болдог байв. */}
+        <Button
+          type="button"
+          size="lg"
+          disabled={!canCreate}
+          onClick={() => {
+            setName("");
+            setOpen(true);
+          }}
+          className="bg-cta text-cta-foreground hover:bg-cta/90 mt-3 w-full"
+        >
+          {unavailableSelected.length > 0
+            ? `${unavailableSelected.length} үнэртэн ${ml}ml-д байхгүй`
+            : availableSelected.length < settings.minItems
+              ? `Багц үүсгэх (${availableSelected.length}/${settings.minItems})`
+              : `Багц үүсгэх · ${formatPrice(price)}`}
+        </Button>
       </div>
     </div>
   );
 
   return (
     <div>
-      {/* Catalog-style controls — mobile row */}
-      <div className="border-border flex items-center gap-2 border-y py-3 lg:hidden">
-        <CatalogFilterSheet
-          brands={brands}
-          brandLogos={brandLogos}
-          priceBounds={priceBounds}
-          families={families}
-          showKind={false}
-          showSale={false}
-        />
-        <CatalogSort iconOnly options={BUILDER_SORT_OPTIONS} />
-        <CatalogSearch
-          className="flex-1"
-          placeholder={BUILDER_SEARCH_PLACEHOLDER}
-        />
+      {/* Утсан дээр каталогтой ижил: хайлт бүтэн өргөнөөр, доор нь
+          шүүлтүүр/эрэмбэ 2 баганаар нэртэй. */}
+      <div className="border-border space-y-2 border-y py-3 lg:hidden">
+        <CatalogSearch placeholder={BUILDER_SEARCH_PLACEHOLDER} />
+        <div className="grid grid-cols-2 gap-2">
+          <CatalogFilterSheet
+            brands={brands}
+            brandLogos={brandLogos}
+            priceBounds={priceBounds}
+            families={families}
+            showKind={false}
+            showSale={false}
+            labeled
+          />
+          <CatalogSort labeled options={BUILDER_SORT_OPTIONS} />
+        </div>
       </div>
 
-      <div className="mt-6 flex gap-10 lg:mt-8">
+      <div className="mt-3 flex gap-10 lg:mt-8">
         {/* Desktop sidebar */}
         <aside className="hidden w-96 shrink-0 lg:block">
           <CatalogSearch
@@ -499,7 +548,12 @@ function BuilderInner({
                         </span>
                       )}
                       <button
-                        onClick={() => toggle(p)}
+                        onClick={(e) =>
+                          toggle(
+                            p,
+                            e.currentTarget.parentElement?.querySelector("img"),
+                          )
+                        }
                         disabled={disabled}
                         aria-pressed={on}
                         aria-label={on ? "Хасах" : "Нэмэх"}
@@ -635,13 +689,17 @@ function DiscountHint({
     return (
       <p className="border-gold-strong/30 bg-gold-strong/8 text-gold-strong mt-3 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium">
         <BadgePercent className="size-3.5 shrink-0" />
-        {minItems}+ үнэртэн сонгосон тул {pct}% хямдрал бодогдлоо
+        {/* Утасны өргөнд НЭГ мөрөнд багтах ёстой: хоёр мөр болбол тавиур
+            өндөрсөж, хасахад намсаж scroll anchoring → толгой гарч ирдэг
+            (тавиурын товчны тайлбарыг үз). `minItems` нь доорх хоёр төлөвт
+            аль хэдийн хэлэгдсэн. */}
+        Багцын {pct}% хямдрал бодогдлоо
       </p>
     );
   }
 
   return (
-    <p className="bg-secondary text-muted-foreground mt-3 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs">
+    <p className="bg-secondary text-muted-foreground mt-3 flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-2 text-xs">
       <BadgePercent className="size-3.5 shrink-0" />
       {/* Нэгийг ч сонгоогүй бол нийт тоо нь ойлгомжтой, харин сонгож эхэлсэн
           хойно ҮЛДСЭН тоо нь хэрэгтэй: «4 үнэртэн сонговол» гэдэг нь гурав

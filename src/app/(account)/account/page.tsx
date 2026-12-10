@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Gem,
   KeyRound,
+  Palette,
   LogOut,
   Pencil,
   Ticket,
@@ -23,9 +24,10 @@ import { AddressBook } from "@/features/account/components/address-book";
 import { PasscodeDialog } from "@/features/account/components/passcode-dialog";
 import { ProfileEditDialog } from "@/features/account/components/profile-edit-dialog";
 import { EmailSettings } from "@/features/account/components/email-settings";
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { useSignOutConfirm } from "@/features/account/components/use-sign-out-confirm";
 import { isPhoneEmail } from "@/lib/auth/phone-email";
-import { formatPhone } from "@/lib/format";
+import { formatNumber, formatPhone } from "@/lib/format";
 import { WheelEntryCard } from "@/features/lucky-wheel/components/wheel-entry-card";
 import type { ProductListItem } from "@/lib/types";
 import { useFeatureFlag } from "@/components/feature-flags";
@@ -269,7 +271,11 @@ export default function ProfilePage() {
           href="/account/loyalty"
           kicker="V Point"
           value={loyalty}
-          sub={pendingPoints > 0 ? `+${pendingPoints} түгжээтэй` : undefined}
+          sub={
+            pendingPoints > 0
+              ? `+${formatNumber(pendingPoints)} түгжээтэй`
+              : undefined
+          }
           gold
         />
         <Tile
@@ -357,6 +363,15 @@ export default function ProfilePage() {
             <ChevronRight className="text-muted-foreground ml-auto size-4" />
           </button>
         )}
+
+        {/* Загвар солих — утасны цэсний доод хэсэгт бас бий (хоёр газар).
+            Мөр нь товч биш: switch өөрөө дарагдана. Дүрс, нэр нь desktop-ийн
+            профайл цэстэй (profile-menu.tsx) ижил. */}
+        <div className="bg-card flex w-full items-center gap-4 rounded-xl p-4">
+          <IconCircle icon={Palette} />
+          <span className="font-medium">Загвар</span>
+          <ThemeSwitcher className="ml-auto" />
+        </div>
       </div>
 
       {/* Email notifications — register, change, or switch off */}
@@ -461,7 +476,7 @@ function Tile({
         </span>
       </div>
       <p className="font-serif text-2xl/snug font-semibold tabular-nums">
-        {value}
+        {formatNumber(value)}
       </p>
       {sub && <p className="text-muted-foreground text-xs">{sub}</p>}
     </MotionLink>

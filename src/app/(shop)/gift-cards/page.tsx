@@ -25,7 +25,7 @@ export default async function GiftCardsPage() {
   const designs = await getGiftCardDesigns();
   if (designs.length === 0) notFound();
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-12">
+    <div className="mx-auto max-w-6xl px-4 pt-4 pb-8 md:px-8 md:py-12">
       <MarkSeen seenKey="gift-cards" />
       <header className="mb-8 max-w-2xl">
         <h1 data-page-title className="text-3xl font-semibold tracking-tight">

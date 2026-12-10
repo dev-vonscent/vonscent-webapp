@@ -103,11 +103,11 @@ describe("CollectionDetail size buttons", () => {
   it("hint under the selector follows the selected size", async () => {
     render(<CollectionDetail collection={collection(PRICES)} />);
     expect(screen.getByTestId("size-hint").textContent).toBe(
-      "Нийт 120 цацалт, эрсдэлгүй туршилт",
+      "Бага зардлаар шинэ үнэрүүд туршиж үзэх",
     );
     await userEvent.click(screen.getByRole("radio", { name: "10ml ×4" }));
     expect(screen.getByTestId("size-hint").textContent).toBe(
-      "Аялалд, онгоцонд ч зөвшөөрөгдөнө",
+      "Аялал зугаалга, урт хугацааны хэрэглээ",
     );
   });
 

@@ -15,6 +15,7 @@ import { eventBadgeMap, eventThemeMap } from "@/features/sale-events/lib";
 import { SALE_EVENT_TICKER_DEFAULT } from "@/lib/constants";
 import { SaleEventsProvider } from "@/features/sale-events/components/sale-events-provider";
 import { getLiveBundleEvents } from "@/features/collections/api";
+import { getMenuPerks } from "@/features/content/api";
 import { SaleEventTicker } from "@/features/sale-events/components/sale-event-ticker";
 
 /**
@@ -43,10 +44,13 @@ export default async function ShopLayout({
   // хаалттай / алдаатай үед хоосон — хуудсыг хэзээ ч унагахгүй.
   // 16.7: бэлэн багцтай арга хэмжээ («Багц» табын chip) — `catalog` tag,
   // 3600с кэш (`getLiveBundleEvents`); туг хаалттай бол хоосон.
-  const [live, pcts, bundleEvents] = await Promise.all([
+  // Цэсний тайлбарын тоо (багцын %, сэтгэгдлийн оноо): алдаа гарвал тоогүй
+  // тайлбар — хуудсыг унагахгүй, өгөгдмөл тоо «зөв» мэт кэшлэгдэхгүй.
+  const [live, pcts, bundleEvents, menuPerks] = await Promise.all([
     getLiveSaleEvents(),
     getLiveEventPcts(),
     getLiveBundleEvents(),
+    getMenuPerks().catch(() => null),
   ]);
   return (
     <SaleEventsProvider
@@ -77,6 +81,7 @@ export default async function ShopLayout({
         }))}
       />
       <SiteHeader
+        menuPerks={menuPerks}
         menuSocial={
           <Suspense fallback={null}>
             <MenuSocialLinks />
