@@ -90,8 +90,10 @@ export function periodRange(
 }
 
 /**
- * Захиалгын жагсаалтаас нийт худалдан авалт — `user_lifetime_spend` (0143)-ийн
- * хуулбар: төлөгдсөн, цуцлагдаагүй захиалгын купоны дараах барааны дүн.
+ * Захиалгын жагсаалтаас нийт худалдан авалт — `user_lifetime_spend` (0210)-ийн
+ * хуулбар: төлөгдсөн, цуцлагдаагүй БАРААНЫ захиалгын купон ба V point-ын
+ * дараах дүн. Бэлгийн картын захиалга (0179) ба V point-оор төлсөн хэсэг
+ * түвшинд тоологдохгүй.
  */
 export function lifetimeSpendOf(
   orders: readonly {
@@ -99,9 +101,21 @@ export function lifetimeSpendOf(
     status: string;
     subtotal: number;
     discount: number | null;
+    loyalty_used?: number | null;
+    order_type?: string | null;
   }[],
 ): number {
   return orders
-    .filter((o) => o.payment_status === "paid" && o.status !== "cancelled")
-    .reduce((sum, o) => sum + Math.max(o.subtotal - (o.discount ?? 0), 0), 0);
+    .filter(
+      (o) =>
+        o.payment_status === "paid" &&
+        o.status !== "cancelled" &&
+        (o.order_type ?? "goods") === "goods",
+    )
+    .reduce(
+      (sum, o) =>
+        sum +
+        Math.max(o.subtotal - (o.discount ?? 0) - (o.loyalty_used ?? 0), 0),
+      0,
+    );
 }

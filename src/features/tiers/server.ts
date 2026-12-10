@@ -180,7 +180,9 @@ export async function getTiersForUsers(
   if (!admin) return {};
   const { data, error } = await admin
     .from("orders")
-    .select("user_id, payment_status, status, subtotal, discount")
+    .select(
+      "user_id, payment_status, status, subtotal, discount, loyalty_used, order_type",
+    )
     .in("user_id", ids)
     .eq("payment_status", "paid")
     .neq("status", "cancelled");
@@ -194,6 +196,8 @@ export async function getTiersForUsers(
     status: string;
     subtotal: number;
     discount: number | null;
+    loyalty_used: number | null;
+    order_type: string | null;
   };
   const byUser = new Map<string, Row[]>();
   for (const r of (data as Row[] | null) ?? []) {

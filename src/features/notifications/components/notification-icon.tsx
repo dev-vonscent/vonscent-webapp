@@ -38,6 +38,7 @@ const ICONS: Record<NotificationKind, IconComponent> = {
   order_refunded: RotateCcw,
   order_saved: Bookmark,
   coupon_expiring: Ticket,
+  gift_card: Gift,
 };
 
 /** Төрлийн дүрс — map-аас сонгоно (render бүрт шинэ component үүсгэхгүй). */

@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { FieldError, fieldErrorProps } from "@/components/ui/form-field";
 import { rateLimitMessage } from "@/lib/rate-limit-client";
 import { toast } from "@/lib/toast";
@@ -20,14 +19,11 @@ interface RedeemResponse {
   points?: number;
   error?: string;
   message?: string;
-  amount?: number;
 }
 
 async function redeem(
-  body: ({ token: string } | { code: string }) & { confirmOwn?: boolean },
-): Promise<
-  { points: number } | { error: string; code?: string; amount?: number }
-> {
+  body: { token: string } | { code: string },
+): Promise<{ points: number } | { error: string }> {
   try {
     const res = await fetch("/api/gift-cards/redeem", {
       method: "POST",
@@ -39,8 +35,6 @@ async function redeem(
     const data = (await res.json().catch(() => null)) as RedeemResponse | null;
     if (res.ok && data?.ok) return { points: data.points ?? 0 };
     return {
-      code: data?.error,
-      amount: data?.amount,
       error:
         data?.message ??
         (data?.error ? REDEEM_MESSAGES[data.error] : undefined) ??
@@ -49,40 +43,6 @@ async function redeem(
   } catch {
     return { error: GENERIC_ERROR };
   }
-}
-
-/**
- * Худалдан авагч өөрийн картаа оноо болгох гэж байна — сервер `OWN_CARD`
- * буцаасны дараа л гарна (redeem route). Бэлэглэх гэж байсан картаа андуурч
- * ашиглахаас сэргийлнэ.
- */
-function OwnCardConfirm({
-  open,
-  onOpenChange,
-  amount,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  amount: number;
-  onConfirm: () => Promise<void>;
-}) {
-  return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Өөрийн картаа ашиглах уу?"
-      description={
-        <>
-          Та өөрийн худалдаж авсан бэлгийн картаа өөрөө ашиглах гэж байна.
-          {amount > 0 && ` ${amount.toLocaleString("mn-MN")} V point таны дансанд орно.`}{" "}
-          Үүний дараа карт өөр хүнд ашиглагдахгүй.
-        </>
-      }
-      confirmLabel="Тийм, ашиглах"
-      onConfirm={onConfirm}
-    />
-  );
 }
 
 /**
@@ -102,14 +62,13 @@ export function GiftCardRedeemAction({
   loggedIn: boolean;
   /** Нэвтэрсэн бүртгэлийн нэр — оноо хэний дансанд орохыг хэлнэ. */
   viewerName?: string | null;
-  /** Худалдан авагч өөрөө нээсэн (холбоосоо шалгах гэж г.м.). */
+  /** Худалдан авагч өөрөө нээсэн — өөрийн картаа ашиглах боломжгүй (0210). */
   viewerIsBuyer?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [points, setPoints] = React.useState<number | null>(null);
-  const [confirmOwn, setConfirmOwn] = React.useState(false);
   const next = encodeURIComponent(`/gift/${token}`);
 
   if (points !== null) {
@@ -159,44 +118,45 @@ export function GiftCardRedeemAction({
     );
   }
 
-  async function onRedeem(own = false) {
+  // Худалдан авагч өөрийн картаа ашиглахгүй (0210) — товч огт гаргахгүй,
+  // холбоосоо хүлээн авагчдаа өгөхийг сануулна.
+  if (viewerIsBuyer) {
+    return (
+      <div
+        role="note"
+        className="bg-secondary flex gap-3 rounded-xl p-4 text-sm"
+      >
+        <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p>
+          Энэ картыг <strong className="font-semibold">та</strong> худалдаж
+          авсан тул өөрийн бүртгэлд ашиглах боломжгүй. Холбоос эсвэл кодоо
+          бэлэглэх хүндээ хуваалцаарай.{" "}
+          <Link
+            href="/account/gift-cards"
+            className="font-medium underline underline-offset-2"
+          >
+            Миний бэлгийн карт
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
+  async function onRedeem() {
     setPending(true);
     setError(null);
-    const result = await redeem({ token, confirmOwn: own });
+    const result = await redeem({ token });
     setPending(false);
     if ("points" in result) {
-      setConfirmOwn(false);
       setPoints(result.points);
       router.refresh();
-    } else if (result.code === "OWN_CARD") {
-      setConfirmOwn(true);
     } else {
-      setConfirmOwn(false);
       setError(result.error);
     }
   }
 
   return (
     <div className="space-y-3">
-      {viewerIsBuyer && (
-        <div
-          role="note"
-          className="bg-secondary flex gap-3 rounded-xl p-4 text-sm"
-        >
-          <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <p>
-            Энэ картыг <strong className="font-semibold">та</strong> худалдаж
-            авсан. Бэлэглэх гэж байгаа бол доорх товчийг бүү дар — оноо таны
-            дансанд орж, карт хүлээн авагчид ашиглагдахгүй болно.
-          </p>
-        </div>
-      )}
-      <OwnCardConfirm
-        open={confirmOwn}
-        onOpenChange={setConfirmOwn}
-        amount={amount}
-        onConfirm={() => onRedeem(true)}
-      />
       <LoadingButton
         loading={pending}
         onClick={() => onRedeem()}
@@ -238,25 +198,20 @@ export function GiftCardCodeForm() {
   const [code, setCode] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>();
-  const [ownAmount, setOwnAmount] = React.useState<number | null>(null);
 
-  async function submit(own: boolean) {
+  async function submit() {
     setPending(true);
     setError(undefined);
-    const result = await redeem({ code, confirmOwn: own });
+    const result = await redeem({ code });
     setPending(false);
     if ("points" in result) {
-      setOwnAmount(null);
       setCode("");
       toast.success(
         `${result.points.toLocaleString("mn-MN")} V point таны дансанд орлоо.`,
         "Бэлэг хүлээн авлаа",
       );
       router.refresh();
-    } else if (result.code === "OWN_CARD") {
-      setOwnAmount(result.amount ?? 0);
     } else {
-      setOwnAmount(null);
       setError(result.error);
     }
   }
@@ -267,17 +222,11 @@ export function GiftCardCodeForm() {
       setError("Бэлгийн кодоо бичнэ үү.");
       return;
     }
-    void submit(false);
+    void submit();
   }
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-1.5">
-      <OwnCardConfirm
-        open={ownAmount !== null}
-        onOpenChange={(o) => !o && setOwnAmount(null)}
-        amount={ownAmount ?? 0}
-        onConfirm={() => submit(true)}
-      />
       <Label htmlFor="gift-code">Бэлгийн код</Label>
       <div className="flex gap-2">
         <Input
