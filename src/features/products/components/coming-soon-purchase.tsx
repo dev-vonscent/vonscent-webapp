@@ -18,7 +18,7 @@ export function ComingSoonPurchase({ product }: { product: ProductDetail }) {
     <div className="space-y-6">
       {sizes.length > 0 && (
         <div className="space-y-3">
-          <p className="text-sm font-medium">Ирэх хэмжээ ба үнэ</p>
+          <p className="text-sm font-medium">Худалдаалагдах хэмжээ ба үнэ</p>
           <ul className="grid grid-cols-4 gap-2">
             {sizes.map((v) => (
               <li

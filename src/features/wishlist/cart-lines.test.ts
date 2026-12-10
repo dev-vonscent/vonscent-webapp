@@ -1,7 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { SEED_PRODUCTS } from "@/features/products/seed";
 import type { ProductDetail, Variant } from "@/lib/types";
-import { cheapestVariant, isAddable, wishlistCartLines } from "./cart-lines";
+import type {
+  Collection,
+  CollectionPriceAtMl,
+} from "@/features/collections/types";
+import {
+  cheapestBundlePrice,
+  cheapestVariant,
+  isAddable,
+  wishlistCartLines,
+} from "./cart-lines";
 
 const base = SEED_PRODUCTS[0]!;
 
@@ -111,5 +120,29 @@ describe("wishlistCartLines («Бүгдийг сагслах»)", () => {
       variants: [variant("stale-5", 5, 30000, false)],
     });
     expect(wishlistCartLines([stale])).toEqual([]);
+  });
+});
+
+describe("cheapestBundlePrice", () => {
+  const row = (ml: number, price: number, available: boolean) =>
+    ({ ml, price, available }) as CollectionPriceAtMl;
+  const bundle = (prices: CollectionPriceAtMl[], soldOut = false) =>
+    ({ soldOut, prices }) as Collection;
+
+  it("авч болох хамгийн хямд хэмжээ", () => {
+    expect(
+      cheapestBundlePrice(
+        bundle([
+          row(2, 40000, false),
+          row(5, 70000, true),
+          row(10, 120000, true),
+        ]),
+      )?.ml,
+    ).toBe(5);
+  });
+
+  it("дууссан / бүрдэхгүй багц сагсанд орохгүй", () => {
+    expect(cheapestBundlePrice(bundle([row(5, 70000, true)], true))).toBeNull();
+    expect(cheapestBundlePrice(bundle([row(5, 70000, false)]))).toBeNull();
   });
 });

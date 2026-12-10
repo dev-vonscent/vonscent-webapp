@@ -935,6 +935,21 @@
   html:has(.admin-shell) {
     overscroll-behavior-y: none;
   }
+  /*
+   * Админы number input-д хөтчийн ±-ийн сум (spinner) байхгүй: үнэ, тоо
+   * ширхэгийг гараар бичдэг, сум нь санамсаргүй 1-ээр өөрчлөх эрсдэл л
+   * нэмнэ. Dialog нь body руу portal хийгддэг тул `html:has()`-аар.
+   * Гүйлгэх үеийн өөрчлөлтийг `NumberWheelGuard` хаадаг.
+   */
+  html:has(.admin-shell) input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  html:has(.admin-shell) input[type="number"]::-webkit-inner-spin-button,
+  html:has(.admin-shell) input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
   html {
     scrollbar-width: thin;
     /*
