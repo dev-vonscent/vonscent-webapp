@@ -27,7 +27,7 @@ import { EmailSettings } from "@/features/account/components/email-settings";
 import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { useSignOutConfirm } from "@/features/account/components/use-sign-out-confirm";
 import { isPhoneEmail } from "@/lib/auth/phone-email";
-import { formatPhone } from "@/lib/format";
+import { formatNumber, formatPhone } from "@/lib/format";
 import { WheelEntryCard } from "@/features/lucky-wheel/components/wheel-entry-card";
 import type { ProductListItem } from "@/lib/types";
 import { useFeatureFlag } from "@/components/feature-flags";
@@ -271,7 +271,11 @@ export default function ProfilePage() {
           href="/account/loyalty"
           kicker="V Point"
           value={loyalty}
-          sub={pendingPoints > 0 ? `+${pendingPoints} түгжээтэй` : undefined}
+          sub={
+            pendingPoints > 0
+              ? `+${formatNumber(pendingPoints)} түгжээтэй`
+              : undefined
+          }
           gold
         />
         <Tile
@@ -472,7 +476,7 @@ function Tile({
         </span>
       </div>
       <p className="font-serif text-2xl/snug font-semibold tabular-nums">
-        {value}
+        {formatNumber(value)}
       </p>
       {sub && <p className="text-muted-foreground text-xs">{sub}</p>}
     </MotionLink>

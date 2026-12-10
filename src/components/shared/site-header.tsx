@@ -55,7 +55,7 @@ const TITLES: Record<string, string> = {
   "/wishlist": "Хүслийн жагсаалт",
   "/account": "Миний бүртгэл",
   "/account/orders": "Миний захиалга",
-  "/account/loyalty": "Урамшуулал",
+  "/account/loyalty": "V point",
   "/account/addresses": "Хаягууд",
   "/account/coupons": "Миний купон",
   "/account/gift-cards": "Бэлгийн карт",
