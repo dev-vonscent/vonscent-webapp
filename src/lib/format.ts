@@ -114,3 +114,8 @@ export function formatTimeAgo(
   if (date.getTime() >= now.getTime() - 30_000) return "саяхан";
   return formatDistanceToNow(date, { addSuffix: true, locale: mn });
 }
+
+/** Бүхэл тоог мянгатын таслалтай бичнэ, e.g. 290800 -> "290,800" (оноо, тоолуур). */
+export function formatNumber(value: number): string {
+  return mnt.format(Math.round(value));
+}
