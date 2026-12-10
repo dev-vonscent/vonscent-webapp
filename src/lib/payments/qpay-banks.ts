@@ -97,7 +97,18 @@ const BANKS: readonly BankMeta[] = [
   { scheme: "sono", name: "Sono", short: "SONO", category: "wallet" },
   { scheme: "payon", name: "PayOn", short: "PAY", category: "wallet" },
   { scheme: "tino", name: "Tino", short: "TINO", category: "wallet" },
+  { scheme: "netpay", name: "NetPay", short: "NET", category: "wallet" },
 ];
+
+/**
+ * QPay апп-ын scheme-ийг хааяа сольдог — танигдаагүй scheme «Бусад» бүлгийн
+ * хамгийн сүүлд унадаг. 2026-12: TDB `tdbbank://` → `tdbbankv2://` болж,
+ * prod дээр TDB хамгийн сүүлд харагдаж байв. Хуучин нэрээ хадгалж
+ * (сүүлд хэрэглэсэн апп localStorage-д) шинийг нь ижил мөр рүү чиглүүлнэ.
+ */
+const SCHEME_ALIAS: Readonly<Record<string, string>> = {
+  tdbbankv2: "tdbbank",
+};
 
 const BY_SCHEME = new Map(BANKS.map((b) => [b.scheme, b]));
 const ORDER = new Map(BANKS.map((b, i) => [b.scheme, i]));
@@ -133,7 +144,8 @@ export interface BankGroup {
 }
 
 function resolve(d: { name: string; link: string; logo?: string }): BankLink {
-  const scheme = schemeOf(d.link);
+  const raw = schemeOf(d.link);
+  const scheme = SCHEME_ALIAS[raw] ?? raw;
   const meta = BY_SCHEME.get(scheme);
   return {
     name: meta?.name ?? d.name,

@@ -5,25 +5,37 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { Check, ChevronDown, QrCode, RefreshCw, XCircle } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Clock,
+  QrCode,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { formatPrice } from "@/lib/format";
 import { trackPurchase } from "@/lib/analytics";
-import { BANK_TRANSFER, PAYMENT_WINDOW_MINUTES } from "@/lib/constants";
+import {
+  BANK_TRANSFER,
+  PAYMENT_WINDOW_MINUTES,
+  RESERVE_TIMEOUT_MINUTES,
+  SUPPORT_HOURS,
+  SUPPORT_PHONE,
+} from "@/lib/constants";
 import { toast } from "@/lib/toast";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { orderSummaryRows, type OrderSummaryRow } from "@/lib/orders/summary";
 import {
-  DELIVERY_END_HOUR,
-  DISPATCH_HOUR,
   earliestDeliveryDay,
-  formatDeliveryDay,
+  formatDayLabel,
   projectedDeliveryDay,
 } from "@/lib/time";
 import { clearPendingOrder } from "@/features/checkout/pending-order";
+import { TIER_COLOR, tierForSpend, tierProgress } from "@/features/tiers/lib";
+import { TierGem } from "@/features/tiers/components/tier-gem";
 import { requestAbandon } from "../abandon";
 import type { PaymentView } from "../types";
 import { formatSendAt as formatGiftSendAt } from "@/features/gift-cards/email-docs";
@@ -38,9 +50,10 @@ import { CopyRow } from "./copy-row";
  * `confirmed`. So the page opens as "pay now", not as a receipt, and the whole
  * layout exists to get one thing done before the hold lapses.
  *
- * The hierarchy is deliberate: the amount is the hero, the bank apps are the
- * single obvious action, and everything else (QR, invoice id, order number)
- * recedes. Its predecessor led with a big green tick and a card of key/value
+ * The hierarchy is deliberate: the bank apps are the single obvious action,
+ * and everything else (QR, invoice id, order number) recedes. (The big amount
+ * heading was dropped 2026-12-10 — the total lives in the recap, the deadline
+ * in the countdown pill.) Its predecessor led with a big green tick and a card of key/value
  * rows, which read as a receipt for money nobody had sent yet.
  *
  * While a payment is outstanding the page offers no way out of it — no link to
@@ -89,8 +102,39 @@ const POLL_MS = 3_000;
  * шалгах» товч хэрэглэгчийн гарт байна.
  */
 const VERIFY_EVERY = 20;
-/** Stop polling eventually; the reserve hold is long gone by then. */
+/**
+ * Хуучин (`reserve_expires_at`-гүй) захиалгад poll хийх дээд хугацаа. Бусад
+ * үед нөөцийн хугацаа дуустал (+1 минут) шалгана — хэрэглэгчид харуулах
+ * эцсийн хугацааны дараах 5 минутад төлөгдсөн төлбөрийг ч барина.
+ */
 const POLL_TIMEOUT_MS = 20 * 60_000;
+
+/** Хэрэглэгчид хэлэх эцсийн хугацаа нөөцийн хугацаанаас хэдэн мс өмнө. */
+const DEADLINE_LEAD_MS =
+  (RESERVE_TIMEOUT_MINUTES - PAYMENT_WINDOW_MINUTES) * 60_000;
+
+/**
+ * Секунд тутмын цаг — зөвхөн client дээр (SSR-д null), hydration зөрөхгүй.
+ * `active` худал бол зогсоно.
+ */
+function useNow(active: boolean): number | null {
+  const [now, setNow] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+/** «29:41» */
+function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1_000));
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${m}:${String(sec).padStart(2, "0")}`;
+}
 
 export function PaymentPanel({
   view,
@@ -118,15 +162,20 @@ export function PaymentPanel({
   const [deliverOn, setDeliverOn] = React.useState(view.deliverOn);
   const [checking, setChecking] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  /**
-   * Автомат шалгалт зогссон (`POLL_TIMEOUT_MS`). Гараар шалгах товч ажилласаар
-   * байгаа ч тэр нь ОДОО цорын ганц ажиллаж буй зам болсныг хэлэх ёстой.
-   */
-  const [stale, setStale] = React.useState(false);
   const router = useRouter();
 
   const isQpay = view.paymentMethod === "qpay";
   const waiting = !paid && !cancelled;
+  /**
+   * Төлөх эцсийн хугацаа. Өмнө нь 20 минутын дараа «Автомат шалгалт
+   * зогслоо» гэж гардаг байсан нь хугацаа дууссан ч төлж болох юм шиг
+   * уншигддаг байв (клиент, 2026-12-10). Одоо хугацааг тоолуураар хэлж,
+   * дуусмагц QR-ийг нууна.
+   */
+  const reserveEnd = view.expiresAt ? Date.parse(view.expiresAt) : null;
+  const deadline = reserveEnd != null ? reserveEnd - DEADLINE_LEAD_MS : null;
+  const now = useNow(waiting && deadline != null);
+  const expired = deadline != null && now != null && now >= deadline;
   /** Set only when the invoice asks for less than the order is worth. */
   const testAmount =
     view.invoice && view.invoice.amount < view.total
@@ -166,25 +215,21 @@ export function PaymentPanel({
   // таб идэвхгүй байх зуур төлөгдсөн бол хариу нь шууд тэнд байна.
   React.useEffect(() => {
     if (!isQpay || !waiting || view.mock) return;
-    const startedAt = Date.now();
+    const stopAt = (reserveEnd ?? Date.now() + POLL_TIMEOUT_MS) + 60_000;
     let ticks = 0;
     let timer: number | undefined;
 
-    const expired = () => Date.now() - startedAt > POLL_TIMEOUT_MS;
+    const expired = () => Date.now() > stopAt;
 
     const stop = () => {
       if (timer !== undefined) window.clearInterval(timer);
       timer = undefined;
     };
 
-    // Хугацаа дуусахад ЗӨВХӨН зогсоох нь хангалтгүй байв: «Төлбөр хүлээгдэж
-    // байна» гэсэн цохилж буй тэмдэг мөнхөд үлдэж, автомат шалгалт аль хэдийн
-    // үхсэнийг хэн ч мэдэхгүй. Амьд мэт харагддаг үхсэн индикатор нь
-    // индикатор огт байхгүйгээс дор.
-    const halt = () => {
-      stop();
-      setStale(true);
-    };
+    // Нөөцийн хугацаа дууссан — сервер захиалгыг аль хэдийн шийдсэн
+    // (`release_expired_reserves`). Хэрэглэгчид «хугацаа дууссан» дэлгэц
+    // эцсийн хугацаанаас хойш аль хэдийн харагдаж байгаа.
+    const halt = stop;
 
     const start = () => {
       if (timer !== undefined || expired()) return;
@@ -215,7 +260,14 @@ export function PaymentPanel({
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isQpay, waiting, view.mock, check]);
+  }, [isQpay, waiting, view.mock, check, reserveEnd]);
+
+  // Хуудас дээр байх зуур төлөгдвөл серверийн view хуучирсан (хүрдний эрх
+  // төлөгдөхөд л олгогдоно) — төлсний дараах дэлгэцэд шинийг нь авна.
+  const viewPaid = view.paid;
+  React.useEffect(() => {
+    if (paid && !viewPaid) router.refresh();
+  }, [paid, viewPaid, router]);
 
   // Төлөгдсөн / цуцлагдсан захиалгыг checkout дээр дахин сэргээхгүй
   // (pending-order.ts) — буцсан хүн хоосон, цэвэр checkout олно.
@@ -319,8 +371,8 @@ export function PaymentPanel({
     clearPendingOrder(token);
     if (saveForLater) {
       toast(
-        "«Миний захиалга» хэсгээс үргэлжлүүлээрэй.",
-        "Дараа захиалах руу шилжлээ",
+        "«Миний захиалга» хэсгээс ганц товшилтоор дахин захиалах боломжтой.",
+        "Төлөгдөөгүй захиалгаа «Дараа захиалах»-д хадгаллаа",
       );
       router.push("/account/orders?tab=saved");
     } else {
@@ -334,6 +386,7 @@ export function PaymentPanel({
     return <GiftCardPaidState view={view} giftCard={view.giftCard} />;
   if (paid)
     return <PaidState view={view} deliverOn={deliverOn} token={token} />;
+  if (expired) return <ExpiredState canSaveForLater={view.canSaveForLater} />;
 
   // Хуудасны орох хөдөлгөөнийг `(shop)/template.tsx` аль хэдийн өгдөг
   // (`MotionConfig` + fade-up, route бүр дээр). Энд давтах нь ижил fade-up
@@ -363,22 +416,15 @@ export function PaymentPanel({
       */}
       <div className="md:col-start-1 md:row-start-1">
         <div className="flex justify-center md:justify-start">
-          <StatusPill stale={stale} />
+          <StatusPill
+            remaining={deadline != null && now != null ? deadline - now : null}
+          />
         </div>
 
-        {/* The amount is the page. Everything else is how to send it.
-
-            `font-serif` хассан: `--font-serif` нь sans руу шийдэгддэг тул
-            (DESIGN.md → One Family Rule) энэ нь ямар ч харагдах нөлөөгүй
-            зорилго л үлдээж байв.
-
-            `md` дээр зүүн багана 420px-ийн хажууд ~260px болж хумигддаг —
-            60px-ийн зургаан оронтой дүн тэнд багтахгүй (1,234,500₮ ≈ 310px).
-            Тиймээс яг тэр зурваст нэг алхам жижигрээд, `lg` дээр багана
-            388px болмогц эргэж томорно. */}
-        <h1 className="mt-5 text-center text-5xl font-semibold tracking-tight tabular-nums sm:text-6xl md:text-left md:text-5xl lg:text-6xl">
-          {formatPrice(view.total)}
-        </h1>
+        {/* Том дүн (клиент, 2026-12-10: «хэрэг байна уу?») хасагдсан — дүн нь
+            захиалгын тоймын «Нийт төлөх дүн» мөрөнд, хугацаа нь дээрх
+            тоолуурт. Гарчиг нь дэлгэц уншигчид үлдэнэ. */}
+        <h1 className="sr-only">Төлбөр төлөх — {formatPrice(view.total)}</h1>
 
         {/*
           A staff test order under QPAY_TEST_AMOUNT collects a token sum
@@ -391,15 +437,6 @@ export function PaymentPanel({
             Тест горим — QR нь {formatPrice(testAmount)} нэхнэ, бүтэн дүнг биш.
           </p>
         )}
-
-        {/* «Барааг тань N минут нөөцөлж байна» мөрийн оронд (2026-09 UG-д
-            нуусан) хугацаа дуусахад юу болохыг хэлнэ (клиент, 2026-10).
-            Зочинд «Дараа захиалах» байхгүй — захиалга нь зүгээр цуцлагдана. */}
-        <p className="text-muted-foreground mt-3 text-center text-xs text-balance md:text-left">
-          {view.canSaveForLater
-            ? `${PAYMENT_WINDOW_MINUTES} минутын дотор төлбөр төлөгдөөгүй тохиолдолд автоматаар «Дараа захиалах» руу шилжинэ.`
-            : `${PAYMENT_WINDOW_MINUTES} минутын дотор төлбөр төлөгдөөгүй тохиолдолд захиалга автоматаар цуцлагдана.`}
-        </p>
       </div>
 
       {/*
@@ -414,7 +451,6 @@ export function PaymentPanel({
             view={view}
             checking={checking}
             error={error}
-            stale={stale}
             onManualCheck={onManualCheck}
             onRetryInvoice={onRetryInvoice}
             onMockConfirm={onMockConfirm}
@@ -422,10 +458,7 @@ export function PaymentPanel({
         ) : (
           <BankTransfer orderNo={view.orderNo} />
         )}
-        <AbandonActions
-          canSaveForLater={view.canSaveForLater}
-          onAbandon={abandon}
-        />
+        {view.canSaveForLater && <AbandonActions onAbandon={abandon} />}
       </div>
 
       <div className="md:col-start-1 md:row-start-2">
@@ -476,7 +509,7 @@ function OrderRecap({ view }: { view: PaymentView }) {
         {/* Нэг толгой мөр, хоёр биш: тусад нь десктоп/мобайл хувилбар бичвэл
             захиалгын дугаар DOM-д хоёр удаа орж, дэлгэц уншигчид ч, тестэд ч
             давхардал болно. */}
-        <span className="shrink-0 text-sm font-medium">Захиалга</span>
+        <span className="shrink-0 text-sm font-medium">Захиалгын дугаар</span>
         <span className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums md:hidden">
           {count} бараа
         </span>
@@ -624,19 +657,6 @@ function OrderRecap({ view }: { view: PaymentView }) {
           </div>
         </div>
 
-        {/* Төлбөр батлагдвал юу нэмэгдэхийг урьдчилж хэлнэ — оноо нь энэ
-          дэлгүүрт дахин ирэх шалтгаан тул төлсний дараа гэнэт олддог
-          зүйл байх ёсгүй. */}
-        {view.pointsEarned > 0 && (
-          <p className="text-muted-foreground mt-3 text-xs">
-            Энэ захиалгаас{" "}
-            <strong className="text-foreground font-medium tabular-nums">
-              +{view.pointsEarned.toLocaleString("mn-MN")} V point
-            </strong>{" "}
-            цугларна
-          </p>
-        )}
-
         {/* Төлбөр хоцорсон бол сонгосон өдөр аль хэдийн өнгөрсөн байж мэднэ —
           `mark_order_paid` (0069) төлөх мөчид өдрийг ахиулна. Тиймээс энд
           хадгалсан өдрийг биш, одоо төлөхөд хүргэгдэх өдрийг харуулна. */}
@@ -646,10 +666,12 @@ function OrderRecap({ view }: { view: PaymentView }) {
           </p>
         ) : (
           <p className="text-muted-foreground mt-3 text-xs">
+            Хүргэгдэх өдөр:{" "}
             <strong className="text-foreground font-medium">
-              {formatDeliveryDay(projectedDeliveryDay(view.deliverOn))}
-            </strong>{" "}
-            {DISPATCH_HOUR}:00–{DELIVERY_END_HOUR}:00 цагийн хооронд хүргэгдэнэ.
+              {formatDayLabel(
+                projectedDeliveryDay(view.deliverOn),
+              ).toLocaleLowerCase("mn")}
+            </strong>
           </p>
         )}
       </div>
@@ -676,22 +698,9 @@ function RecapRow({ label, value, credit, strong }: OrderSummaryRow) {
 
 /**
  * Live "waiting" affordance — a soft pulse, not a spinner racing the clock.
- *
- * `stale` үед цохилтыг зогсооно. Автомат шалгалт үхсэн хойно ч цохилсоор
- * байвал хуудас амьд юм шиг худал хэлж, хэрэглэгч хэзээ ч ирэхгүй хариуг
- * хүлээнэ.
+ * Үлдсэн хугацааг тоолуураар хэлнэ (хуучин захиалгад байхгүй).
  */
-function StatusPill({ stale }: { stale: boolean }) {
-  if (stale) {
-    return (
-      <div className="flex justify-center">
-        <span className="bg-card text-muted-foreground inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium">
-          <span className="bg-muted-foreground/60 size-1.5 rounded-full" />
-          Автомат шалгалт зогслоо
-        </span>
-      </div>
-    );
-  }
+function StatusPill({ remaining }: { remaining: number | null }) {
   return (
     <div className="flex justify-center">
       <span className="bg-card text-muted-foreground inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium">
@@ -700,6 +709,17 @@ function StatusPill({ stale }: { stale: boolean }) {
           <span className="bg-gold-strong relative inline-flex size-1.5 rounded-full" />
         </span>
         Төлбөр хүлээгдэж байна
+        {remaining != null && (
+          <>
+            <span aria-hidden>·</span>
+            <span
+              className="text-foreground tabular-nums"
+              aria-label={`${formatCountdown(remaining)} үлдсэн`}
+            >
+              {formatCountdown(remaining)}
+            </span>
+          </>
+        )}
       </span>
     </div>
   );
@@ -729,91 +749,98 @@ function ContactLine() {
  * үргэлжлүүлэх ёстой, QR, invoice нь эндээ үлдэнэ.
  */
 function HelpLine({ phone }: { phone: string | null }) {
+  const tel = phone ?? SUPPORT_PHONE;
   return (
     <p className="text-muted-foreground mt-4 px-1 text-xs text-pretty">
-      Захиалгатай холбоотой тодорхойгүй зүйл байвал
-      {phone ? (
-        <>
-          {" "}
-          ажлын цагаар{" "}
-          <a
-            href={`tel:${phone.replace(/\s+/g, "")}`}
-            className="text-foreground font-medium underline underline-offset-2"
-          >
-            {phone}
-          </a>{" "}
-          дугаараас лавлана уу. Эсвэл
-        </>
-      ) : null}{" "}
+      Захиалгатай холбоотой тодорхойгүй зүйл гарвал{" "}
+      <a
+        href={`tel:${tel.replace(/\s+/g, "")}`}
+        className="text-foreground font-semibold underline underline-offset-2"
+      >
+        {tel}
+      </a>{" "}
+      дугаараас лавлана уу.{" "}
+      <strong className="text-foreground font-semibold">
+        ({SUPPORT_HOURS} цаг)
+      </strong>{" "}
       <a
         href="/faq"
         target="_blank"
         rel="noopener"
-        className="text-foreground underline underline-offset-2"
+        className="text-foreground font-semibold underline underline-offset-2"
       >
-        «Түгээмэл асуулт»
+        Түгээмэл асуулт
       </a>
-      -ыг харна уу.
     </p>
   );
 }
 
 /**
- * Төлөхгүй бол гарах хоёр зам (клиент, 2026-10). Өмнө нь энэ хуудас
- * зориуд гарцгүй байсан (дээрх тайлбар) — гэвч гарцгүй үед хэрэглэгч
- * зүгээр л хаядаг бөгөөд захиалга 30 минут нөөцөө барьсаар үлддэг байв.
- * Тиймээс гол үйлдлийн ДООР, жижиг, хоёрдогч товч хэлбэрээр.
+ * Төлөхгүй бол гарах зам (клиент, 2026-10). Өмнө нь энэ хуудас зориуд
+ * гарцгүй байсан — гэвч гарцгүй үед хэрэглэгч зүгээр л хаядаг бөгөөд
+ * захиалга 30 минут нөөцөө барьсаар үлддэг байв.
+ *
+ * «Устгах» товч хасагдсан (клиент, 2026-12-10) — ганц урт «Дараа
+ * захиалахаар хадгалах». Зочинд (хадгалах газаргүй) товч огт гарахгүй:
+ * захиалга нь хугацаа дуусахад өөрөө цуцлагдана.
  */
 function AbandonActions({
-  canSaveForLater,
   onAbandon,
 }: {
-  canSaveForLater: boolean;
   onAbandon: (saveForLater: boolean) => Promise<void>;
 }) {
   const [saving, setSaving] = React.useState(false);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
   return (
-    <div className="flex gap-2 pb-5 md:px-5">
-      {canSaveForLater && (
-        <LoadingButton
-          variant="outline"
-          className="flex-1"
-          loading={saving}
-          onClick={async () => {
-            setSaving(true);
-            try {
-              await onAbandon(true);
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          Дараа захиалах
-        </LoadingButton>
-      )}
-      {/* Удирдлагатай нээлт — `ConfirmDialog`-ийн `trigger` нь `DialogTrigger`
-          биш тул түүгээр өгсөн товч дарахад юу ч болдоггүй байв. */}
-      <Button
-        variant="ghost"
-        className={cn(
-          "text-muted-foreground hover:text-destructive",
-          canSaveForLater ? "flex-1" : "w-full",
-        )}
-        disabled={saving}
-        onClick={() => setConfirmOpen(true)}
+    <div className="pb-5 md:px-5">
+      <LoadingButton
+        variant="secondary"
+        className="w-full"
+        loading={saving}
+        onClick={async () => {
+          setSaving(true);
+          try {
+            await onAbandon(true);
+          } finally {
+            setSaving(false);
+          }
+        }}
       >
-        Устгах
-      </Button>
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title="Захиалгыг устгах уу?"
-        description="Төлөгдөөгүй энэ захиалга устаж, нөөцөлсөн бараа чөлөөлөгдөнө."
-        confirmLabel="Устгах"
-        destructive
-        onConfirm={() => onAbandon(false)}
-      />
+        Дараа захиалахаар хадгалах
+      </LoadingButton>
+    </div>
+  );
+}
+
+/**
+ * Төлөх хугацаа дууссан. QR, апп нуугдана — хугацааны дараа төлсөн мөнгө
+ * цуцлагдсан захиалга дээр очих эрсдэлтэй. Сервер нөөцийн хугацаа
+ * (`reserve_expires_at`) дуусахад захиалгыг хадгалах/цуцлах тул энд ирээдүй
+ * цагаар хэлнэ; хооронд нь төлбөр орвол poller төлөгдсөн дэлгэц рүү шилжүүлнэ.
+ */
+function ExpiredState({ canSaveForLater }: { canSaveForLater: boolean }) {
+  return (
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
+      <span className="bg-secondary text-muted-foreground mx-auto flex size-16 items-center justify-center rounded-full">
+        <Clock className="size-8" strokeWidth={2} />
+      </span>
+      <h1 className="mt-6 text-3xl font-semibold tracking-tight">
+        Төлбөрийн хугацаа дууссан
+      </h1>
+      <p className="text-muted-foreground mt-2 text-pretty">
+        {canSaveForLater
+          ? "Захиалга тань «Дараа захиалах» хэсэгт хадгалагдана. «Миний захиалга» хэсгээс ганц товшилтоор дахин захиалах боломжтой."
+          : "Захиалга автоматаар цуцлагдана. Дахин захиалахыг хүсвэл сагснаасаа эхлүүлнэ үү."}
+      </p>
+      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        {canSaveForLater && (
+          <Button asChild variant="secondary">
+            <Link href="/account/orders?tab=saved">Миний захиалга</Link>
+          </Button>
+        )}
+        <Button asChild>
+          <Link href="/catalog">Дэлгүүр үзэх</Link>
+        </Button>
+      </div>
     </div>
   );
 }
@@ -822,7 +849,6 @@ function QpaySection({
   view,
   checking,
   error,
-  stale,
   onManualCheck,
   onRetryInvoice,
   onMockConfirm,
@@ -830,8 +856,6 @@ function QpaySection({
   view: PaymentView;
   checking: boolean;
   error: string | null;
-  /** Автомат шалгалт зогссон эсэх — гараар шалгах товч үндсэн үйлдэл болно. */
-  stale: boolean;
   onManualCheck: () => void;
   /** Invoice огт үүсээгүй үед хуудсыг дахин ачаалж `ensureInvoice`-ыг давтана. */
   onRetryInvoice: () => void;
@@ -976,27 +1000,14 @@ function QpaySection({
             Төлбөр баталгаажуулах (mock)
           </LoadingButton>
         ) : (
-          <>
-            {/* Автомат шалгалт зогссон бол энэ товч нь цорын ганц ажиллаж буй
-                зам болно — тиймээс хоёрдогчоос үндсэн болж, дээр нь юу
-                болсныг нэг мөрөөр хэлнэ. */}
-            {stale && (
-              <p className="text-muted-foreground text-xs">
-                Автомат шалгалт зогслоо. Төлбөрөө хийсэн бол доорх товчийг дарж
-                шалгуулна уу.
-              </p>
-            )}
-            <LoadingButton
-              variant={stale ? "default" : "secondary"}
-              size={stale ? "lg" : "default"}
-              className="w-full"
-              loading={checking}
-              onClick={onManualCheck}
-            >
-              <RefreshCw className="size-4" /> Төлбөр шалгах
-            </LoadingButton>
-            {stale && <ContactLine />}
-          </>
+          <LoadingButton
+            variant="secondary"
+            className="w-full"
+            loading={checking}
+            onClick={onManualCheck}
+          >
+            <RefreshCw className="size-4" /> Төлбөр шалгах
+          </LoadingButton>
         )}
       </div>
     </div>
@@ -1033,54 +1044,90 @@ function PaidState({
   /** Захиалгын нийтийн хуудас руу — зочин `/account/orders` руу орж чадахгүй. */
   token: string;
 }) {
+  const owner = view.owner;
+  const spins = owner?.spins ?? 0;
+  const spinsEarned = owner?.spinsEarned ?? 0;
+  const tier = owner?.tier ?? null;
+  const tierLabel = tier ? tierForSpend(tier.before + tier.added).label : null;
+  const orderHref = owner
+    ? `/account/orders/${owner.orderId}`
+    : `/order/${token}`;
   // Хуудасны орох fade-up-ыг `(shop)/template.tsx` өгдөг тул энд давтахгүй —
   // тэмдэг дээрх scale-in л үлдэнэ: төлбөр батлагдсан мөч бол энэ урсгалын
   // цорын ганц баярлах цэг, энэ нь чимэг биш хариу. `reducedMotion="user"`-ыг
   // мөн template-ийн `MotionConfig`-оос контекстээр авна.
   return (
-    <div className="mx-auto max-w-lg px-4 py-16 text-center md:py-24">
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
       <motion.span
         initial={{ scale: 0.85, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.35, delay: 0.05, ease: "easeOut" }}
-        className="bg-success/12 text-success mx-auto flex size-16 items-center justify-center rounded-full"
+        className="bg-success/12 text-success mx-auto flex size-12 items-center justify-center rounded-full md:size-16"
       >
-        <Check className="size-8" strokeWidth={2.5} />
+        <Check className="size-6 md:size-8" strokeWidth={2.5} />
       </motion.span>
 
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">
-        Төлбөр амжилттай
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-balance md:mt-6 md:text-3xl">
+        Төлбөр амжилттай төлөгдлөө
       </h1>
       <p className="text-muted-foreground mt-2">
-        Захиалга{" "}
         <span className="text-foreground font-mono font-medium">
           {view.orderNo}
         </span>{" "}
-        баталгаажлаа — {formatPrice(view.total)}
+        дугаартай захиалга баталгаажлаа
       </p>
 
-      <div className="bg-card mt-8 rounded-2xl p-5 text-left">
+      <div className="bg-card mt-6 rounded-2xl p-4 text-left md:mt-8 md:p-5">
         <p className="text-sm">
+          Хүргэгдэх өдөр:{" "}
           <strong>
-            {formatDeliveryDay(deliverOn ?? earliestDeliveryDay())}
-          </strong>{" "}
-          {DISPATCH_HOUR}:00–{DELIVERY_END_HOUR}:00 цагийн хооронд хүргэгдэнэ.
+            {formatDayLabel(
+              deliverOn ?? earliestDeliveryDay(),
+            ).toLocaleLowerCase("mn")}
+          </strong>
         </p>
         <p className="text-muted-foreground mt-2 text-xs">
-          Захиалгын явцыг «Захиалгаа харах» хэсгээс хянана.
+          Захиалгын төлвөө{" "}
+          <Link
+            href={orderHref}
+            className="text-foreground underline underline-offset-2"
+          >
+            «Миний захиалга»
+          </Link>{" "}
+          хэсгээс харна уу.
         </p>
 
-        {/* Захиалга цуцлагдаж болох хугацаанд оноо түгжээтэй байдаг
-              (0024) — «нэмэгдлээ» гэж амлаад дансанд нь харагдахгүй байх
-              нь алдаа мэт уншигддаг тул хоёуланг нь нэг мөрөнд хэлнэ. */}
+        {/* Оноо + хүрдний эрх нэг мөрөнд (клиент, 2026-12-10). */}
         {view.pointsEarned > 0 && (
           <>
             <div className="gold-rule mt-3" />
             <p className="text-muted-foreground mt-3 text-xs">
+              {tierLabel ? `${tierLabel} түвшний хэрэглэгч та` : "Та"} энэ
+              захиалгаас{" "}
               <strong className="text-foreground font-medium tabular-nums">
                 +{view.pointsEarned.toLocaleString("mn-MN")} V point
               </strong>{" "}
-              хуримтлагдлаа — хүргэгдсэний дараа зарцуулах боломжтой болно.
+              цуглууллаа.
+              {/* «Эрхтэй боллоо» нь ЭНЭ захиалга эрх авчирсан үед л —
+                  35,000₮-ийн захиалга эрх өгдөггүй (клиент, 2026-12-10).
+                  Өмнөх эрх үлдсэн бол зүгээр «байна» гэнэ. */}
+              {spins > 0 && (
+                <>
+                  {" "}
+                  Танд{" "}
+                  <Link
+                    href="/lucky-wheel"
+                    className="text-foreground font-medium underline underline-offset-2"
+                  >
+                    азын хүрд
+                  </Link>{" "}
+                  эргүүлэх{" "}
+                  <strong className="text-foreground font-medium tabular-nums">
+                    {spinsEarned > 0 ? spinsEarned : spins}
+                  </strong>{" "}
+                  {spinsEarned > 0 ? "эрх нэмэгдлээ." : "эрх байна."}
+                </>
+              )}
             </p>
           </>
         )}
@@ -1091,32 +1138,146 @@ function PaidState({
           <>
             <div className="gold-rule mt-3" />
             <p className="text-muted-foreground mt-3 text-xs">
-              Бараагаа хэрэглэж үзээд сэтгэгдлээ бичээд{" "}
+              Захиалсан үнэртнийхээ талаар бодит сэтгэгдэл, мэдрэмжээ хуваалцаад
+              тус бүрээс{" "}
               <strong className="text-foreground font-medium tabular-nums">
                 +{view.reviewPoints.toLocaleString("mn-MN")} V point
               </strong>{" "}
               цуглуулаарай. Сэтгэгдлээ{" "}
               <Link
-                href="/account/orders"
-                className="text-foreground underline underline-offset-2"
+                href={owner ? orderHref : "/account/orders"}
+                className="text-foreground font-medium underline underline-offset-2"
               >
                 «Миний захиалга»
               </Link>{" "}
-              хэсгээс бичнэ.
+              хэсэгт бичнэ үү.
             </p>
           </>
         )}
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <Button asChild variant="secondary" className="flex-1">
-          <Link href={`/order/${token}`}>Захиалгаа харах</Link>
-        </Button>
-        <Button asChild className="flex-1">
-          <Link href="/catalog">Дэлгүүр үзэх</Link>
-        </Button>
+      {tier && <TierProgressBar before={tier.before} added={tier.added} />}
+
+      {/* Утсан дээр ч хажуу хажуудаа — эс бөгөөс хоёр дахь товч эхний
+          дэлгэцээс доош, доод навигацийн ард орж байв. */}
+      <div className="mt-4 grid grid-cols-2 gap-3 md:mt-6">
+        {spins > 0 ? (
+          <Button asChild variant="secondary" className="flex-1">
+            <Link href="/lucky-wheel">Азын хүрд эргүүлэх</Link>
+          </Button>
+        ) : (
+          <Button asChild variant="secondary" className="flex-1">
+            <Link href={orderHref}>Захиалгаа харах</Link>
+          </Button>
+        )}
+        {owner && view.reviewPoints > 0 ? (
+          <Button asChild className="flex-1">
+            <Link href={`${orderHref}#review`}>Сэтгэгдэл бичих</Link>
+          </Button>
+        ) : (
+          <Button asChild className="flex-1">
+            <Link href="/catalog">Дэлгүүр үзэх</Link>
+          </Button>
+        )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Түвшний явц (клиент, 2026-12-10): одоогийн түвшин → дараагийнх, өмнөх
+ * худалдан авалт нэг өнгөөр, энэ захиалгын нэмэгдэл өөр өнгөөр ургаж
+ * гарна. Дарахад түвшний хуудас руу.
+ */
+function TierProgressBar({ before, added }: { before: number; added: number }) {
+  const after = before + added;
+  const { tier, next, remaining, ratio } = tierProgress(after);
+  const upgraded = tierForSpend(before).key !== tier.key;
+  // Шинэ түвшинд шилжсэн бол өмнөх хэсэг нь энэ түвшний мөрөнд байхгүй.
+  const beforeRatio = next
+    ? Math.min(
+        Math.max((before - tier.minSpend) / (next.minSpend - tier.minSpend), 0),
+        ratio,
+      )
+    : 1;
+  const addedRatio = next ? ratio - beforeRatio : 0;
+  return (
+    <Link
+      href="/account/tier"
+      className="bg-card hover:bg-accent mt-3 block rounded-2xl p-4 text-left transition-colors md:p-5"
+    >
+      <div className="flex items-center justify-between gap-3 text-xs font-medium">
+        <span className="flex items-center gap-1.5">
+          <TierGem tier={tier.key} />
+          {tier.label}
+        </span>
+        {next ? (
+          <span className="text-muted-foreground flex items-center gap-1.5">
+            {next.label}
+            <TierGem tier={next.key} />
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Дээд түвшин</span>
+        )}
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Түвшний явц"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(ratio * 100)}
+        className="bg-secondary mt-3 flex h-3 overflow-hidden rounded-full"
+      >
+        {/* Өмнөх худалдан авалт — одоогийн түвшний өнгөөр (Standard мөнгөлөг,
+            Gold алтан …). */}
+        <div
+          className="h-full"
+          style={{
+            width: `${beforeRatio * 100}%`,
+            backgroundColor: TIER_COLOR[tier.key],
+          }}
+        />
+        {/* Энэ захиалгын нэмэгдэл — ногоон (`--done`), өмнөх хэсгийн
+            үзүүрээс ургаж гарна. Зүүн ирмэгийн цагаан зураас нь хоёр
+            хэсгийг тусгаарлана. */}
+        <motion.div
+          className={cn(
+            "bg-done h-full rounded-r-full",
+            beforeRatio > 0 && "border-card border-l-2",
+          )}
+          initial={{ width: 0 }}
+          animate={{ width: `${addedRatio * 100}%` }}
+          transition={{ duration: 1, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </div>
+      <div className="mt-2.5 flex items-center justify-between gap-3 text-xs">
+        <span className="text-muted-foreground">
+          {upgraded ? (
+            <strong className="text-foreground font-medium">
+              {tier.label} түвшинд шилжлээ!
+            </strong>
+          ) : next ? (
+            <>
+              {next.label} хүртэл{" "}
+              <strong className="text-foreground font-medium tabular-nums">
+                {formatPrice(remaining)}
+              </strong>
+            </>
+          ) : (
+            "Та хамгийн дээд түвшинд байна"
+          )}
+        </span>
+        <motion.span
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 1.2 }}
+          className="bg-done/12 text-done inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 font-medium tabular-nums"
+        >
+          <span className="bg-done size-1.5 rounded-full" aria-hidden />
+          Энэ захиалга +{formatPrice(added)}
+        </motion.span>
+      </div>
+    </Link>
   );
 }
 
@@ -1133,7 +1294,7 @@ function GiftCardPaidState({
   giftCard: NonNullable<PaymentView["giftCard"]>;
 }) {
   return (
-    <div className="mx-auto max-w-lg px-4 py-16 text-center md:py-24">
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
       <motion.span
         initial={{ scale: 0.85, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -1205,7 +1366,7 @@ function GiftCardPaidState({
  */
 function CancelledState({ token }: { token: string }) {
   return (
-    <div className="mx-auto max-w-lg px-4 py-16 text-center md:py-24">
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
       <span className="bg-destructive/10 text-destructive mx-auto flex size-16 items-center justify-center rounded-full">
         <XCircle className="size-8" strokeWidth={2} />
       </span>

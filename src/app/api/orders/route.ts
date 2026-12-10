@@ -358,8 +358,26 @@ export async function POST(req: Request) {
     const orderNo = placed.orderNo;
     const total = placed.total;
 
-    // Save the shipping address to the user's address book when requested.
-    if (userId && input.saveAddress) {
+    // Нэвтэрсэн хэрэглэгчийн шинэ хаягийг хаягийн дэвтэрт хадгална (клиент
+    // 2026-12-оос автоматаар). Ижил хаяг (хот, дүүрэг, дэлгэрэнгүй) аль
+    // хэдийн байвал дахин нэмэхгүй — шинэ хаягаар дахин захиалахад давхардана.
+    const duplicate =
+      userId && input.saveAddress
+        ? await supabase
+            .from("addresses")
+            .select("id")
+            .eq("user_id", userId)
+            .eq("city", input.shipCity)
+            .eq("detail", input.shipDetail)
+            .filter(
+              "district",
+              input.shipDistrict ? "eq" : "is",
+              input.shipDistrict ?? null,
+            )
+            .limit(1)
+            .maybeSingle()
+        : null;
+    if (userId && input.saveAddress && !duplicate?.data) {
       await supabase.from("addresses").insert({
         user_id: userId,
         label: input.shipDistrict || input.shipCity,

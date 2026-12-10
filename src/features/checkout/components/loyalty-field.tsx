@@ -46,8 +46,10 @@ export function LoyaltyField({
   redeemRate: number;
 }) {
   // Бичиж байх зуур таслал нэмэхгүй: «10,00» гэж бичиж байхад курсор үсэрдэг.
-  // Оролт нь цэвэр орон, харин бүтэн дүнг доод мөр хэлнэ.
-  const [text, setText] = React.useState(value > 0 ? String(value) : "");
+  // Талбараас гарах (blur) үед л «12,000» болгож, доод мөртэй ижил хэлбэрт
+  // оруулна.
+  const mn = (n: number) => n.toLocaleString("mn-MN");
+  const [text, setText] = React.useState(value > 0 ? mn(value) : "");
   const [clamped, setClamped] = React.useState(false);
 
   // Сагс, купон өөрчлөгдөж дээд хязгаар буурахад эцэг нь утгыг хумина —
@@ -55,7 +57,7 @@ export function LoyaltyField({
   React.useEffect(() => {
     setText((prev) => {
       const current = Number(prev.replace(/\D/g, "")) || 0;
-      return current === value ? prev : value > 0 ? String(value) : "";
+      return current === value ? prev : value > 0 ? mn(value) : "";
     });
   }, [value]);
 
@@ -69,7 +71,6 @@ export function LoyaltyField({
 
   const applied = value > 0;
   const pointsSpent = applied ? Math.ceil(value / redeemRate) : 0;
-  const mn = (n: number) => n.toLocaleString("mn-MN");
   /**
    * `₮` тэмдгийг үзүүлэх үү (клиентийн санал, уулзалтын тэмдэглэл 4.2).
    *
@@ -87,7 +88,7 @@ export function LoyaltyField({
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-muted-foreground text-xs font-medium">
-          V point ашиглах
+          V point
         </span>
         <span className="text-muted-foreground text-xs tabular-nums">
           {mn(balance)} оноо
@@ -99,36 +100,48 @@ export function LoyaltyField({
           <Input
             value={text}
             onChange={(e) => commit(e.target.value)}
+            onFocus={() => setText((t) => t.replace(/\D/g, ""))}
+            onBlur={() => setText(value > 0 ? mn(value) : "")}
             inputMode="numeric"
-            placeholder="0"
+            // «0» нь бөглөсөн утга шиг уншигддаг байв — хоосон үед юу
+            // бичихийг хэлнэ.
+            placeholder="Хэмжээ"
             aria-label={
               showCurrency ? "Оноогоор төлөх дүн (₮)" : "Зарцуулах оноо"
             }
             // Баруун зэрэгцүүлсэн нь орон нь нэгжийнхээ хажууд очиж, нэг
             // бүтэн дүн болж уншигдана — зүүн захад наалдсан тоо тэмдэгтээсээ
             // тасарч, хоёр өөр зүйл мэт харагддаг.
+            // Хоосон үед placeholder зүүн талд — баруун захад зэрэгцсэн
+            // саарал бичиг талбар биш, шошго мэт уншигддаг байв. Нэгж нь
+            // ямагт дотор нь харагдаж, бичих талбар гэдгийг илтгэнэ.
             className={cn(
-              "h-10 text-right tabular-nums md:h-9",
-              showCurrency && "pr-7",
+              "bg-background h-10 [--input-edge:var(--field-edge)] text-right tabular-nums placeholder-shown:text-left md:h-9",
+              showCurrency ? "pr-7" : "pr-14",
             )}
           />
-          {showCurrency && (
-            <span
-              aria-hidden
-              className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm"
-            >
-              ₮
-            </span>
-          )}
+          <span
+            aria-hidden
+            className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm"
+          >
+            {showCurrency ? "₮" : "оноо"}
+          </span>
         </div>
         <Button
           type="button"
           variant={applied ? "secondary" : "default"}
           size="sm"
-          className="h-10 shrink-0 md:h-9"
+          // Харанхуй theme дээр `default` нь «Болих», купоны мөртэй ижил саарал
+          // болж ялгардаггүй байв — гол үйлдлийн өнгийг өгнө.
+          className={cn(
+            "h-10 shrink-0 md:h-9",
+            !applied && "bg-cta text-cta-foreground hover:bg-cta/90",
+          )}
           onClick={() => commit(applied ? "" : String(max))}
         >
-          {applied ? "Болих" : "Бүгдийг"}
+          {/* «Бүгдийг» нь бүх үлдэгдлийг (190,800) шатаах мэт сонсогддог
+              байв — яг хэдийг ашиглахыг товч өөрөө хэлнэ. */}
+          {applied ? "Болих" : `${amount(max)} ашиглах`}
         </Button>
       </div>
 
@@ -142,7 +155,7 @@ export function LoyaltyField({
             ? `${mn(pointsSpent)} оноо зарцуулж, ${mn(
                 Math.max(balance - pointsSpent, 0),
               )} үлдэнэ.`
-            : `Хамгийн ихдээ ${amount(max)} — хүргэлтийн төлбөрт ороогүй.`}
+            : `1 оноо = ${formatPrice(redeemRate)} · Хүргэлтэд ашиглагдахгүй`}
       </p>
     </div>
   );

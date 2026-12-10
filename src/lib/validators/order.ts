@@ -70,7 +70,7 @@ export const checkoutSchema = z.object({
   // field so the server can derive the delivery zone from it (todo.md B5b).
   // Хороотой хаягт заавал — доорх `checkoutOrderSchema`-г үз.
   shipKhoroo: z.number().int().positive().nullable().default(null),
-  shipZone: z.string().min(1, "Хүргэлтийн бүс сонгоно уу"),
+  shipZone: z.string().min(1, "Хүргэлтийн хаягаа оруулна уу"),
   paymentMethod: z.enum(["qpay", "bank_transfer"]),
   /**
    * Хүргүүлэх өдөр — "yyyy-MM-dd" (UB). Хоосон бол сервер маргаашийг авна;

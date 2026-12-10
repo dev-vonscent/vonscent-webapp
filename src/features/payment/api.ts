@@ -2,6 +2,8 @@ import "server-only";
 import { parseSaleBreakdown } from "@/lib/orders/price-breakdown";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { callRpc } from "@/lib/supabase/rpc";
 import { getProductsByIds } from "@/features/products/api";
 import { ensureInvoice } from "@/lib/payments/invoice";
 import { isQpayMockMode } from "@/lib/payments/qpay";
@@ -59,10 +61,11 @@ interface OrderRow {
     | { product_id: string; reason: "threshold" | "vial" | "stock" }[]
     | null;
   order_type: "goods" | "gift_card";
+  reserve_expires_at: string | null;
 }
 
 const SELECT =
-  "id, order_no, user_id, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, status, payment_method, payment_status, deliver_on, checkout_snapshot, omitted_gifts, order_type";
+  "id, order_no, user_id, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, status, payment_method, payment_status, deliver_on, checkout_snapshot, omitted_gifts, order_type, reserve_expires_at";
 
 const ITEM_SELECT =
   "id, line_no, product_id, product_name, brand, ml, qty, unit_price, list_price, line_total, is_sample, is_gift, spin_id, base_price, sale_label, collection_id, collection_name, line_kind, variant_label, image_url";
@@ -121,10 +124,9 @@ async function loyaltyFor(
   const value = (data as { value?: unknown } | null)?.value;
   // Оноо QPay-ээр төлсөн дүнгээс (`orders.total`, 0189).
   const base = rewardBaseOf(order.total);
-  // Түвшний зарцуулалт (`user_lifetime_spend`) нь купоны дараах барааны
-  // дүнгээр хэвээр — «энэ захиалгын ӨМНӨХ» нийт дүнг олохдоо ижил суурийг
-  // хасна.
-  const spend = Math.max(order.subtotal - order.discount, 0);
+  // Түвшний зарцуулалт (`user_lifetime_spend`, 0212) ч мөн QPay-ээр төлсөн
+  // дүн — «энэ захиалгын ӨМНӨХ» нийт дүнг олохдоо ижил суурийг хасна.
+  const spend = base;
   // Туг асаалттай бол сан түвшний хувиар бодно (0143) — «энэ захиалгын
   // ӨМНӨХ» нийт дүнгээр: төлөгдсөн бол өөрийг нь хасна.
   if (await isFeatureEnabled("user_tiers")) {
@@ -132,11 +134,9 @@ async function loyaltyFor(
       () => null,
     );
     if (lifetime != null) {
-      // Бэлгийн картын захиалга зарцуулалтад тоологддоггүй (0179).
+      // Бэлгийн картын захиалга ч зарцуулалтад орно (0212).
       const counted =
-        order.payment_status === "paid" &&
-        order.status !== "cancelled" &&
-        order.order_type === "goods";
+        order.payment_status === "paid" && order.status !== "cancelled";
       const before = Math.max(lifetime - (counted ? spend : 0), 0);
       return {
         pointsEarned: pointsAtTierRate(base, tierForSpend(before).rate),
@@ -148,6 +148,78 @@ async function loyaltyFor(
   return {
     pointsEarned: pointsEarnedFor(base, parseLoyaltyRules(value)),
     reviewPoints: order.order_type === "gift_card" ? 0 : reviewPointsOf(value),
+  };
+}
+
+/** Нэвтэрсэн хэрэглэгч — төлбөрийн хуудсанд хувийн мэдээлэл харуулах эсэх. */
+async function sessionUserId(): Promise<string | null> {
+  const session = await createClient();
+  if (!session) return null;
+  const {
+    data: { user },
+  } = await session.auth.getUser();
+  return user?.id ?? null;
+}
+
+/**
+ * Төлсний дараах дэлгэцийн хувийн хэсэг: түвшний явц, хүрдний эрх.
+ * Захиалгын эзэн өөрөө нэвтэрсэн, бэлгийн карт биш захиалгад л.
+ */
+async function ownerExtras(
+  supabase: NonNullable<ReturnType<typeof createAdminClient>>,
+  order: OrderRow,
+  paid: boolean,
+): Promise<PaymentView["owner"]> {
+  if (!order.user_id || order.order_type !== "goods") return null;
+  if ((await sessionUserId().catch(() => null)) !== order.user_id) return null;
+  const userId = order.user_id;
+
+  // Түвшний зарцуулалт = QPay-ээр төлсөн дүн (0212).
+  const spend = rewardBaseOf(order.total);
+  const [tier, spins] = await Promise.all([
+    (async () => {
+      if (!(await isFeatureEnabled("user_tiers"))) return null;
+      const lifetime = await getLifetimeSpend(supabase, userId).catch(
+        () => null,
+      );
+      if (lifetime == null) return null;
+      // Төлөгдсөн бол нийт дүнд аль хэдийн орсон — «өмнөх»-өөс хасна.
+      const counted = paid && order.status !== "cancelled";
+      return {
+        before: Math.max(lifetime - (counted ? spend : 0), 0),
+        added: spend,
+      };
+    })(),
+    (async () => {
+      // Эрх нь `mark_order_paid`-ийн trigger-ээр олгогдоно — төлөгдөхөөс
+      // өмнө тоолох нь худал.
+      if (!paid || !(await isFeatureEnabled("lucky_wheel"))) return null;
+      const [{ data }, credits] = await Promise.all([
+        callRpc<{
+          enabled?: boolean;
+          orderSpins?: number;
+          freeReady?: boolean;
+        }>(supabase, "spin_wheel_state", { p_user: userId }),
+        supabase
+          .from("spin_wheel_credits")
+          .select("spins")
+          .eq("order_id", order.id),
+      ]);
+      if (!data?.enabled) return null;
+      const earned = (
+        (credits.data as { spins: number }[] | null) ?? []
+      ).reduce((n, c) => n + (c.spins ?? 0), 0);
+      return {
+        total: (data.orderSpins ?? 0) + (data.freeReady ? 1 : 0),
+        earned,
+      };
+    })().catch(() => null),
+  ]);
+  return {
+    orderId: order.id,
+    tier,
+    spins: spins?.total ?? null,
+    spinsEarned: spins?.earned ?? 0,
   };
 }
 
@@ -178,7 +250,10 @@ export async function getPaymentByToken(
         ]),
       )
     : new Map<string, string>();
-  const { pointsEarned, reviewPoints } = await loyaltyFor(supabase, order);
+  const [{ pointsEarned, reviewPoints }, owner] = await Promise.all([
+    loyaltyFor(supabase, order),
+    ownerExtras(supabase, order, paid),
+  ]);
   const giftCard =
     order.order_type === "gift_card" ? await getOrderGiftCard(order.id) : null;
 
@@ -226,6 +301,8 @@ export async function getPaymentByToken(
     // юу ч үлдэхгүй (VS-1086/1087, 2026-10-12).
     canSaveForLater: order.user_id !== null && order.checkout_snapshot !== null,
     deliverOn: order.deliver_on,
+    expiresAt: order.reserve_expires_at,
+    owner,
     giftCard,
     invoice,
     mock: isQpayMockMode(),

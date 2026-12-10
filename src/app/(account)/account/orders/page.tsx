@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getLifetimeSpend } from "@/features/tiers/server";
 import { getProductsByIds } from "@/features/products/api";
 import { formatPrice, formatDateTime } from "@/lib/format";
 import {
@@ -35,7 +37,11 @@ import { reviewPointsOf } from "@/lib/loyalty";
 import { settleExpiredOrders } from "@/features/account/settle-expired";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { packshotUrl, thumbFitClass } from "@/lib/packshot";
-import { lifetimeSpendOf, tierProgress } from "@/features/tiers/lib";
+import {
+  TIER_COLOR,
+  lifetimeSpendOf,
+  tierProgress,
+} from "@/features/tiers/lib";
 import { TierBadge } from "@/features/tiers/components/tier-frame";
 import { isExtraLine, orderLineVariant } from "@/lib/order-lines";
 
@@ -174,6 +180,7 @@ export default async function OrdersPage({
   // Туг `review_moderation` (0162) нээлттэй үед л дүүрнэ.
   let reviewStatuses: Map<string, ReviewStatus> | null = null;
   let reviewRewards = new Map<string, number>();
+  let userId: string | null = null;
 
   if (supabase) {
     const {
@@ -182,6 +189,7 @@ export default async function OrdersPage({
     // RLS нь staff-д бүх захиалгыг харуулдаг (`is_staff()`) — «Миний
     // захиалга» зөвхөн өөрийнхөө тул user_id-аар заавал шүүнэ.
     if (user) {
+      userId = user.id;
       // Хугацаа нь дууссан захиалгыг cron-ыг хүлээлгүй «Дараа захиалах» руу —
       // эс бөгөөс 5 хүртэл минут «Хүлээгдэж буй» гэж харагдсаар байна.
       await settleExpiredOrders(user.id);
@@ -324,6 +332,16 @@ export default async function OrdersPage({
 
   // Нийт захиалгын дүн ба түвшин (feature flag `user_tiers`, 0143).
   const tiersOn = await isFeatureEnabled("user_tiers");
+  // Нийт дүн нь САНГААС (`user_lifetime_spend`) — түвшний хуудас, төлбөрийн
+  // хуудас, оноо бодолттой нэг эх сурвалж. Өмнө нь энд TS-ээр тусад нь
+  // бодож, сангийн дүрэм өөрчлөгдөхөд зөрдөг байв (2026-12-10: бэлгийн
+  // карт). Сан уншиж чадаагүй үед л захиалгаас бодно.
+  const admin = tiersOn && userId ? createAdminClient() : null;
+  const spend = tiersOn
+    ? ((admin && userId
+        ? await getLifetimeSpend(admin, userId).catch(() => null)
+        : null) ?? lifetimeSpendOf(orders))
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -338,7 +356,7 @@ export default async function OrdersPage({
           </span>
         }
       />
-      {tiersOn && <SpendSummary spend={lifetimeSpendOf(orders)} />}
+      {tiersOn && <SpendSummary spend={spend} />}
       <OrderTabs
         tabs={tabs.map((t) => ({
           value: t.key,
@@ -631,8 +649,11 @@ function SpendSummary({ spend }: { spend: number }) {
         <div className="space-y-1.5">
           <div className="bg-secondary h-1.5 overflow-hidden rounded-full">
             <div
-              className="bg-foreground h-full rounded-full"
-              style={{ width: `${Math.round(ratio * 100)}%` }}
+              className="h-full rounded-full"
+              style={{
+                width: `${Math.round(ratio * 100)}%`,
+                backgroundColor: TIER_COLOR[tier.key],
+              }}
             />
           </div>
           <p className="text-muted-foreground text-xs">
