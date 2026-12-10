@@ -49,6 +49,7 @@ describe("useCoupon", () => {
         code: "SALE10",
         discount: 3000,
         pct: 10,
+        base: 30000,
       }),
     );
   });
@@ -268,6 +269,7 @@ describe("useCoupon · autoPickBest", () => {
         discount: 24420,
         // Хувийн купон — тооцооны «Купон (5%)» мөрөнд.
         pct: 5,
+        base: expect.any(Number),
       }),
     );
     expect(result.current.autoApplied).toBe(true);

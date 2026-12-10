@@ -49,7 +49,7 @@ describe("LoyaltyField", () => {
 
   it("fills the ceiling in one tap, and clears it on the second", () => {
     const { onChange } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Бүгдийг" }));
+    fireEvent.click(screen.getByRole("button", { name: "1,240 ашиглах" }));
     expect(onChange).toHaveBeenCalledWith(1240);
   });
 

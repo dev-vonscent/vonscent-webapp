@@ -168,10 +168,15 @@ const WEEKDAYS_MN = [
 ];
 
 /** "09/04, Пүрэв" — how a delivery day is written for the customer. */
-export function formatDeliveryDay(day: string, now: Date = new Date()): string {
+/** «12/03, Пүрэв» — «Маргааш»/«Өнөөдөр» угтваргүй. */
+export function formatDayLabel(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
   const date = new TZDate(y, m - 1, d, 12, 0, 0, 0, UB_TIMEZONE);
-  const label = `${format(date, "MM/dd")}, ${WEEKDAYS_MN[date.getDay()]}`;
+  return `${format(date, "MM/dd")}, ${WEEKDAYS_MN[date.getDay()]}`;
+}
+
+export function formatDeliveryDay(day: string, now: Date = new Date()): string {
+  const label = formatDayLabel(day);
   if (day === earliestDeliveryDay(now)) return `Маргааш (${label})`;
   if (day === ubToday(now)) return `Өнөөдөр (${label})`;
   return label;

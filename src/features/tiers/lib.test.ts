@@ -48,71 +48,31 @@ describe("pointsAtTierRate", () => {
 });
 
 describe("lifetimeSpendOf", () => {
-  it("төлөгдсөн, цуцлагдаагүй захиалгын купоны дараах дүн", () => {
+  const paid = { payment_status: "paid", status: "confirmed" };
+
+  it("QPay-ээр төлсөн дүн (`orders.total`) — бэлгийн картыг оруулаад (0212)", () => {
     expect(
       lifetimeSpendOf([
-        {
-          payment_status: "paid",
-          status: "delivered",
-          subtotal: 100_000,
-          discount: 10_000,
-        },
-        {
-          payment_status: "paid",
-          status: "cancelled",
-          subtotal: 50_000,
-          discount: 0,
-        },
-        {
-          payment_status: "unpaid",
-          status: "pending",
-          subtotal: 70_000,
-          discount: 0,
-        },
-        {
-          payment_status: "refunded",
-          status: "cancelled",
-          subtotal: 30_000,
-          discount: 0,
-        },
-        {
-          payment_status: "paid",
-          status: "confirmed",
-          subtotal: 20_000,
-          discount: null,
-        },
+        { ...paid, total: 842_000 },
+        // Бэлгийн карт мөнгөөр л авагддаг тул түвшинд орно.
+        { ...paid, total: 500_000 },
       ]),
-    ).toBe(110_000);
+    ).toBe(1_342_000);
   });
 
-  it("V point-оор төлсөн хэсэг ба бэлгийн картын захиалга тоологдохгүй", () => {
+  it("төлөгдөөгүй, цуцлагдсан захиалгыг тоолохгүй", () => {
     expect(
       lifetimeSpendOf([
-        {
-          payment_status: "paid",
-          status: "delivered",
-          subtotal: 100_000,
-          discount: 10_000,
-          loyalty_used: 30_000,
-          order_type: "goods",
-        },
-        {
-          payment_status: "paid",
-          status: "delivered",
-          subtotal: 50_000,
-          discount: 0,
-          loyalty_used: 50_000,
-        },
-        {
-          payment_status: "paid",
-          status: "delivered",
-          subtotal: 200_000,
-          discount: 0,
-          loyalty_used: 0,
-          order_type: "gift_card",
-        },
+        { ...paid, total: 100_000 },
+        { ...paid, status: "cancelled", total: 50_000 },
+        { payment_status: "pending", status: "pending", total: 70_000 },
+        { payment_status: "refunded", status: "delivered", total: 30_000 },
       ]),
-    ).toBe(60_000);
+    ).toBe(100_000);
+  });
+
+  it("сөрөг дүнг 0 гэж үзнэ", () => {
+    expect(lifetimeSpendOf([{ ...paid, total: -5 }])).toBe(0);
   });
 });
 

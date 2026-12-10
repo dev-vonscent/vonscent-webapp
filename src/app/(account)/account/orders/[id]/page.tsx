@@ -442,12 +442,15 @@ export default async function OrderDetailPage({
             </CardContent>
           </Card>
 
+          {/* `#review` — төлбөр амжилттай дэлгэцийн «Сэтгэгдэл бичих» товч. */}
           {reviewPromptOpen && (
-            <OrderReviewPrompt
-              delivered={order.status === "delivered"}
-              reviewPoints={reviewPoints}
-              items={reviewItems}
-            />
+            <div id="review" className="scroll-mt-24">
+              <OrderReviewPrompt
+                delivered={order.status === "delivered"}
+                reviewPoints={reviewPoints}
+                items={reviewItems}
+              />
+            </div>
           )}
 
           {/* Status history */}

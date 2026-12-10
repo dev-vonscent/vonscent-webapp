@@ -40,12 +40,12 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { getTiersForUsers, getPublicLeaderboards } = await import("./server");
 
-const paid = (user_id: string, subtotal: number, discount = 0) => ({
+/** `total` — QPay-ээр төлсөн дүн (купон, V point хассан; 0212). */
+const paid = (user_id: string, total: number) => ({
   user_id,
   payment_status: "paid",
   status: "delivered",
-  subtotal,
-  discount,
+  total,
 });
 
 beforeEach(() => {
@@ -64,13 +64,13 @@ describe("getTiersForUsers", () => {
 
   it("хэрэглэгч бүрийн нийт дүнгээр түвшин; захиалгагүй нь Standard", async () => {
     orders = [
-      paid("a", 6_000_000, 500_000),
+      paid("a", 5_500_000),
       paid("a", 5_000_000),
-      paid("b", 1_100_000, 200_000),
+      paid("b", 900_000),
     ];
     expect(await getTiersForUsers(["a", "b", "c", "a"])).toEqual({
       a: "ruby", // 10.5 сая
-      b: "standard", // купоны дараа 900 мянга
+      b: "standard", // 900 мянга
       c: "standard",
     });
     // Зөвхөн төлөгдсөн, цуцлагдаагүй — давхардалгүй id-аар.

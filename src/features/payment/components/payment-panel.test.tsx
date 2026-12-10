@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentPanel } from "./payment-panel";
-import { formatDeliveryDay } from "@/lib/time";
+import { formatDayLabel } from "@/lib/time";
 import type { PaymentView } from "../types";
 import { buildPaymentRecap } from "../recap";
 import {
@@ -99,6 +99,8 @@ function view(over: Partial<PaymentView> = {}): PaymentView {
       paid: false,
       cancelled: false,
       canSaveForLater: true,
+      expiresAt: null,
+      owner: null,
       deliverOn: "2026-09-09",
       giftCard: null,
       invoice: {
@@ -247,7 +249,7 @@ describe("pending payment", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Төлбөр шалгах/ }),
     );
-    expect(await screen.findByText("Төлбөр амжилттай")).toBeTruthy();
+    expect(await screen.findByText("Төлбөр амжилттай төлөгдлөө")).toBeTruthy();
   });
 
   it("offers the mock confirm button only in mock mode", async () => {
@@ -385,9 +387,10 @@ describe("the order recap", () => {
     expect(screen.getAllByText("36,000₮")).toHaveLength(2);
     // Хүргэлт нь НЭМЭГДЭЖ байгаа нь тэмдгээсээ уншигдана.
     expect(screen.getByText("+9,000₮")).toBeTruthy();
-    // Нийт дүн нь дээрх том тооноос гадна тооцооны төгсгөлд бас гарна.
+    // Том дүн хасагдсан (2026-12-10) — нийт дүн тооцооны төгсгөлд л.
     expect(screen.getByText("Нийт төлөх дүн")).toBeTruthy();
-    expect(screen.getAllByText("45,000₮")).toHaveLength(2);
+    expect(screen.getAllByText("45,000₮")).toHaveLength(1);
+    expect(screen.getByText("Захиалгын дугаар")).toBeTruthy();
     expect(screen.getByText("VS-1042")).toBeTruthy();
   });
 
@@ -475,15 +478,72 @@ describe("the order recap", () => {
 describe("resolved states", () => {
   it("confirms a paid order with its delivery day", () => {
     render(<PaymentPanel view={view({ paid: true })} token="tok" />);
-    expect(screen.getByText("Төлбөр амжилттай")).toBeTruthy();
-    // Asserted through the formatter, not a literal: it says "Маргааш (…)"
-    // for the next day, so a hard-coded string would break with the calendar.
-    const card = screen.getByText(/цагийн хооронд хүргэгдэнэ/);
+    expect(screen.getByText("Төлбөр амжилттай төлөгдлөө")).toBeTruthy();
+    expect(screen.getByText(/дугаартай захиалга баталгаажлаа/)).toBeTruthy();
+    const card = screen.getByText(/Хүргэгдэх өдөр:/);
     expect(
-      within(card).getByText(formatDeliveryDay("2026-09-09")),
+      within(card).getByText(
+        formatDayLabel("2026-09-09").toLocaleLowerCase("mn"),
+      ),
     ).toBeTruthy();
     // Nothing to pay any more.
     expect(screen.queryByAltText("QPay QR код")).toBeNull();
+    // Зочин / эзэн биш — хувийн хэсэггүй, ерөнхий товчнууд.
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByRole("link", { name: "Захиалгаа харах" })).toBeTruthy();
+  });
+
+  it("shows the owner's tier progress, wheel spins and review link", () => {
+    render(
+      <PaymentPanel
+        view={view({
+          paid: true,
+          pointsEarned: 1990,
+          reviewPoints: 500,
+          owner: {
+            orderId: "ord-1",
+            tier: { before: 300_000, added: 199_000 },
+            spins: 2,
+            spinsEarned: 1,
+          },
+        })}
+        token="tok"
+      />,
+    );
+    expect(
+      screen.getByText(/Standard түвшний хэрэглэгч та энэ захиалгаас/),
+    ).toBeTruthy();
+    expect(screen.getByText(/эрх нэмэгдлээ/)).toBeTruthy();
+    expect(screen.queryByText(/эрх байна/)).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Азын хүрд эргүүлэх" })
+        .getAttribute("href"),
+    ).toBe("/lucky-wheel");
+    expect(
+      screen
+        .getByRole("link", { name: "Сэтгэгдэл бичих" })
+        .getAttribute("href"),
+    ).toBe("/account/orders/ord-1#review");
+    const bar = screen.getByRole("progressbar", { name: "Түвшний явц" });
+    // (499,000 − 0) / 1,000,000 → 50%
+    expect(bar.getAttribute("aria-valuenow")).toBe("50");
+    expect(screen.getByText("501,000₮")).toBeTruthy();
+  });
+
+  it("says the customer *has* spins when this order earned none", () => {
+    render(
+      <PaymentPanel
+        view={view({
+          paid: true,
+          pointsEarned: 430,
+          owner: { orderId: "o", tier: null, spins: 6, spinsEarned: 0 },
+        })}
+        token="tok"
+      />,
+    );
+    expect(screen.getByText(/эрх байна/)).toBeTruthy();
+    expect(screen.queryByText(/эрх нэмэгдлээ/)).toBeNull();
   });
 
   it("explains a cancelled order rather than offering the QR", () => {
@@ -500,21 +560,21 @@ describe("PaymentPanel — leaving an unpaid order (0124)", () => {
     routerPush.mockReset();
   });
 
-  it("offers «Дараа захиалах» only to a signed-in customer's order", () => {
+  it("offers «Дараа захиалахаар хадгалах» only to a signed-in customer's order", () => {
     const { unmount } = render(<PaymentPanel view={view()} token="tok" />);
-    expect(screen.getByRole("button", { name: "Дараа захиалах" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Устгах" })).toBeTruthy();
     expect(
-      screen.getByText(/автоматаар «Дараа захиалах» руу шилжинэ/),
+      screen.getByRole("button", { name: "Дараа захиалахаар хадгалах" }),
     ).toBeTruthy();
+    // «Устгах» хасагдсан (клиент, 2026-12-10).
+    expect(screen.queryByRole("button", { name: "Устгах" })).toBeNull();
     unmount();
 
     render(
       <PaymentPanel view={view({ canSaveForLater: false })} token="tok" />,
     );
-    expect(screen.queryByRole("button", { name: "Дараа захиалах" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Устгах" })).toBeTruthy();
-    expect(screen.getByText(/автоматаар цуцлагдана/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Дараа захиалахаар хадгалах" }),
+    ).toBeNull();
   });
 
   it("moves the order to saved checkouts and leaves for the order list", async () => {
@@ -527,7 +587,7 @@ describe("PaymentPanel — leaving an unpaid order (0124)", () => {
     render(<PaymentPanel view={view()} token="tok" />);
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Дараа захиалах" }),
+      screen.getByRole("button", { name: "Дараа захиалахаар хадгалах" }),
     );
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -539,28 +599,20 @@ describe("PaymentPanel — leaving an unpaid order (0124)", () => {
     expect(routerPush).toHaveBeenCalledWith("/account/orders?tab=saved");
   });
 
-  it("deletes after the confirmation dialog", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ ok: true }), { status: 200 }),
-      );
-    vi.stubGlobal("fetch", fetchMock);
-    render(<PaymentPanel view={view()} token="tok" />);
+  it("counts down to the payment deadline", async () => {
+    // Нөөц 35 минут, хэрэглэгчид 30 — 10 минутын дараа дуусах нөөц = 5:00.
+    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+    render(<PaymentPanel view={view({ expiresAt })} token="tok" />);
+    expect(await screen.findByLabelText(/^(5:00|4:59) үлдсэн$/)).toBeTruthy();
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "Устгах" }));
-    const dialog = await screen.findByRole("alertdialog");
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Устгах" }),
-    );
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/payments/abandon",
-      expect.objectContaining({
-        body: JSON.stringify({ token: "tok", saveForLater: false }),
-      }),
-    );
-    expect(routerPush).toHaveBeenCalledWith("/catalog");
+  it("hides the QR once the payment window has passed", async () => {
+    // Нөөц 3 минутын дараа дуусна — хэрэглэгчийн 30 минут аль хэдийн өнгөрсөн.
+    const expiresAt = new Date(Date.now() + 3 * 60_000).toISOString();
+    render(<PaymentPanel view={view({ expiresAt })} token="tok" />);
+    expect(await screen.findByText("Төлбөрийн хугацаа дууссан")).toBeTruthy();
+    expect(screen.queryByAltText("QPay QR код")).toBeNull();
+    expect(screen.queryByText("Автомат шалгалт зогслоо")).toBeNull();
   });
 
   it("switches to the paid state when the server finds the money first", async () => {
@@ -575,10 +627,10 @@ describe("PaymentPanel — leaving an unpaid order (0124)", () => {
     render(<PaymentPanel view={view()} token="tok" />);
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Дараа захиалах" }),
+      screen.getByRole("button", { name: "Дараа захиалахаар хадгалах" }),
     );
 
-    expect(await screen.findByText("Төлбөр амжилттай")).toBeTruthy();
+    expect(await screen.findByText("Төлбөр амжилттай төлөгдлөө")).toBeTruthy();
     expect(routerPush).not.toHaveBeenCalled();
   });
 });

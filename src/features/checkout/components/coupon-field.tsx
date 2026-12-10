@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Lock, Tag, X } from "lucide-react";
+import { Check, ChevronRight, Lock, Tag, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -126,20 +126,33 @@ export function CouponField({
       />
     );
   } else if (usable.length > 0) {
+    // Мөр бүхэлдээ товч — зөвхөн «Сонгох» үг дарагддаг байхад хэрэглэгч
+    // картын аль ч хэсэгт дардаг байв.
     row = (
-      <div className="bg-secondary flex items-center gap-2.5 rounded-xl py-2 pr-1 pl-3">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="bg-secondary hover:bg-accent flex w-full items-center gap-2.5 rounded-xl py-2.5 pr-2 pl-3 text-left transition-colors"
+      >
         <Tag className="text-muted-foreground size-4 shrink-0" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="block">{usable.length} купон ашиглах боломжтой</span>
           <span className="text-muted-foreground block text-xs">
-            Хамгийн ихдээ{" "}
-            <span className="text-gold-strong font-semibold tabular-nums">
+            {/* «−3,500₮ хэмнэнэ» гэхэд хөнгөлөлт аль хэдийн хасагдсан мэт
+                уншигддаг байв — сонгоогүй тул нөхцөлт хэлбэрээр хэлж, алтан
+                өнгийг зөвхөн хэрэглэгдсэн купонд үлдээнэ. */}
+            {usable.length > 1 ? "Хамгийн ихдээ " : "Сонговол "}
+            <span className="text-foreground font-semibold tabular-nums">
               −{formatPrice(top)}
             </span>
+            {" хэмнэнэ"}
           </span>
         </span>
-        <ChangeButton onClick={() => setOpen(true)}>Сонгох</ChangeButton>
-      </div>
+        <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold">
+          Сонгох
+          <ChevronRight className="size-4" aria-hidden />
+        </span>
+      </button>
     );
   } else {
     // Ашиглах купон алга — гараар оруулах нь энд шууд, dialog-гүй.
@@ -193,7 +206,11 @@ export function CouponField({
         open={open}
         onOpenChange={setOpen}
         className="sm:max-w-2xl"
-        title="Купон сонгох"
+        title={
+          usable.length > 0
+            ? `Танд энэ захиалгад ашиглах боломжтой ${usable.length} купон байна`
+            : "Купон сонгох"
+        }
         description="Нэг захиалгад нэг купон хэрэглэнэ."
       >
         <div className="space-y-4">
@@ -322,7 +339,7 @@ function ManualEntry({
         // болж ирээд `.trim()` дээр унадаг байв.
         onClick={() => onApply()}
       >
-        Хэрэглэх
+        Ашиглах
       </LoadingButton>
     </div>
   );

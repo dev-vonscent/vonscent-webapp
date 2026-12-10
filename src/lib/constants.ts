@@ -1253,3 +1253,10 @@ export const NOTIFICATION_POLL_FRESH_MAX = 20;
 export const NOTIFICATION_POLL_LOOKBACK_MS = 10 * 60_000;
 /** Шинэ мэдэгдлийн toast хэр удаан харагдах вэ. */
 export const NOTIFICATION_TOAST_DURATION_MS = 6_000;
+
+/**
+ * Лавлах утас ба ажлын цаг — checkout-ын хүргэлтийн тайлбарт (клиент,
+ * 2026-12). Админы «store.phone» тохиргоо байвал түүнийг давуу үзнэ.
+ */
+export const SUPPORT_PHONE = "50553390";
+export const SUPPORT_HOURS = "09:00–21:00";

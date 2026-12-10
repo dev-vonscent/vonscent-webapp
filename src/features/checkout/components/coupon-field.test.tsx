@@ -108,7 +108,9 @@ describe("available coupons", () => {
   it("sums them up in one row instead of listing every card", () => {
     render(<CouponField {...NOOP} applied={null} offers={OFFERS} />);
 
-    expect(screen.getByText("2 купон ашиглах боломжтой")).toBeTruthy();
+    expect(
+      screen.getByText("2 купон ашиглах боломжтой"),
+    ).toBeTruthy();
     expect(screen.getByText("−8,000₮")).toBeTruthy();
     // The codes themselves wait in the dialog.
     expect(screen.queryByText("VWQ13B")).toBeNull();
@@ -157,7 +159,9 @@ describe("available coupons", () => {
       offer({ code: `C${i}`, discount: 1000 + i }),
     );
     render(<CouponField {...NOOP} applied={null} offers={ten} />);
-    expect(screen.getByText("10 купон ашиглах боломжтой")).toBeTruthy();
+    expect(
+      screen.getByText("10 купон ашиглах боломжтой"),
+    ).toBeTruthy();
 
     const dialog = await openPicker();
     const list = within(dialog).getByRole("list", { name: "Таны купон" });
@@ -367,7 +371,7 @@ describe("manual entry", () => {
         onApply={onApply}
       />,
     );
-    const button = screen.getByRole("button", { name: /Хэрэглэх/ });
+    const button = screen.getByRole("button", { name: /Ашиглах/ });
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(within(button).getByText("Түр хүлээнэ үү")).toBeTruthy();
@@ -378,7 +382,7 @@ describe("manual entry", () => {
   it("stays disabled until something is typed", () => {
     render(<CouponField {...NOOP} applied={null} offers={[]} />);
     expect(
-      screen.getByRole("button", { name: "Хэрэглэх" }).hasAttribute("disabled"),
+      screen.getByRole("button", { name: "Ашиглах" }).hasAttribute("disabled"),
     ).toBe(true);
   });
 
@@ -410,7 +414,7 @@ describe("manual entry", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Хэрэглэх" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ашиглах" }));
     expect(onApply).toHaveBeenCalledWith();
   });
 
