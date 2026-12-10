@@ -128,13 +128,14 @@ export default async function HomePage() {
         <CampaignHero hero={hero} />
         <HomeShortcuts />
 
-        <Suspense fallback={<CarouselSkeleton action />}>
-          <BestSellersSection />
-        </Suspense>
-
-        {/* Туг хаалттай бол юу ч гаргахгүй (fallback ч үгүй). */}
+        {/* Хямдрал байвал эхэнд, дараа нь эрэлттэй, дараа нь 2 карт.
+            Туг хаалттай / хямдралгүй бол юу ч гаргахгүй (fallback ч үгүй). */}
         <Suspense fallback={null}>
           <SaleSection />
+        </Suspense>
+
+        <Suspense fallback={<CarouselSkeleton action />}>
+          <BestSellersSection />
         </Suspense>
 
         {/* Багцын хямдралын хувь тохиргооноос (layout-ын цэстэй нэг уншилт). */}

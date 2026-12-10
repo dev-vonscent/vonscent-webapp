@@ -455,24 +455,25 @@ function BuilderInner({
 
   return (
     <div>
-      {/* Catalog-style controls — mobile row */}
-      <div className="border-border flex items-center gap-2 border-y py-3 lg:hidden">
-        <CatalogFilterSheet
-          brands={brands}
-          brandLogos={brandLogos}
-          priceBounds={priceBounds}
-          families={families}
-          showKind={false}
-          showSale={false}
-        />
-        <CatalogSort iconOnly options={BUILDER_SORT_OPTIONS} />
-        <CatalogSearch
-          className="flex-1"
-          placeholder={BUILDER_SEARCH_PLACEHOLDER}
-        />
+      {/* Утсан дээр каталогтой ижил: хайлт бүтэн өргөнөөр, доор нь
+          шүүлтүүр/эрэмбэ 2 баганаар нэртэй. */}
+      <div className="border-border space-y-2 border-y py-3 lg:hidden">
+        <CatalogSearch placeholder={BUILDER_SEARCH_PLACEHOLDER} />
+        <div className="grid grid-cols-2 gap-2">
+          <CatalogFilterSheet
+            brands={brands}
+            brandLogos={brandLogos}
+            priceBounds={priceBounds}
+            families={families}
+            showKind={false}
+            showSale={false}
+            labeled
+          />
+          <CatalogSort labeled options={BUILDER_SORT_OPTIONS} />
+        </div>
       </div>
 
-      <div className="mt-6 flex gap-10 lg:mt-8">
+      <div className="mt-3 flex gap-10 lg:mt-8">
         {/* Desktop sidebar */}
         <aside className="hidden w-96 shrink-0 lg:block">
           <CatalogSearch

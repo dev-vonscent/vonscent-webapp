@@ -1,4 +1,5 @@
 import { parseSaleBreakdown } from "@/lib/orders/price-breakdown";
+import { customerHistoryNote } from "@/lib/orders/history-note";
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -75,7 +76,7 @@ export async function getOrderStatusByToken(
         | null
     )?.map((h) => ({
       status: h.status,
-      note: h.note,
+      note: customerHistoryNote(h.status, h.note),
       createdAt: h.created_at,
     })) ?? [];
 

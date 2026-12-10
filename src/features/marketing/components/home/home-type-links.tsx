@@ -3,8 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useFeatureFlag } from "@/components/feature-flags";
-import { EXTRA_SECTION } from "@/features/extras/lib/sections";
 import { cn } from "@/lib/utils";
+import { EXTRA_SECTION } from "@/features/extras/lib/sections";
+
+/** Tailwind статик класс шаарддаг тул нүдний тоогоор (хэвтээ хавтан). */
+const COLS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+};
 
 interface TypeLink {
   href: string;
@@ -16,13 +22,6 @@ interface TypeLink {
    */
   image: string;
 }
-
-/** Tailwind статик класс шаарддаг тул нүдний тоогоор. */
-const COLS: Record<number, string> = {
-  2: "grid-cols-2",
-  3: "grid-cols-3",
-  4: "grid-cols-4",
-};
 
 /**
  * Хүйсний товчлолын доорх «бусад төрлийн бараа» мөр — ЗӨВХӨН УТСАН ДЭЭР
@@ -75,17 +74,45 @@ export function HomeTypeLinks() {
   // Шинэ төрөл (бэлгийн карт г.м.) өөрийн тугтай нэмэгдэхэд нүд нэмэгдэнэ.
   if (links.length < 2) return null;
 
+  // 4 нүд: дүрс дээр, нэр доор — нэг мөрөнд багтана. Цөөн (2–3, нэмэлт
+  // бараа хаалттай) үед тэр хэлбэр мөрийг дүүргэж чадахгүй: багана хуваавал
+  // дүрс хоорондоо хэт холддог, голловол хажууд хоосон зай үлддэг. Тиймээс
+  // дүрс зүүнд, нэр баруунд хэвтээ хавтан болгож мөрийг бүтнээр дүүргэнэ.
+  const compact = links.length >= 4;
+
   return (
-    <ul className={cn("mt-8 grid gap-2", COLS[links.length] ?? "grid-cols-4")}>
+    <ul
+      className={cn(
+        "grid gap-2",
+        // Хавтан нь хүйсний зурагтай нэг блок — тэдний хоорондын зайтай ижил.
+        compact ? "mt-8 grid-cols-4" : `mt-2 ${COLS[links.length]}`,
+      )}
+    >
       {links.map((l) => (
-        <li key={l.href}>
+        <li key={l.href} className="min-w-0">
           <Link
             href={l.href}
-            // Дэвсгэргүй — тунгалаг дүрс хуудсан дээр шууд (хүйсний фото
-            // картуудаас ялгарна). Дарах талбай нь padding-аар ≥44px.
-            className="flex h-full flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-center transition-opacity select-none [-webkit-touch-callout:none] active:opacity-60"
+            className={cn(
+              "flex h-full rounded-2xl transition-opacity select-none [-webkit-touch-callout:none] active:opacity-60",
+              compact
+                ? // Дэвсгэргүй — тунгалаг дүрс хуудсан дээр шууд (хүйсний
+                  // фото картуудаас ялгарна). Дарах талбай padding-аар ≥44px.
+                  "flex-col items-center gap-1 px-1 py-1.5 text-center"
+                : // Хүйсний хар цагаан фото картуудтай нэг гэр бүл: theme-ээс
+                  // үл хамааран бараан хавтан, цагаан бичиг (фото дэвсгэртэй
+                  // ижил өнгө, PhotoTile-ийн black/white-тай адил). Theme-ийн
+                  // саарал (secondary) нь хар фотоны дэргэд салангид харагддаг.
+                  // Агуулга голдоо — дүрс ирмэгт наалдаж, хажууд хоосон зай
+                  // үлдэхээс сэргийлнэ.
+                  "items-center justify-center gap-2 bg-neutral-900 px-3 py-2 text-white",
+            )}
           >
-            <span className="relative size-12 shrink-0">
+            <span
+              className={cn(
+                "relative shrink-0",
+                compact ? "size-12" : "size-10",
+              )}
+            >
               <Image
                 src={l.image}
                 alt=""
@@ -95,7 +122,12 @@ export function HomeTypeLinks() {
                 className="object-contain"
               />
             </span>
-            <span className="min-w-0 text-xs/tight font-semibold text-balance">
+            <span
+              className={cn(
+                "min-w-0 font-semibold text-balance",
+                compact ? "text-xs/tight" : "text-sm/tight",
+              )}
+            >
               {l.title}
             </span>
           </Link>

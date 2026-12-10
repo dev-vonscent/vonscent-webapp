@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { ProductCard } from "./product-card";
 import { CollectionCard } from "@/features/collections/components/collection-card";
 import type { ProductListItem } from "@/lib/types";
@@ -10,6 +11,7 @@ export function ProductGrid({
   items,
   prefer,
   eagerCount = 0,
+  className,
 }: {
   products?: ProductListItem[];
   items?: RailItem[];
@@ -17,9 +19,16 @@ export function ProductGrid({
   prefer?: CardStatus[];
   /** Эхний N нүдний зургийг lazy биш татна (эхний дэлгэцний LCP). */
   eagerCount?: number;
+  /** Баганын тоог дарж бичих (жишээ нь хажуугийн шүүлтүүргүй хуудас). */
+  className?: string;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5",
+        className,
+      )}
+    >
       {items
         ? items.map((it, i) =>
             it.kind === "product" ? (

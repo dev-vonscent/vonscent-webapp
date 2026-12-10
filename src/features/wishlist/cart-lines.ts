@@ -1,4 +1,9 @@
-import type { CartItem } from "@/features/cart/store";
+import type { CartCollection, CartItem } from "@/features/cart/store";
+import type {
+  Collection,
+  CollectionPriceAtMl,
+} from "@/features/collections/types";
+import { toCartCollection } from "@/features/collections/to-cart";
 import type { ProductDetail, Variant } from "@/lib/types";
 
 /**
@@ -41,5 +46,26 @@ export function wishlistCartLines(
         image: p.image?.url ?? null,
       },
     ];
+  });
+}
+
+/**
+ * Багцын хамгийн хямд АВЧ БОЛОХ хэмжээ («-аас» үнэтэй ижил). Аль ч хэмжээ
+ * бүрдэхгүй (гишүүн дууссан) бол null — сагсанд орохгүй.
+ */
+export function cheapestBundlePrice(c: Collection): CollectionPriceAtMl | null {
+  if (c.soldOut) return null;
+  const ok = c.prices.filter((p) => p.available);
+  if (!ok.length) return null;
+  return ok.reduce((a, b) => (b.price < a.price ? b : a));
+}
+
+/** «Бүгдийг сагслах»-ийн багцын мөрүүд — багц бүрийн хамгийн хямд хэмжээ. */
+export function wishlistBundleLines(
+  bundles: Collection[],
+): Omit<CartCollection, "key" | "qty">[] {
+  return bundles.flatMap((c) => {
+    const row = cheapestBundlePrice(c);
+    return row ? [toCartCollection(c, row)] : [];
   });
 }

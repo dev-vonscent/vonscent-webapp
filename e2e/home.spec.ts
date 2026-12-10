@@ -137,7 +137,7 @@ test.describe("утас 390px", () => {
     hasTouch: true,
   });
 
-  test("нэг compact header + хайлт, «Эрэлттэй» эхний дэлгэцэд", async ({
+  test("нэг compact header + хайлт, эхний rail эхний дэлгэцэд", async ({
     page,
   }) => {
     await page.goto("/");
@@ -148,9 +148,10 @@ test.describe("утас 390px", () => {
     await expect(
       header.getByRole("button", { name: "Үнэртэн, брэнд хайх" }),
     ).toHaveCount(0);
-    const hot = page.locator("#home-hot-title");
-    await expect(hot).toBeVisible();
-    const top = (await hot.boundingBox())!.y;
+    // Хямдрал байвал эхний rail нь тэр, үгүй бол «Эрэлттэй».
+    const firstRail = page.locator("#home-sale-title, #home-hot-title").first();
+    await expect(firstRail).toBeVisible();
+    const top = (await firstRail.boundingBox())!.y;
     expect(top).toBeLessThan(844 - 120);
     const overflow = await page.evaluate(
       () =>
