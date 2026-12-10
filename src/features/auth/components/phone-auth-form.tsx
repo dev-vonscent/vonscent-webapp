@@ -167,15 +167,18 @@ export function PhoneAuthForm({
   const verify = useVerifyMn();
   const otp = useSmsOtp();
   const otpEnabled = useFeatureFlag("sms_otp");
-  // WeSend ажиллахгүй үед энэ хуудсанд verify.mn руу бүрмөсөн шилжинэ.
-  const [legacy, setLegacy] = React.useState(false);
+  // WeSend энэ дугаарт ажиллахгүй бол (fallback) тухайн дугаарыг verify.mn-
+  // ээр үргэлжлүүлнэ. Дугаараа солибол дахин WeSend-ээс эхэлнэ: provider_failed
+  // / unsupported_number нь ихэвчлэн нэг дугаар, операторт хамаатай.
+  const [legacyPhone, setLegacyPhone] = React.useState<string | null>(null);
+  const legacy = legacyPhone !== null && legacyPhone === phone;
   const smsOtp = otpEnabled && !legacy;
   const intent = mode === "register" ? "register" : "reset";
 
   // WeSend-ийн талын асуудал → хэрэглэгчийг зогсоохгүй, verify.mn-ээр.
   React.useEffect(() => {
     if (otp.stage !== "fallback") return;
-    setLegacy(true);
+    setLegacyPhone(phone);
     otp.reset();
     toast(
       "Одоогоор код илгээх боломжгүй байна — SMS илгээх аргаар баталгаажуулна уу.",
