@@ -245,6 +245,8 @@ export function PhoneAuthForm({
           toast.error(
             `Хэт олон буруу оролдлого. ${body.minutes ?? 15} минутын дараа дахин оролдоно уу.`,
           );
+        } else if (body?.error === "BLOCKED") {
+          toast.error("Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.");
         } else if (body?.error === "WRONG_CREDENTIALS") {
           toast.error(
             `Дугаар эсвэл нууц код буруу байна.${
@@ -302,6 +304,8 @@ export function PhoneAuthForm({
         toast.error("Бүртгэлтэй дугаар байна. Нэвтэрнэ үү.");
       } else if (body?.error === "NOT_REGISTERED") {
         toast.error("Энэ дугаар бүртгэлгүй байна. Эхлээд бүртгүүлнэ үү.");
+      } else if (body?.error === "BLOCKED") {
+        toast.error("Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.");
       } else if (body?.error === "NOT_VERIFIED") {
         toast.error(
           "Баталгаажуулалт хүчингүй боллоо. Дахин баталгаажуулна уу.",
