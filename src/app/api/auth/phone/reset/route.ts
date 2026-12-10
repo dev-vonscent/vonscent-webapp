@@ -6,6 +6,7 @@ import {
   PASSCODE_RE,
   clearLoginAttempts,
   consumeVerifiedSession,
+  isUserBlocked,
   derivePassword,
   findUserIdByPhone,
   phoneEmail,
@@ -46,6 +47,10 @@ export async function POST(req: Request) {
   const userId = await findUserIdByPhone(session.phone);
   if (!userId) {
     return NextResponse.json({ error: "NOT_REGISTERED" }, { status: 404 });
+  }
+  // Хориглосон данс — нууц кодыг нь солиод нэвтрүүлэхгүй (Auth ч ban-тай).
+  if (await isUserBlocked(userId)) {
+    return NextResponse.json({ error: "BLOCKED" }, { status: 403 });
   }
 
   const password = derivePassword(passcode);

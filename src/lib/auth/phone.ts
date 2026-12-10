@@ -78,6 +78,18 @@ export async function consumeVerifiedSession(
   return { ok: true, phone: row.phone, userId: row.user_id };
 }
 
+/** Админ хориглосон эсэх (profiles.is_blocked; Auth-д 0213 trigger-ээр ban). */
+export async function isUserBlocked(userId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin) return false;
+  const { data } = await admin
+    .from("profiles")
+    .select("is_blocked")
+    .eq("id", userId)
+    .maybeSingle();
+  return Boolean((data as { is_blocked: boolean } | null)?.is_blocked);
+}
+
 /** Find the auth user id for a verified phone number. */
 export async function findUserIdByPhone(phone: string): Promise<string | null> {
   const admin = createAdminClient();

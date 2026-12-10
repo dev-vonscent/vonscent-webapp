@@ -45,6 +45,11 @@ export async function POST(req: Request) {
     password: derivePassword(passcode),
   });
   if (error) {
+    // Хориглосон данс (profiles.is_blocked → auth banned_until, 0213) —
+    // буруу оролдлогод тооцохгүй, ойлгомжтой хариу.
+    if (error.code === "user_banned") {
+      return NextResponse.json({ error: "BLOCKED" }, { status: 403 });
+    }
     const left = await recordFailedLogin(phone);
     return NextResponse.json(
       { error: "WRONG_CREDENTIALS", ...(left != null ? { left } : {}) },
