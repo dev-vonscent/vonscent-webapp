@@ -10,7 +10,7 @@ import type { SmsOtp } from "@/features/auth/use-sms-otp";
 
 /**
  * SMS кодоо оруулах алхам (туг `sms_otp`). 6 орон бүрэн болмогц автоматаар
- * шалгана. Илгээгчийн дугаарыг (WeSend: 157010, ONDO/Lime-д өөр байж болно)
+ * шалгана. Илгээгчийн дугаарыг (WeSend: 157010, ONDO болон бусад оператор руу 72727010)
  * зориуд бичихгүй — «Vonscent:» угтвараар танина.
  */
 export function OtpCodeStep({

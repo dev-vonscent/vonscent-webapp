@@ -23,7 +23,8 @@
 | Base URL | `https://api.wesend.mn` |
 | Auth | `Authorization: Bearer $WESEND_API_KEY` (live `ws_…`, sandbox `ws_test_…`) |
 | SDK | `@wesend/node` (Node ≥ 20, ESM/CJS), [GitHub](https://github.com/ShopMN/wesend-npm) |
-| Илгээгч | 157010 (6 оронтой, операторт бүртгэлтэй) |
+| Илгээгч | 157010 (6 оронтой, операторт бүртгэлтэй); ONDO болон бусад оператор руу 72727010 |
+| Status page | <https://status.shop.mn> |
 | Оператор | Mobicom (+KAOS), Unitel (+Toki), Skytel, G-Mobile, ONDO, Lime |
 
 ### Endpoint
@@ -47,7 +48,7 @@
 | 400 | `invalid_request` | Аль хэдийн approved |
 | 429 | `recipient_rate_limited` | Нэг дугаар руу хэт олон (кредит хасахгүй) |
 | 429 | `rate_limited` | Project-ийн хурдны хязгаар, `Retry-After` |
-| 402 | `insufficient_credits` / `subscription_required` | Кредит дууссан / ДАН-гүй, trial дууссан |
+| 402 | `insufficient_credits` / `subscription_required` | Кредит дууссан / (суурь хураамжийн үеийн алдаа — WeSend: цаашид гарахгүй) |
 | 403 | `trial_recipient` | Trial үед зөвхөн эзэмшигчийн дугаар руу |
 | 422 | `unsupported_number` | Суурин, гадаад дугаар |
 | 502 | `provider_failed` | Оператор хүлээж аваагүй, кредит буцна |
