@@ -301,7 +301,7 @@ export default function ProfilePage() {
 
       {/* Settings rows */}
       <div className="space-y-2">
-        {/* Миний мэдээлэл → Түвшин → Купон → Бэлгийн карт → Азын хүрд → Нэвтрэх код:
+        {/* Миний мэдээлэл → Түвшин → Купон → Бэлгийн карт → Азын хүрд → Нууц код:
             хувийн мэдээллээс урамшуулал руу, тохиргоо хамгийн сүүлд. */}
         {configured && profileInfoOn && <ProfileInfoEntryCard />}
 
@@ -359,7 +359,7 @@ export default function ProfilePage() {
             className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
           >
             <IconCircle icon={KeyRound} />
-            <span className="font-medium">Нэвтрэх код солих</span>
+            <span className="font-medium">Нууц код солих</span>
             <ChevronRight className="text-muted-foreground ml-auto size-4" />
           </button>
         )}
