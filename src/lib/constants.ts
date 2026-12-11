@@ -968,9 +968,20 @@ export const FEATURE_FLAGS = {
   sms_marketing: {
     label: "Маркетинг SMS (WeSend харилцагч)",
     description:
-      "Баталгаажсан утастай хэрэглэгчийг WeSend-ийн харилцагчийн жагсаалтад синк хийнэ (бүртгэл, утас солих, хориглох үед; external_id = user id) — клиент WeSend-ийн dashboard-аас сурталчилгаа илгээнэ (WeSend 09:00–21:00-д л явуулна). Профайл дээр «Хямдрал, урамшууллын SMS» унтраалт → /api/account/sms-marketing, profiles.sms_marketing_opt_out_at (0214) → WeSend marketing.sms=false. Одоогийн хэрэглэгчдийг scripts/wesend-sync-contacts.ts-ээр нэг удаа оруулна. Хаалттай үед синк хийхгүй, route 404, юу ч бичигдэхгүй.",
+      "Баталгаажсан утастай хэрэглэгчийг WeSend-ийн харилцагчийн жагсаалтад синк хийнэ (бүртгэл, утас солих, хориглох үед; external_id = user id) — клиент WeSend-ийн dashboard-аас сурталчилгаа илгээнэ (WeSend 09:00–21:00-д л явуулна). Профайл дээр «Урамшууллын SMS» унтраалт (купон дуусах SMS-ийг ч зогсооно) → /api/account/sms-marketing, profiles.sms_marketing_opt_out_at (0214) → WeSend marketing.sms=false. Одоогийн хэрэглэгчдийг scripts/wesend-sync-contacts.ts-ээр нэг удаа оруулна. Хаалттай үед синк хийхгүй, route 404, юу ч бичигдэхгүй.",
+  },
+  sms_coupon_expiry: {
+    label: "Купон дуусах SMS сануулга",
+    description:
+      "Хувийн купон дуусахаас 3 хоногийн өмнө WeSend-ээр SMS (апп доторх сануулгатай ижил купонууд, 0174). Vercel cron /api/cron/coupon-expiry-sms өдөр бүр УБ 11:00; claim_coupon_expiry_sms RPC купоныг тэмдэглэнэ (coupons.expiry_sms_at, 0215). Хэрэглэгч тутамд өдөрт 1 SMS (олон купоныг нэгтгэнэ). «Урамшууллын SMS»-ийг унтраасан, хориглогдсон хэрэглэгчид явахгүй. Хаалттай үед RPC юу ч тэмдэглэхгүй, cron юу ч илгээхгүй. АНХААР: SMS бүр 80₮ (баярын өдөр ×2).",
   },
 } as const satisfies Record<string, FeatureFlagMeta>;
+
+/**
+ * Купон дуусах SMS-ийн нэг cron-д «авах» купоны дээд тоо (0215) — зардлын
+ * хамгаалалт; үлдсэн нь маргааш (3 хоногийн цонх).
+ */
+export const COUPON_EXPIRY_SMS_BATCH = 500;
 
 /**
  * SMS OTP (WeSend Verify, туг `sms_otp`). Brand нь SMS-ийн эхэнд «Vonscent:»

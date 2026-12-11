@@ -16,6 +16,10 @@
       "schedule": "1,4 16 * * *"
     },
     {
+      "path": "/api/cron/coupon-expiry-sms",
+      "schedule": "0 3 * * *"
+    },
+    {
       "path": "/api/cron/expired-reserves-revalidate",
       "schedule": "2-59/5 * * * *"
     }

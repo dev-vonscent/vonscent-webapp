@@ -9,9 +9,10 @@ import {
 } from "@/features/account/use-sms-marketing";
 
 /**
- * Профайлын «Хямдрал, урамшууллын SMS» унтраалт (туг `sms_marketing`, 0214).
+ * Профайлын «Урамшууллын SMS» унтраалт (туг `sms_marketing`, 0214).
  * Унтраавал WeSend-д marketing.sms=false → клиентийн илгээх сурталчилгаа
- * энэ дугаар руу явахгүй. Захиалга, купоны мэдэгдэл үүнээс хамаарахгүй.
+ * энэ дугаар руу явахгүй; купон дуусах сануулга (0215) ч зогсоно. Захиалгын
+ * мэдээллийг SMS-ээр илгээдэггүй.
  * Мөр нь товч биш: switch өөрөө дарагдана (Загвар мөртэй адил).
  */
 export function SmsMarketingSetting() {
@@ -27,8 +28,8 @@ export function SmsMarketingSetting() {
       onSuccess: () =>
         toast.success(
           next
-            ? "Хямдрал, урамшууллын SMS асаалаа."
-            : "Хямдрал, урамшууллын SMS унтраалаа.",
+            ? "Урамшууллын SMS асаалаа."
+            : "Урамшууллын SMS унтраалаа.",
         ),
       onError: (err) =>
         toast.error(
@@ -44,12 +45,12 @@ export function SmsMarketingSetting() {
       <span className="bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full">
         <MessageSquareText className="size-4" />
       </span>
-      <span className="min-w-0">
-        <span id="sms-marketing-label" className="block font-medium">
-          Хямдрал, урамшууллын SMS
+      <span className="min-w-0 flex-1">
+        <span id="sms-marketing-label" className="block truncate font-medium">
+          Урамшууллын SMS
         </span>
-        <span className="text-muted-foreground block text-xs">
-          Захиалга, купоны мэдэгдэлд нөлөөлөхгүй
+        <span className="text-muted-foreground block truncate text-xs">
+          Хямдрал, купоны сануулга
         </span>
       </span>
       <button
@@ -60,7 +61,7 @@ export function SmsMarketingSetting() {
         disabled={setEnabled.isPending}
         onClick={toggle}
         className={cn(
-          "focus-visible:ring-ring relative ml-auto inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60",
+          "focus-visible:ring-ring relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60",
           on
             ? "bg-cta border-cta justify-end"
             : "border-foreground/20 bg-foreground/15 justify-start",

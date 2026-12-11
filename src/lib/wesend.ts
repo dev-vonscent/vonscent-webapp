@@ -103,6 +103,7 @@ async function request<T>(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   const key = apiKey();
   if (!key) {
@@ -116,6 +117,7 @@ async function request<T>(
       headers: {
         Authorization: `Bearer ${key}`,
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...extraHeaders,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -186,6 +188,35 @@ export function getVerify(id: string): Promise<WeSendVerification> {
     "GET",
     `/verify/${encodeURIComponent(id)}`,
   );
+}
+
+// ─── SMS (https://wesend.mn/docs/sms) ───────────────────────────────────────
+
+export interface WeSendSms {
+  id: string;
+  status: string;
+  to: string;
+  parts: number;
+  credits: number;
+  encoding: "latin" | "unicode";
+  sandbox: boolean;
+}
+
+/**
+ * Нэг SMS. Текстийг яг өгсөн хэвээр илгээнэ (brand угтвар автоматаар
+ * НЭМЭГДЭХГҮЙ — «Vonscent:»-ийг текстэд өөрөө бич). Mobicom 2+ хэсэгтэй SMS
+ * хүргэдэггүй тул латин 155 тэмдэгтээс бүү хэтрүүл.
+ *
+ * `idempotencyKey`: ижил түлхүүрээр дахин дуудвал шинээр илгээхгүй, анхны
+ * хариуг (алдаа байсан бол алдааг) буцаана — дахин оролдохдоо шинэ түлхүүр.
+ */
+export function sendSms(
+  params: { to: string; text: string },
+  idempotencyKey: string,
+): Promise<WeSendSms> {
+  return request<WeSendSms>("POST", "/sms", params, {
+    "Idempotency-Key": idempotencyKey,
+  });
 }
 
 // ─── Contacts (https://wesend.mn/docs/contacts) ─────────────────────────────
