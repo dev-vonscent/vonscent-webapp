@@ -1097,7 +1097,9 @@ function PaidState({
           хэсгээс харна уу.
         </p>
 
-        {/* Оноо + хүрдний эрх нэг мөрөнд (клиент, 2026-12-10). */}
+        {/* Оноо ба хүрдний эрх тус тусдаа мөр (2026-12-11): нэг өгүүлбэрт
+            нийлэхээр урт болж, оноо 0 үед хүрдний эрх ч хамт нуугддаг байв.
+            Имэйлийн «Танд нээгдсэн боломжууд»-тай ижил дараалал. */}
         {view.pointsEarned > 0 && (
           <>
             <div className="gold-rule mt-3" />
@@ -1108,26 +1110,29 @@ function PaidState({
                 +{view.pointsEarned.toLocaleString("mn-MN")} V point
               </strong>{" "}
               цуглууллаа.
-              {/* «Эрхтэй боллоо» нь ЭНЭ захиалга эрх авчирсан үед л —
-                  35,000₮-ийн захиалга эрх өгдөггүй (клиент, 2026-12-10).
-                  Өмнөх эрх үлдсэн бол зүгээр «байна» гэнэ. */}
-              {spins > 0 && (
-                <>
-                  {" "}
-                  Танд{" "}
-                  <Link
-                    href="/lucky-wheel"
-                    className="text-foreground font-medium underline underline-offset-2"
-                  >
-                    азын хүрд
-                  </Link>{" "}
-                  эргүүлэх{" "}
-                  <strong className="text-foreground font-medium tabular-nums">
-                    {spinsEarned > 0 ? spinsEarned : spins}
-                  </strong>{" "}
-                  {spinsEarned > 0 ? "эрх нэмэгдлээ." : "эрх байна."}
-                </>
-              )}
+            </p>
+          </>
+        )}
+
+        {/* «Нэмэгдлээ» нь ЭНЭ захиалга эрх авчирсан үед л — 35,000₮-ийн
+            захиалга эрх өгдөггүй (клиент, 2026-12-10). Өмнөх эрх үлдсэн бол
+            зүгээр «байна» гэнэ. */}
+        {spins > 0 && (
+          <>
+            <div className="gold-rule mt-3" />
+            <p className="text-muted-foreground mt-3 text-xs">
+              {spinsEarned > 0 ? "Энэ захиалгаар танд " : "Танд "}
+              <Link
+                href="/lucky-wheel"
+                className="text-foreground font-medium underline underline-offset-2"
+              >
+                азын хүрд
+              </Link>{" "}
+              эргүүлэх{" "}
+              <strong className="text-foreground font-medium tabular-nums">
+                {spinsEarned > 0 ? spinsEarned : spins}
+              </strong>{" "}
+              {spinsEarned > 0 ? "эрх нэмэгдлээ." : "эрх байна."}
             </p>
           </>
         )}

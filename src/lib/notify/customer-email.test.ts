@@ -188,3 +188,12 @@ describe("orderEmailItems — VS-2247", () => {
     expect(text.indexOf("Бэлэг")).toBeGreaterThan(text.indexOf("260,000₮"));
   });
 });
+
+describe("payBy", () => {
+  it("вэбийн тоолууртай ижил: нөөцийн хугацаанаас 5 минутын өмнөх УБ цаг", async () => {
+    const { payBy } = await import("./customer-email");
+    // 06:40Z = УБ 14:40 → төлөх эцсийн хугацаа 14:35.
+    expect(payBy("2026-12-11T06:40:00Z")).toBe("14:35");
+    expect(payBy(null)).toBeNull();
+  });
+});

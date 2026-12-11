@@ -546,6 +546,21 @@ describe("resolved states", () => {
     expect(screen.queryByText(/эрх нэмэгдлээ/)).toBeNull();
   });
 
+  it("оноо 0 байсан ч хүрдний эрх тусдаа мөрөнд гарна", () => {
+    render(
+      <PaymentPanel
+        view={view({
+          paid: true,
+          pointsEarned: 0,
+          owner: { orderId: "o", tier: null, spins: 1, spinsEarned: 0 },
+        })}
+        token="tok"
+      />,
+    );
+    expect(screen.queryByText(/V point/)).toBeNull();
+    expect(screen.getByText(/эрх байна/)).toBeTruthy();
+  });
+
   it("explains a cancelled order rather than offering the QR", () => {
     render(<PaymentPanel view={view({ cancelled: true })} token="tok" />);
     expect(screen.getByText("Захиалга цуцлагдсан")).toBeTruthy();

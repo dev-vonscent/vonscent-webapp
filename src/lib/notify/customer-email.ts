@@ -11,13 +11,13 @@ import { formatPrice } from "@/lib/format";
 import { loadBundleInfo } from "@/lib/orders/bundle-info";
 import { orderEmailItems, type OrderEmailRow } from "./order-email-items";
 import { orderSummaryRows, summarySource } from "@/lib/orders/summary";
-import { RESERVE_TIMEOUT_MINUTES } from "@/lib/constants";
 import {
-  DELIVERY_END_HOUR,
-  DISPATCH_HOUR,
-  deliveryDayOf,
-  formatDeliveryDay,
-} from "@/lib/time";
+  PAYMENT_WINDOW_MINUTES,
+  RESERVE_TIMEOUT_MINUTES,
+} from "@/lib/constants";
+import { UB_TIMEZONE, deliveryDayOf, formatDeliveryDay } from "@/lib/time";
+import { loyaltyFor, ownerRewards } from "@/features/payment/rewards";
+import { paidOrderPerks } from "./order-email-perks";
 
 /**
  * Захиалгын имэйл мэдэгдэл — гурван үед: захиалга үүсэхэд (`placed`, төлбөр
@@ -70,11 +70,12 @@ export async function buildOrderCustomerEmail(
   const { data } = await supabase
     .from("orders")
     .select(
-      "order_no, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, user_id, payment_status, created_at, deliver_on, contact_email, pay_token, status, order_type",
+      "id, order_no, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, user_id, payment_status, created_at, deliver_on, contact_email, pay_token, status, order_type, reserve_expires_at",
     )
     .eq("id", orderId)
     .maybeSingle();
   const order = data as {
+    id: string;
     order_no: string;
     subtotal: number;
     gross_subtotal: number | null;
@@ -94,6 +95,7 @@ export async function buildOrderCustomerEmail(
     pay_token: string | null;
     status: string;
     order_type: string;
+    reserve_expires_at: string | null;
   } | null;
   if (!order) return null;
   // Бэлгийн картын захиалга (0179) өөрийн имэйлтэй — хүргэлт, нөөцийн тухай
@@ -110,11 +112,29 @@ export async function buildOrderCustomerEmail(
   const autoCoupon =
     kind === "paid" ? await loadAutoCoupon(supabase, orderId) : null;
 
+  // Вэбийн төлбөрийн хуудастай нэг эх (`features/payment/rewards.ts`):
+  // V point, сэтгэгдлийн оноо, түвшин, хүрдний эрх. Уншиж чадахгүй бол
+  // имэйл тэр хэсэггүйгээр явна.
+  const paid = kind === "paid";
+  const [loyalty, owner] =
+    kind === "cancelled"
+      ? [{ pointsEarned: 0, reviewPoints: 0 }, null]
+      : await Promise.all([
+          loyaltyFor(supabase, order).catch(() => ({
+            pointsEarned: 0,
+            reviewPoints: 0,
+          })),
+          paid
+            ? ownerRewards(supabase, order, true).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+  const deliveryDay = formatDeliveryDay(deliveryDayOf(order)).toLowerCase();
+
   const { unsubscribeUrl } = recipient;
   const footerNotes = [
     unsubscribeUrl
-      ? "Энэ мэдэгдлийг таны vonscent дээр бүртгүүлсэн имэйл рүү илгээв."
-      : "Энэ мэдэгдлийг таны захиалга өгөхдөө бичсэн имэйл рүү илгээв.",
+      ? "Энэ имэйлийг vonscent-д бүртгэлтэй хаяг руу тань илгээлээ."
+      : "Энэ имэйлийг захиалга өгөхдөө бичсэн хаяг руу тань илгээлээ.",
   ];
   // Зочин `/account/orders` руу орж чадахгүй тул төлбөрийн токенээр
   // ажилладаг нийтийн хуудас руу заана. Токенгүй (демо/хуучин мөр) үед л
@@ -129,17 +149,30 @@ export async function buildOrderCustomerEmail(
   const doc =
     kind === "placed"
       ? {
-          preheader: `${order.order_no} — төлбөр хүлээгдэж байна`,
-          heading: "Захиалга хүлээн авлаа",
+          preheader: payBy(order.reserve_expires_at)
+            ? `Төлбөрөө ${payBy(order.reserve_expires_at)} хүртэл төлнө үү — ${order.order_no}`
+            : `Төлбөрөө ${PAYMENT_WINDOW_MINUTES} минутын дотор төлнө үү — ${order.order_no}`,
+          heading: "Төлбөр хүлээгдэж байна",
           paragraphs: [
-            "Сайн байна уу! Таны захиалгыг бүртгэн авлаа. Төлбөр хийгдмэгц " +
-              "захиалга баталгаажина.",
-            `Захиалгын дугаар: ${order.order_no}. Энэ дугаарыг хадгална уу — ` +
-              `захиалгаа хэзээ ч «Захиалга хайх» хэсгээс олж болно.`,
-            `Барааг тань ${RESERVE_TIMEOUT_MINUTES} минут нөөцөлж байна. ` +
-              `Энэ хугацаанд төлбөр хийгдээгүй бол захиалга цуцлагдаж, бараа ` +
-              `дэлгүүрт буцна.`,
+            `Сайн байна уу? Таны ${order.order_no} дугаартай захиалгыг ` +
+              `хүлээн авлаа. Төлбөрөө төлсний дараа захиалга баталгаажна.`,
+            (payBy(order.reserve_expires_at)
+              ? `Бид таны барааг ${payBy(order.reserve_expires_at)} хүртэл хадгалж байна.`
+              : `Бид таны барааг ${PAYMENT_WINDOW_MINUTES} минут хадгална.`) +
+              ` Энэ хугацаанд төлбөр орохгүй бол захиалга автоматаар цуцлагдана.`,
           ],
+          perks:
+            loyalty.pointsEarned > 0
+              ? {
+                  title: "Төлбөр төлөгдсөний дараа",
+                  items: [
+                    {
+                      title: `+${loyalty.pointsEarned.toLocaleString("en-US")} V point авна`,
+                      body: "Оноогоо дараагийн худалдан авалтдаа ашиглаарай.",
+                    },
+                  ],
+                }
+              : undefined,
           items: await loadItems(supabase, orderId),
           lines: summaryLines(order),
           cta: payUrl
@@ -150,30 +183,25 @@ export async function buildOrderCustomerEmail(
         }
       : kind === "paid"
         ? {
-            preheader: `${order.order_no} — төлбөр баталгаажлаа`,
-            heading: "Захиалга баталгаажлаа",
+            preheader: `Хүргэлтийн өдөр: ${deliveryDay} — ${order.order_no}`,
+            heading: "Төлбөр амжилттай хийгдлээ",
             paragraphs: [
-              "Сайн байна уу! Таны захиалгын төлбөр амжилттай хүлээн авлаа.",
-              `Захиалгын дугаар: ${order.order_no}. Захиалга тань ` +
-                `${formatDeliveryDay(deliveryDayOf(order)).toLowerCase()} ` +
-                `${DISPATCH_HOUR}:00–${DELIVERY_END_HOUR}:00 цагийн хооронд хүргэгдэнэ.`,
-              ...(autoCoupon
-                ? [
-                    `🎁 Танд дараагийн захиалгад зориулсан ${autoCoupon.label} ` +
-                      `купон нэмэгдлээ: ${autoCoupon.code}. ` +
-                      `${autoCoupon.expiry} хүртэл хүчинтэй.`,
-                  ]
-                : []),
+              `Сайн байна уу? Таны ${order.order_no} дугаартай захиалгын ` +
+                `төлбөрийг хүлээн авлаа. Худалдан авалт хийсэнд баярлалаа!`,
+              `Хүргэлтийн өдөр: ${deliveryDay}`,
             ],
+            perks:
+              paidOrderPerks({
+                siteUrl: env.siteUrl,
+                isMember: Boolean(order.user_id),
+                pointsEarned: loyalty.pointsEarned,
+                reviewPoints: loyalty.reviewPoints,
+                owner,
+                autoCoupon,
+              }) ?? undefined,
             items: await loadItems(supabase, orderId),
-            lines: [
-              {
-                label: "Хүргэх өдөр",
-                value: formatDeliveryDay(deliveryDayOf(order)),
-              },
-              ...summaryLines(order),
-            ],
-            cta: { label: "Захиалгаа хянах", href: ordersUrl },
+            lines: summaryLines(order, "Нийт төлсөн дүн"),
+            cta: { label: "Захиалгаа харах", href: ordersUrl },
             footerNotes,
             unsubscribeUrl,
           }
@@ -276,6 +304,25 @@ async function loadAutoCoupon(
   };
 }
 
+/**
+ * Төлбөрийн эцсийн цаг («14:35») — вэбийн тоолууртай ижил: нөөцийн
+ * хугацаанаас `RESERVE_TIMEOUT − PAYMENT_WINDOW` минутын өмнө. Имэйлийг
+ * хожим нээж болох тул «30 минут» гэхээс тодорхой цаг ойлгомжтой.
+ * Хуучин захиалгад хугацаа байхгүй бол null — текст минутаар хэлнэ.
+ */
+export function payBy(reserveExpiresAt: string | null): string | null {
+  const end = reserveExpiresAt ? Date.parse(reserveExpiresAt) : NaN;
+  if (Number.isNaN(end)) return null;
+  const deadline =
+    end - (RESERVE_TIMEOUT_MINUTES - PAYMENT_WINDOW_MINUTES) * 60_000;
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: UB_TIMEZONE,
+  }).format(deadline);
+}
+
 /** Захиалгын мөрүүд — уншиж чадахгүй бол мэдэгдлийг мөргүйгээр илгээнэ. */
 async function loadItems(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
@@ -304,12 +351,12 @@ function summaryLines(order: {
   discount: number;
   loyalty_used: number;
   total: number;
-}) {
+}, totalLabel = "Нийт төлөх дүн") {
   return [
     ...orderSummaryRows(summarySource(order)).map((r) => ({
       label: r.label,
       value: r.value,
     })),
-    { label: "Нийт төлөх дүн", value: formatPrice(order.total), strong: true },
+    { label: totalLabel, value: formatPrice(order.total), strong: true },
   ];
 }

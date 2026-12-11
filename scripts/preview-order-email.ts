@@ -4,10 +4,12 @@
  * уншина — ИЛГЭЭХГҮЙ.
  *
  *   node --env-file=.env.dev --import ./scripts/stub-server-only.mjs \
- *     --import tsx \
+ *     --import ./scripts/stub-next-cache.mjs --import tsx \
  *     scripts/preview-order-email.ts <orderId> <out.html> [placed|paid]
  *
- * `stub-server-only.mjs` нь `server-only`-г хоосон модуль болгоно.
+ * `stub-server-only.mjs` нь `server-only`-г хоосон модуль болгоно;
+ * `stub-next-cache.mjs` нь feature flag-ийг (түвшин, хүрд) сангаас шууд
+ * уншуулна — эс бөгөөс бүх туг хаалттай гэж уншигдана.
  */
 import { writeFileSync } from "node:fs";
 import { buildOrderCustomerEmail } from "../src/lib/notify/customer-email";
