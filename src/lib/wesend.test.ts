@@ -8,6 +8,7 @@ import {
   createVerify,
   isWeSendConfigured,
   maskPhone,
+  sendSms,
   upsertContact,
   verifyWebhookSignature,
 } from "./wesend";
@@ -179,6 +180,17 @@ describe("wesend contacts", () => {
       phone: "99112233",
       marketing: { sms: false },
     });
+  });
+
+  it("POSTs /v1/sms with the Idempotency-Key header", async () => {
+    fetchMock.mockResolvedValue(
+      reply(200, { id: "m1", status: "sent", to: "99112233", parts: 1 }),
+    );
+    await sendSms({ to: "99112233", text: "Vonscent: hi" }, "k-1");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.wesend.mn/v1/sms");
+    expect(init.headers["Idempotency-Key"]).toBe("k-1");
+    expect(JSON.parse(init.body)).toEqual({ to: "99112233", text: "Vonscent: hi" });
   });
 
   it("wraps bulk contacts and refuses more than 1000", async () => {
