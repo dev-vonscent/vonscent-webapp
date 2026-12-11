@@ -29,3 +29,5 @@ export const CACHE_TAG_HERO = "hero";
 /** Нотын толь (0208) — барааны хуудасны chip зураг. Админ зураг батлах, нэр
  * солиход `revalidateNotes()` зөвхөн үүнийг (tag нь барааны хуудсанд наалдана). */
 export const CACHE_TAG_NOTES = "notes";
+/** WeSend-ийн үлдэгдэл, үнэ (админы самбар, туг `sms_usage`) — 5 мин кэш. */
+export const CACHE_TAG_WESEND = "wesend";

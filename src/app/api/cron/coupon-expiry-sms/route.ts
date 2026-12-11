@@ -7,6 +7,7 @@ import { callRpc } from "@/lib/supabase/rpc";
 import { ubToday } from "@/lib/time";
 import { COUPON_EXPIRY_SMS_BATCH } from "@/lib/constants";
 import { couponExpirySmsText } from "@/lib/coupon-expiry-sms";
+import { logSms } from "@/lib/sms-log";
 import {
   isWeSendConfigured,
   maskPhone,
@@ -80,7 +81,7 @@ export async function GET(req: Request) {
       continue;
     }
     try {
-      await sendSms(
+      const sms = await sendSms(
         {
           to: row.phone,
           text: couponExpirySmsText({
@@ -93,6 +94,7 @@ export async function GET(req: Request) {
         `coupon-expiry:${row.user_id}:${day}`,
       );
       sent += 1;
+      await logSms(admin, "coupon_expiry", sms);
     } catch (err) {
       failed += 1;
       release.push(...row.coupon_ids);

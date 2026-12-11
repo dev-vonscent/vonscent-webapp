@@ -975,6 +975,11 @@ export const FEATURE_FLAGS = {
     description:
       "Хувийн купон дуусахаас 3 хоногийн өмнө WeSend-ээр SMS (апп доторх сануулгатай ижил купонууд, 0174). Vercel cron /api/cron/coupon-expiry-sms өдөр бүр УБ 11:00; claim_coupon_expiry_sms RPC купоныг тэмдэглэнэ (coupons.expiry_sms_at, 0215). Хэрэглэгч тутамд өдөрт 1 SMS (олон купоныг нэгтгэнэ). «Урамшууллын SMS»-ийг унтраасан, хориглогдсон хэрэглэгчид явахгүй. Хаалттай үед RPC юу ч тэмдэглэхгүй, cron юу ч илгээхгүй. АНХААР: SMS бүр 80₮ (баярын өдөр ×2).",
   },
+  sms_usage: {
+    label: "SMS зардлын тайлан (WeSend)",
+    description:
+      "Админы самбарт WeSend-ийн үлдэгдэл, ойр дуусах кредит, ойрын баярын ×2 үнэ (GET /v1/balance, /v1/pricing — 5 мин кэш) ба манай кодын илгээсэн SMS-ийн энэ сарын тоо, зардал (OTP, купон дуусах SMS). Илгээлт бүрийн кредитийг sms_log-д бичнэ (0216). WeSend-ийн самбараас (bulk) илгээсэн сурталчилгааг API харуулдаггүй тул админ картын «Нэмэх»-ээр гараар оруулна (/api/admin/sms-usage, 0217) — бүх зарлага нэг газар. Хаалттай үед карт харагдахгүй, sms_log-д юу ч бичигдэхгүй.",
+  },
 } as const satisfies Record<string, FeatureFlagMeta>;
 
 /**
@@ -982,6 +987,12 @@ export const FEATURE_FLAGS = {
  * хамгаалалт; үлдсэн нь маргааш (3 хоногийн цонх).
  */
 export const COUPON_EXPIRY_SMS_BATCH = 500;
+
+/**
+ * Админы самбарын WeSend карт (туг `sms_usage`) энэ кредитээс доош бол
+ * улаанаар анхааруулна. WeSend-ийн `balance.low` webhook-ийн босготой ойролцоо.
+ */
+export const WESEND_LOW_BALANCE = 5000;
 
 /**
  * SMS OTP (WeSend Verify, туг `sms_otp`). Brand нь SMS-ийн эхэнд «Vonscent:»
