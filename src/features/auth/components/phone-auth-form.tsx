@@ -226,12 +226,15 @@ export function PhoneAuthForm({ mode }: { mode: Mode }) {
           error?: string;
           minutes?: number;
           left?: number;
+          message?: string;
         } | null;
         // Алдааг toast-оор — форм дотор зай эзлэхгүй, layout shift үгүй.
         if (body?.error === "LOCKED") {
           toast.error(
             `Хэт олон буруу оролдлого. ${body.minutes ?? 15} минутын дараа дахин оролдоно уу.`,
           );
+        } else if (body?.error === "RATE_LIMITED" && body.message) {
+          toast.error(body.message);
         } else if (body?.error === "BLOCKED") {
           toast.error(
             "Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.",

@@ -8,6 +8,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let signInError: { code?: string; message: string } | null = null;
 const recordFailedLogin = vi.fn(async () => 4);
 const clearLoginAttempts = vi.fn(async () => {});
+let ipBlocked = false;
+const consumeIp = vi.fn(async () => ({ ok: true }));
+
+vi.mock("@/lib/rate-limit", () => ({
+  peekRateLimit: async () => ({
+    ok: !ipBlocked,
+    retryAfter: ipBlocked ? 120 : 0,
+  }),
+  checkRateLimit: () => consumeIp(),
+  tooManyRequests: () =>
+    new Response(JSON.stringify({ error: "RATE_LIMITED" }), { status: 429 }),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -35,6 +47,8 @@ const call = () =>
 
 beforeEach(() => {
   signInError = null;
+  ipBlocked = false;
+  consumeIp.mockClear();
   recordFailedLogin.mockClear();
   clearLoginAttempts.mockClear();
 });
@@ -43,6 +57,8 @@ describe("POST /api/auth/phone/login", () => {
   it("signs in", async () => {
     expect((await call()).status).toBe(200);
     expect(clearLoginAttempts).toHaveBeenCalled();
+    // Амжилттай нэвтрэлт IP-ийн хувинг зарцуулахгүй (операторын NAT).
+    expect(consumeIp).not.toHaveBeenCalled();
   });
 
   it("counts a wrong passcode", async () => {
@@ -51,6 +67,15 @@ describe("POST /api/auth/phone/login", () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "WRONG_CREDENTIALS", left: 4 });
     expect(recordFailedLogin).toHaveBeenCalled();
+    expect(consumeIp).toHaveBeenCalled();
+  });
+
+  it("refuses an IP with too many wrong passcodes before trying any", async () => {
+    ipBlocked = true;
+    const res = await call();
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "RATE_LIMITED" });
+    expect(recordFailedLogin).not.toHaveBeenCalled();
   });
 
   it("reports a blocked account without counting an attempt", async () => {
@@ -59,5 +84,6 @@ describe("POST /api/auth/phone/login", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "BLOCKED" });
     expect(recordFailedLogin).not.toHaveBeenCalled();
+    expect(consumeIp).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,11 @@ import {
   phoneEmail,
   recordFailedLogin,
 } from "@/lib/auth/phone";
+import {
+  checkRateLimit,
+  peekRateLimit,
+  tooManyRequests,
+} from "@/lib/rate-limit";
 
 const schema = z.object({
   phone: z.string().regex(/^\d{8}$/u),
@@ -19,7 +24,10 @@ const schema = z.object({
  * Phone + passcode sign-in. A 4-digit passcode is brute-forceable, so wrong
  * attempts are counted per phone and the phone locks for 15 minutes after 5
  * misses — this route is the only path that can try passcodes (the real
- * Supabase password is peppered server-side).
+ * Supabase password is peppered server-side). The per-phone lock doesn't stop
+ * one client spraying a common passcode across many phones, so wrong attempts
+ * are also counted per IP (`loginFailIp`); successful sign-ins aren't, so
+ * users sharing a carrier NAT IP aren't locked out.
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -31,6 +39,9 @@ export async function POST(req: Request) {
 
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ error: "NO_DB" }, { status: 500 });
+
+  const ipGate = await peekRateLimit("loginFailIp", req);
+  if (!ipGate.ok) return tooManyRequests("loginFailIp", ipGate);
 
   const gate = await checkLoginAttempts(phone);
   if (!gate.ok) {
@@ -50,7 +61,10 @@ export async function POST(req: Request) {
     if (error.code === "user_banned") {
       return NextResponse.json({ error: "BLOCKED" }, { status: 403 });
     }
-    const left = await recordFailedLogin(phone);
+    const [left] = await Promise.all([
+      recordFailedLogin(phone),
+      checkRateLimit("loginFailIp", req),
+    ]);
     return NextResponse.json(
       { error: "WRONG_CREDENTIALS", ...(left != null ? { left } : {}) },
       { status: 401 },
