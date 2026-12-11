@@ -198,6 +198,7 @@ export interface WeSendSms {
   to: string;
   parts: number;
   credits: number;
+  rate_multiplier: number;
   encoding: "latin" | "unicode";
   sandbox: boolean;
 }
@@ -217,6 +218,37 @@ export function sendSms(
   return request<WeSendSms>("POST", "/sms", params, {
     "Idempotency-Key": idempotencyKey,
   });
+}
+
+// ─── Balance / pricing (https://wesend.mn/docs/balance) ─────────────────────
+
+export interface WeSendBalance {
+  /** Идэвхтэй кредит (1 кредит = 1₮). */
+  balance: number;
+  /** Хамгийн ойр дуусах кредит (365 хоног хүчинтэй). */
+  next_expiry: { credits: number; expires_at: string } | null;
+  unlimited: boolean;
+}
+
+export interface WeSendHoliday {
+  name: string;
+  /** УБ-ын огноо, хоёр тал нь орно. */
+  starts_on: string;
+  ends_on: string;
+  rate_multiplier: number;
+}
+
+export interface WeSendPricing {
+  sms: { credits_per_part: number; rate_multiplier: number };
+  holidays: WeSendHoliday[];
+}
+
+export function getBalance(): Promise<WeSendBalance> {
+  return request<WeSendBalance>("GET", "/balance");
+}
+
+export function getPricing(): Promise<WeSendPricing> {
+  return request<WeSendPricing>("GET", "/pricing");
 }
 
 // ─── Contacts (https://wesend.mn/docs/contacts) ─────────────────────────────

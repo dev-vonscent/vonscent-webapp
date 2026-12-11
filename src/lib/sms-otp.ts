@@ -3,6 +3,7 @@ import "server-only";
 import * as Sentry from "@sentry/nextjs";
 import { SMS_OTP } from "@/lib/constants";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logSms } from "@/lib/sms-log";
 import {
   WeSendError,
   attemptsRemaining,
@@ -133,6 +134,9 @@ export async function startOtp(
     reportUnavailable(err, phone);
     return { ok: false, error: "OTP_UNAVAILABLE" };
   }
+
+  // SMS явсан (кредит хасагдсан) — сессийн мөр бичигдсэн эсэхээс үл хамаарна.
+  await logSms(admin, "otp", verification);
 
   const { error } = await admin.from("verify_mn_sessions").insert({
     session_id: verification.id,

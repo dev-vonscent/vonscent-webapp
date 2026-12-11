@@ -22,6 +22,10 @@ class FakeWeSendError extends Error {
 vi.mock("server-only", () => ({}));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/cron-auth", () => ({ cronGuard: () => null }));
+const logSms = vi.fn();
+vi.mock("@/lib/sms-log", () => ({
+  logSms: (...args: unknown[]) => logSms(...args),
+}));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: async () => flagOn }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/time", () => ({ ubToday: () => "2026-12-11" }));
@@ -66,6 +70,7 @@ describe("coupon expiry SMS cron", () => {
     due = [];
     rpc.mockClear();
     sendSms.mockReset();
+    logSms.mockClear();
   });
 
   it("does nothing with the flag off or WeSend unconfigured", async () => {
@@ -86,6 +91,8 @@ describe("coupon expiry SMS cron", () => {
     expect(params).toMatchObject({ to: "99112233" });
     expect(key).toBe("coupon-expiry:u1:2026-12-11");
     expect(rpc).not.toHaveBeenCalledWith("release_coupon_expiry_sms", expect.anything());
+    expect(logSms).toHaveBeenCalledTimes(2);
+    expect(logSms).toHaveBeenCalledWith(expect.anything(), "coupon_expiry", { id: "m" });
   });
 
   it("releases a failed user's coupons and keeps going", async () => {
