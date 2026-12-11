@@ -58,6 +58,19 @@ export type EmailDoc = {
   steps?: { title: string; items: string[] };
   /** Жижиг зураг + тайлбар (QR) — имэйлийг компьютерээс нээсэн үед утсаар. */
   qr?: { src: string; alt: string; caption: string };
+  /**
+   * Догол мөрийн доорх саарал хайрцаг — захиалгаас нээгдсэн боломжууд
+   * (V point, хүрдний эрх, түвшин …). Мөр бүр гарчиг, тайлбар, линктэй.
+   */
+  perks?: { title: string; items: EmailPerk[] };
+};
+
+export type EmailPerk = {
+  /** Тод мөр — «+430 V point цуглууллаа». */
+  title: string;
+  /** Нэг мөр тайлбар. */
+  body?: string;
+  link?: { label: string; href: string };
 };
 
 const BRAND = "vonscent";
@@ -217,6 +230,33 @@ function renderHtml(doc: EmailDoc): string {
       `${escapeHtml(doc.qr.caption)}</td></tr></table>`
     : "";
 
+  const perks = doc.perks?.items.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" ` +
+      `style="border-collapse:collapse;margin:8px 0 6px;background:${C.page};border-radius:10px">` +
+      `<tr><td style="padding:16px 18px 4px;font-size:12px;font-weight:600;` +
+      `letter-spacing:0.08em;text-transform:uppercase;color:${C.muted}">` +
+      `${escapeHtml(doc.perks.title)}</td></tr>` +
+      doc.perks.items
+        .map(
+          (it, i) =>
+            `<tr><td style="padding:12px 18px;` +
+            (i > 0 ? `border-top:1px solid ${C.rule};` : "") +
+            `font-size:14px;line-height:1.55;color:${C.text}">` +
+            `<span style="font-weight:600">${escapeHtml(it.title)}</span>` +
+            (it.body
+              ? `<br><span style="font-size:13px;color:${C.muted}">${escapeHtml(it.body)}</span>`
+              : "") +
+            (it.link
+              ? `<br><a href="${safeHref(it.link.href)}" style="font-size:13px;font-weight:600;` +
+                `color:${C.text};text-decoration:underline">${escapeHtml(it.link.label)} →</a>`
+              : "") +
+            `</td></tr>`,
+        )
+        .join("") +
+      `<tr><td style="height:6px;line-height:6px;font-size:0">&nbsp;</td></tr>` +
+      `</table>`
+    : "";
+
   const footerLines = [...(doc.footerNotes ?? [])].map(
     (line) =>
       `<p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:${C.muted}">` +
@@ -250,6 +290,7 @@ function renderHtml(doc: EmailDoc): string {
     `<h1 style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:600;` +
     `color:${C.text}">${escapeHtml(doc.heading)}</h1>` +
     doc.paragraphs.map(p).join("") +
+    perks +
     items +
     lines +
     note +
@@ -269,6 +310,16 @@ function renderHtml(doc: EmailDoc): string {
 function renderText(doc: EmailDoc): string {
   const parts: string[] = [doc.heading, ""];
   parts.push(...doc.paragraphs, "");
+
+  if (doc.perks?.items.length) {
+    parts.push(doc.perks.title);
+    for (const it of doc.perks.items) {
+      parts.push(`· ${it.title}`);
+      if (it.body) parts.push(`  ${it.body}`);
+      if (it.link) parts.push(`  ${it.link.label}: ${it.link.href}`);
+    }
+    parts.push("");
+  }
 
   if (doc.items?.length) {
     for (const it of doc.items) {

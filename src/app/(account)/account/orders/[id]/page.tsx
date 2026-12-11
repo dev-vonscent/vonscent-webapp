@@ -16,8 +16,6 @@ import {
   type OrderSummaryRow,
 } from "@/lib/orders/summary";
 import {
-  DELIVERY_END_HOUR,
-  DISPATCH_HOUR,
   deliveryDayOf,
   formatDeliveryDay,
   isOrderEditable,
@@ -548,10 +546,6 @@ export default async function OrderDetailPage({
                 <span className="text-muted-foreground">Хүргэх өдөр: </span>
                 <span className="font-medium">
                   {formatDeliveryDay(deliveryDayOf(order))}
-                </span>
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {DISPATCH_HOUR}:00–{DELIVERY_END_HOUR}:00 цагийн хооронд
                 </span>
               </p>
               <p>{order.contact_name}</p>

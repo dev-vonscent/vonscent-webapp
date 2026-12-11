@@ -21,7 +21,10 @@ import { GlobalSearch, openGlobalSearch } from "./global-search";
 import { useFeatureFlagSet } from "@/components/feature-flags";
 import { cn } from "@/lib/utils";
 import { DARK_STAGE_ROUTES } from "@/lib/constants";
-import { usePublishScrollHidden } from "@/components/shared/bottom-nav-store";
+import {
+  useBottomBarClaimed,
+  usePublishScrollHidden,
+} from "@/components/shared/bottom-nav-store";
 import {
   STORE_NAV_PRIMARY,
   STORE_NAV_SECONDARY,
@@ -137,11 +140,14 @@ export function SiteHeader({
   const isHome = pathname === "/";
   const pageTitleVisible = usePageTitleVisible(pathname);
   const hideCart = pathname === "/cart" || pathname === "/checkout";
-  // Утсан дээр чат доод цэсний хажууд (`BottomNav`). Төлбөрийн хуудсанд
-  // «Төлөх» зурвас доод цэсийг (чатын хамт) нуудаг ч асуудал гарах магадлал
-  // хамгийн өндөр газар тул тэнд чат толгойд гарна.
+  // Утсан дээр чат доод цэсний хажууд (`BottomNav`). Checkout/төлбөрийн
+  // хуудсанд «Төлөх» зурвас доод цэсийг (чатын хамт) нуух ҮЕД л чат толгойд
+  // гарна — асуудал гарах магадлал хамгийн өндөр газар. Доод цэс харагдаж
+  // байхад (жишээ: төлбөр амжилттай болсон дэлгэц) давхардуулахгүй.
+  const bottomBarClaimed = useBottomBarClaimed();
   const headerChat =
-    pathname.startsWith("/checkout") || pathname.startsWith("/pay");
+    bottomBarClaimed &&
+    (pathname.startsWith("/checkout") || pathname.startsWith("/pay"));
   // Нэвтэрсэн үед баруун талд хонх нэмэгддэг тул хайлт зүүн тийш (буцахын
   // хажууд) шилжиж, 2/2 болно — гарчиг голдоо үлдэнэ. Зочинд хэвээр баруунд.
   const searchLeft = !!useNotificationUserId();

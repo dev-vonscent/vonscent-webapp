@@ -115,4 +115,28 @@ describe("renderEmail", () => {
     });
     expect(doc.html).not.toContain("data:image");
   });
+
+  it("боломжуудын хайрцаг догол мөрийн доор, линктэй (html + text)", () => {
+    const { html, text } = renderEmail({
+      ...base,
+      perks: {
+        title: "Танд нээгдсэн боломжууд",
+        items: [
+          {
+            title: "+430 V point цуглууллаа",
+            body: "Дараагийн захиалгадаа ашиглаарай.",
+            link: { label: "V point харах", href: "https://vonscent.mn/account/loyalty" },
+          },
+          { title: "Хүрд", link: { label: "x", href: "javascript:alert(1)" } },
+        ],
+      },
+      items: [{ name: "Dior Sauvage", amount: "40,000₮" }],
+    });
+    expect(html.indexOf("+430 V point")).toBeLessThan(html.indexOf("Dior Sauvage"));
+    expect(html).toContain('href="https://vonscent.mn/account/loyalty"');
+    expect(html).not.toContain("javascript:");
+    expect(text).toContain("Танд нээгдсэн боломжууд\n· +430 V point цуглууллаа");
+    expect(text).toContain("  V point харах: https://vonscent.mn/account/loyalty");
+  });
 });
+
