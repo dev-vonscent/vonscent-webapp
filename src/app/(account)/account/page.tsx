@@ -24,6 +24,7 @@ import { AddressBook } from "@/features/account/components/address-book";
 import { PasscodeDialog } from "@/features/account/components/passcode-dialog";
 import { ProfileEditDialog } from "@/features/account/components/profile-edit-dialog";
 import { EmailSettings } from "@/features/account/components/email-settings";
+import { SmsMarketingSetting } from "@/features/account/components/sms-marketing-setting";
 import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { useSignOutConfirm } from "@/features/account/components/use-sign-out-confirm";
 import { isPhoneEmail } from "@/lib/auth/phone-email";
@@ -301,7 +302,7 @@ export default function ProfilePage() {
 
       {/* Settings rows */}
       <div className="space-y-2">
-        {/* Миний мэдээлэл → Түвшин → Купон → Бэлгийн карт → Азын хүрд → Нэвтрэх код:
+        {/* Миний мэдээлэл → Түвшин → Купон → Бэлгийн карт → Азын хүрд → Нууц код:
             хувийн мэдээллээс урамшуулал руу, тохиргоо хамгийн сүүлд. */}
         {configured && profileInfoOn && <ProfileInfoEntryCard />}
 
@@ -359,10 +360,14 @@ export default function ProfilePage() {
             className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
           >
             <IconCircle icon={KeyRound} />
-            <span className="font-medium">Нэвтрэх код солих</span>
+            <span className="font-medium">Нууц код солих</span>
             <ChevronRight className="text-muted-foreground ml-auto size-4" />
           </button>
         )}
+
+        {/* Хямдрал, урамшууллын SMS (туг `sms_marketing`) — хук өөрөө тугийг
+            шалгана; хаалттай бол хүсэлтгүй, юу ч render хийхгүй. */}
+        {configured && <SmsMarketingSetting />}
 
         {/* Загвар солих — утасны цэсний доод хэсэгт бас бий (хоёр газар).
             Мөр нь товч биш: switch өөрөө дарагдана. Дүрс, нэр нь desktop-ийн
@@ -412,7 +417,11 @@ export default function ProfilePage() {
         onAvatarChange={setAvatar}
         onPhoneVerified={() => setPhoneVerified(true)}
       />
-      <PasscodeDialog open={passcodeOpen} onOpenChange={setPasscodeOpen} />
+      <PasscodeDialog
+        open={passcodeOpen}
+        onOpenChange={setPasscodeOpen}
+        phone={phone}
+      />
     </div>
   );
 }

@@ -743,6 +743,14 @@ export const RATE_LIMITS = {
   /** Мөн IP-ээр: дугаар солиод л дахин эхлүүлэхээс сэргийлнэ. */
   verifyStartIp: { limit: 10, windowSec: 10 * 60 },
   /**
+   * Нэвтрэх: IP-ээс ирсэн *буруу* нууц кодын тоо (`peekRateLimit` +
+   * бүтэлгүйтэлд `checkRateLimit`). Дугаарын түгжээ (5 буруу → 15 мин)
+   * нь олон дугаар дээр «1234»-ийг туршихыг зогсоодоггүй — 4 оронтой код
+   * тул энэ нь гол хамгаалалт. Амжилттай нэвтрэлт тоологдохгүй тул операторын
+   * NAT ард олон хэрэглэгч нэг IP хуваалцсан ч хаагдахгүй.
+   */
+  loginFailIp: { limit: 20, windowSec: 60 * 60 },
+  /**
    * Захиалга хайх (`/order/find`). `order_no` нь дараалсан sequence тул энэ
    * цэг нь хамгийн тод тандалтын гадаргуу: хязгаар нь утас таах оролдлогыг
    * утгагүй болгох ёстой. Жинхэнэ хэрэглэгч 1-2 удаа л бичнэ.
@@ -782,6 +790,32 @@ export const RATE_LIMITS = {
   giftCardRedeemIp: { limit: 20, windowSec: 60 * 60 },
   /** Бэлгийн картыг имэйлээр (дахин) илгээх — хүний хаяг руу спам болохоос. */
   giftCardSend: { limit: 5, windowSec: 60 * 60 },
+  /**
+   * WeSend OTP илгээх (0205, туг `sms_otp`) — SMS бүрийг БИД төлдөг (80₮,
+   * баярын өдөр ×2) тул verify.mn-ийнхээс хатуу. Нэг дугаарт: 60с cooldown
+   * (SMS_OTP.resendCooldownSec) дээр нэмээд 10 минутад 3.
+   */
+  otpSendPhone: { limit: 3, windowSec: 10 * 60 },
+  /**
+   * Мөн IP-ээр — олон дугаар руу ээлжлэн илгээх (SMS pumping)-ээс. Операторын
+   * NAT ард олон хэрэглэгч нэг IP-тэй тул 5 хэт хатуу байв (dev туршилт);
+   * зардлыг дугаарын хязгаар + otpSendGlobal хамгаална.
+   */
+  otpSendIp: { limit: 10, windowSec: 10 * 60 },
+  /**
+   * Бүх хэрэглэгчийн нийлбэр, өдөрт — довтолгооны үед зардлыг таслах дээд
+   * хязгаар. Давбал хэрэглэгч verify.mn (өөрөө SMS илгээх) руу шилжинэ.
+   */
+  otpSendGlobal: { limit: 500, windowSec: 24 * 60 * 60 },
+  /** Код шалгах — WeSend өөрөө кодонд 5 буруу зөвшөөрдөг; энэ нь IP-ийн давхарга. */
+  otpCheck: { limit: 20, windowSec: 10 * 60 },
+  /** WeSend webhook — эвент ховор; нууц алдагдсан үеийн хоёр дахь давхарга. */
+  wesendWebhook: { limit: 60, windowSec: 5 * 60 },
+  /**
+   * Маркетинг SMS-ийн унтраалт (туг `sms_marketing`) — дарах бүрт WeSend-ийн
+   * API дуудагдана; project-ийн 20/с хязгаарыг нэг хүн шавхахгүй.
+   */
+  smsMarketingToggle: { limit: 10, windowSec: 10 * 60 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -926,7 +960,42 @@ export const FEATURE_FLAGS = {
     description:
       "Барааны хуудасны «Үнэрийн нот»-ыг зурагтай chip болгоно (зөвхөн админ баталсан зураг). Админ → Каталог → Нотууд (/admin/notes, /api/admin/notes/*): AI-аар зураг үүсгэх (3×3 тор), батлах, нэр солих/нэгтгэх (rename_note RPC, 0208). Бараа хадгалахад шинэ нот толь дээр нэмэгдэж зураг нь үүснэ; «Нот шалгах» ойролцоо нэрийг санал болгоно.",
   },
+  sms_otp: {
+    label: "SMS код (WeSend)",
+    description:
+      "Бүртгүүлэх, нууц код сэргээх, нууц код солихдоо хэрэглэгч өөрөө 144773 руу SMS илгээхийн (verify.mn) оронд манай илгээсэн 6 оронтой кодыг оруулна (WeSend Verify): /api/auth/otp/send, /api/auth/otp/check, /api/wesend/webhook (кредит багассан мэдэгдэл), verify_mn_sessions.provider/intent (0205). WeSend алдаа өгвөл (кредит дууссан, дэмжигдээгүй дугаар г.м.) хэрэглэгчид verify.mn-ээр үргэлжлүүлэх товч гарна. Хаалттай үед хуучин verify.mn урсгал, OTP route-ууд 404, юу ч бичигдэхгүй. АНХААР: SMS бүрийг бид төлнө (80₮, баярын өдөр ×2).",
+  },
+  sms_marketing: {
+    label: "Маркетинг SMS (WeSend харилцагч)",
+    description:
+      "Баталгаажсан утастай хэрэглэгчийг WeSend-ийн харилцагчийн жагсаалтад синк хийнэ (бүртгэл, утас солих, хориглох үед; external_id = user id) — клиент WeSend-ийн dashboard-аас сурталчилгаа илгээнэ (WeSend 09:00–21:00-д л явуулна). Профайл дээр «Урамшууллын SMS» унтраалт (купон дуусах SMS-ийг ч зогсооно) → /api/account/sms-marketing, profiles.sms_marketing_opt_out_at (0214) → WeSend marketing.sms=false. Одоогийн хэрэглэгчдийг scripts/wesend-sync-contacts.ts-ээр нэг удаа оруулна. Хаалттай үед синк хийхгүй, route 404, юу ч бичигдэхгүй.",
+  },
+  sms_coupon_expiry: {
+    label: "Купон дуусах SMS сануулга",
+    description:
+      "Хувийн купон дуусахаас 3 хоногийн өмнө WeSend-ээр SMS (апп доторх сануулгатай ижил купонууд, 0174). Vercel cron /api/cron/coupon-expiry-sms өдөр бүр УБ 11:00; claim_coupon_expiry_sms RPC купоныг тэмдэглэнэ (coupons.expiry_sms_at, 0215). Хэрэглэгч тутамд өдөрт 1 SMS (олон купоныг нэгтгэнэ). «Урамшууллын SMS»-ийг унтраасан, хориглогдсон хэрэглэгчид явахгүй. Хаалттай үед RPC юу ч тэмдэглэхгүй, cron юу ч илгээхгүй. АНХААР: SMS бүр 80₮ (баярын өдөр ×2).",
+  },
 } as const satisfies Record<string, FeatureFlagMeta>;
+
+/**
+ * Купон дуусах SMS-ийн нэг cron-д «авах» купоны дээд тоо (0215) — зардлын
+ * хамгаалалт; үлдсэн нь маргааш (3 хоногийн цонх).
+ */
+export const COUPON_EXPIRY_SMS_BATCH = 500;
+
+/**
+ * SMS OTP (WeSend Verify, туг `sms_otp`). Brand нь SMS-ийн эхэнд «Vonscent:»
+ * болж орно — ЗААВАЛ латин: нэг кирилл үсэг бүх мессежийг Unicode (65
+ * тэмдэгт/хэсэг) болгож үнийг өсгөж болзошгүй.
+ */
+export const SMS_OTP = {
+  brand: "Vonscent",
+  codeLength: 6,
+  /** Кодын амьдрах хугацаа (WeSend: 60–600). */
+  ttlSec: 300,
+  /** Нэг дугаар руу дахин илгээх хүртэл хүлээх хугацаа. */
+  resendCooldownSec: 60,
+} as const;
 
 /** Арга хэмжээний талбарын урт (0181 check-тэй ижил). */
 export const SALE_EVENT_LIMITS = {

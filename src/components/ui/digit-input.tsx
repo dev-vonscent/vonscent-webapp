@@ -23,11 +23,15 @@ export interface DigitInputProps {
   className?: string;
   /** Нүдний хэмжээг дарж бичих (жишээ нь дөрвөлжин болгох). */
   cellClassName?: string;
+  /** Нүднүүдийг нэг бүтэн талбар болгон нийлүүлнэ (зайгүй, нимгэн
+   * тусгаарлагчтай, зөвхөн хоёр захын булан дугуй) — утасны дугаар. */
+  joined?: boolean;
   /**
    * Хөтчийн автобөглөлт. Өгөгдмөл `off` — нууц код, OTP. Утасны дугаарт
    * `tel-national`: iOS/Android хэрэглэгчийн өөрийн дугаарыг санал болгоно.
+   * `one-time-code`: SMS-ээр ирсэн кодыг гарын дээр санал болгоно (iOS/Android).
    */
-  autoComplete?: "off" | "tel-national";
+  autoComplete?: "off" | "tel-national" | "one-time-code";
 }
 
 export const DigitInput = React.forwardRef<HTMLInputElement, DigitInputProps>(
@@ -44,6 +48,7 @@ export const DigitInput = React.forwardRef<HTMLInputElement, DigitInputProps>(
       onComplete,
       className,
       cellClassName,
+      joined = false,
       autoComplete = "off",
     },
     ref,
@@ -95,6 +100,7 @@ export const DigitInput = React.forwardRef<HTMLInputElement, DigitInputProps>(
     }
 
     const activeIndex = Math.min(value.length, length - 1);
+    const cols = Math.max(length, 6);
 
     return (
       <div
@@ -122,7 +128,21 @@ export const DigitInput = React.forwardRef<HTMLInputElement, DigitInputProps>(
           className="absolute inset-0 z-10 cursor-pointer bg-transparent text-base text-transparent opacity-0 [-webkit-text-fill-color:transparent] [-webkit-touch-callout:none] selection:bg-transparent"
           style={{ caretColor: "transparent" }}
         />
-        <div aria-hidden className="flex items-center justify-center gap-1.5">
+        {/* Нүдний өргөнийг дор хаяж 6 нүд (gap-1.5) багтахаар бодно —
+            4 оронтой нууц код, 6 оронтой SMS код ямар ч дэлгэцэнд ижил
+            хэмжээтэй; 8 оронтой дугаар л мөрөндөө багтахаар нарийсна. */}
+        <div
+          aria-hidden
+          className={cn(
+            "flex items-center justify-center",
+            joined ? "bg-border gap-px overflow-hidden rounded-md" : "gap-1.5",
+          )}
+          style={
+            {
+              "--cell-w": `min(3rem, calc((100% - ${(cols - 1) * 0.375}rem) / ${cols}))`,
+            } as React.CSSProperties
+          }
+        >
           {Array.from({ length }).map((_, i) => {
             const char = value[i];
             const active = focused && i === activeIndex && !disabled;
@@ -140,7 +160,13 @@ export const DigitInput = React.forwardRef<HTMLInputElement, DigitInputProps>(
                     1px багана нь л цэвэрлэгдэн) хагархай дугуй болж үлддэг байв. */}
                 <div
                   className={cn(
-                    "bg-secondary field-edge relative flex h-12 w-full max-w-10 min-w-0 flex-1 transform-gpu items-center justify-center rounded-xl text-lg font-semibold tabular-nums",
+                    "bg-secondary field-edge relative flex h-12 transform-gpu items-center justify-center text-lg font-semibold tabular-nums",
+                    joined
+                      ? "min-w-0 flex-1 first:rounded-l-md last:rounded-r-md"
+                      : "w-(--cell-w) flex-none rounded-md",
+                    // Зөвхөн идэвхтэй нүд хүрээтэй — бүх нүдэнд хүрээ өгөхөд
+                    // 8 оронтой дугаарын нарийн нүд капсул шиг тодорч байв.
+                    active && "[--input-edge:var(--digit-edge)]",
                     disabled && "opacity-50",
                     cellClassName,
                   )}

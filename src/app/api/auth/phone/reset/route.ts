@@ -6,6 +6,7 @@ import {
   PASSCODE_RE,
   clearLoginAttempts,
   consumeVerifiedSession,
+  isUserBlocked,
   derivePassword,
   findUserIdByPhone,
   phoneEmail,
@@ -34,7 +35,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "NO_DB" }, { status: 500 });
   }
 
-  const session = await consumeVerifiedSession(sessionId);
+  // WeSend-ийн сесс intent-тэй (0205) — өөр урсгалд (ж: change_passcode)
+  // баталгаажсан сессийг энд ашиглуулахгүй. verify.mn-ийн мөр intent=null.
+  const session = await consumeVerifiedSession(sessionId, {
+    intent: "reset",
+  });
   if (!session.ok) {
     return NextResponse.json({ error: "NOT_VERIFIED" }, { status: 400 });
   }
@@ -42,6 +47,10 @@ export async function POST(req: Request) {
   const userId = await findUserIdByPhone(session.phone);
   if (!userId) {
     return NextResponse.json({ error: "NOT_REGISTERED" }, { status: 404 });
+  }
+  // Хориглосон данс — нууц кодыг нь солиод нэвтрүүлэхгүй (Auth ч ban-тай).
+  if (await isUserBlocked(userId)) {
+    return NextResponse.json({ error: "BLOCKED" }, { status: 403 });
   }
 
   const password = derivePassword(passcode);

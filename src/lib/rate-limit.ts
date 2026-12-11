@@ -40,7 +40,7 @@ interface RpcVerdict {
 }
 
 /** Субьект юу вэ — hash-ийн угтвар болж, лог уншихад тусална. */
-export type SubjectKind = "user" | "phone";
+export type SubjectKind = "user" | "phone" | "global";
 
 export interface RateLimitOptions {
   /**
@@ -117,6 +117,79 @@ export function tooManyRequests(
   return res;
 }
 
+function resolveSubject(req: Request, options: RateLimitOptions): string {
+  if (options.subject) {
+    return subjectKey(options.subjectKind ?? "user", options.subject);
+  }
+  const ip = clientIp(req);
+  return ip ? subjectKey("ip", ip) : subjectKey("anon", "local");
+}
+
+/**
+ * Хувинг зарцуулахгүйгээр шалгана — дараагийн нэг хүсэлт багтах уу.
+ *
+ * Зөвхөн *бүтэлгүйтлийг* тоолох цэгт (нэвтрэх: буруу нууц код) хэрэгтэй:
+ * урьдчилан `peekRateLimit`, бүтэлгүйтвэл л `checkRateLimit`. Ингэснээр
+ * операторын NAT ард нэг IP хуваалцсан жинхэнэ хэрэглэгчдийн амжилттай
+ * нэвтрэлт хувинг дүүргэхгүй. `consume_rate_limit`-ийн GCRA-тай ижил томьёо:
+ * багтана ⇔ max(tat, now) + T/limit − T ≤ now. Fail-open (`checkRateLimit`-тай адил).
+ */
+export async function peekRateLimit(
+  name: RateLimitName,
+  req: Request,
+  options: RateLimitOptions = {},
+): Promise<RateLimitVerdict> {
+  const policy = RATE_LIMITS[name];
+  const pass: RateLimitVerdict = {
+    ok: true,
+    retryAfter: 0,
+    remaining: policy.limit,
+    limit: policy.limit,
+    reset: 0,
+  };
+
+  const supabase = createAdminClient();
+  if (!supabase) return pass;
+
+  const { data, error } = await supabase
+    .from("rate_limits")
+    .select("tat")
+    .eq("bucket", name)
+    .eq("subject", resolveSubject(req, options))
+    .maybeSingle();
+  if (error) {
+    Sentry.captureException(
+      new Error(`peekRateLimit failed (${name}): ${error.message}`),
+    );
+    return pass;
+  }
+  const tat = (data as { tat: string } | null)?.tat;
+  if (!tat) return pass;
+
+  const now = Date.now();
+  const emissionMs = (policy.windowSec * 1000) / policy.limit;
+  const burstMs = policy.windowSec * 1000;
+  const tatMs = Math.max(new Date(tat).getTime(), now);
+  const overMs = tatMs + emissionMs - burstMs - now;
+  const reset = Math.ceil((tatMs - now) / 1000);
+  if (overMs > 0) {
+    return {
+      ok: false,
+      retryAfter: Math.max(1, Math.ceil(overMs / 1000)),
+      remaining: 0,
+      limit: policy.limit,
+      reset: Math.max(1, reset),
+    };
+  }
+  return {
+    ok: true,
+    retryAfter: 0,
+    remaining: Math.max(0, Math.floor((burstMs - (tatMs - now)) / emissionMs)),
+    limit: policy.limit,
+    reset,
+  };
+}
+
 /**
  * Нэг хүсэлт зарцуулна.
  *
@@ -141,12 +214,7 @@ export async function checkRateLimit(
   const supabase = createAdminClient();
   if (!supabase) return pass;
 
-  const subject = options.subject
-    ? subjectKey(options.subjectKind ?? "user", options.subject)
-    : (() => {
-        const ip = clientIp(req);
-        return ip ? subjectKey("ip", ip) : subjectKey("anon", "local");
-      })();
+  const subject = resolveSubject(req, options);
 
   const { data, error } = await callRpc<RpcVerdict>(
     supabase,

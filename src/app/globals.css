@@ -88,6 +88,9 @@
      eight-digit hex — an `00` alpha silently switches the edge off
      everywhere; dim it by changing the color, not the alpha. */
   --field-edge: #2e2e2e;
+  /* DigitInput-ийн идэвхтэй (курсортой) нүдний хүрээ — хаана бичиж
+     байгааг заана. Карттай 3:1 ялгарах хамгийн бүдэг өнгө. */
+  --digit-edge: #626262;
 
   --surface-deep: #000000;
 
@@ -170,6 +173,7 @@
   --input: transparent;
   --ring: #171717;
   --field-edge: #d8d8d8;
+  --digit-edge: #909090;
 
   --surface-deep: #f4f4f4;
 
@@ -231,6 +235,7 @@
   --input: transparent;
   --ring: #1a2e5a;
   --field-edge: #cfd8e6;
+  --digit-edge: #8494b0;
 
   --surface-deep: #edf1f8;
 
@@ -367,6 +372,7 @@
   --input: transparent;
   --ring: #b81f56;
   --field-edge: #f2c3d2;
+  --digit-edge: #c48a9e;
 
   --surface-deep: #ffe0ea;
 
@@ -442,6 +448,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-field-edge: var(--field-edge);
+  --color-digit-edge: var(--digit-edge);
   /* Гуравдагч талын брэндийн өнгө (чатын дугуй цэс) — theme-ээс үл хамаарна.
      Gradient хэрэглэхгүй тул Instagram-ийнх ганц өнгө. */
   --color-facebook: #1877f2;

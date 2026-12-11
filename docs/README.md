@@ -21,6 +21,7 @@
 | [report-audit.md](./planning/report-audit.md) | Санхүүгийн тайлангийн аудит + тест |
 | [hero-3d-performance.md](./planning/hero-3d-performance.md) | Hero 3D-ийн гүйцэтгэлийн эрсдэл, оновчлолын төлөвлөгөө (2026-10) |
 | [perfume-requests-plan.md](./planning/perfume-requests-plan.md) | Шинэ үнэртний санал (хэрэглэгчийн хүсэлт) — судалгаа + төлөвлөгөө (2026-10) |
+| [sms-otp-wesend-plan.md](./planning/sms-otp-wesend-plan.md) | SMS OTP (WeSend) — бүртгэл/сэргээх/солих, verify.mn fallback, хуучин хэрэглэгчдэд нөлөө (2026-12) |
 
 ### `analysis/` — Судалгаа, санаа
 | Файл | Тайлбар |
@@ -30,6 +31,7 @@
 | [library_upgrade_plan.md](./analysis/library_upgrade_plan.md) | Library/package сайжруулалтын төлөвлөгөө |
 | [improvement_idea.md](./analysis/improvement_idea.md) | Техникийн сайжруулалтын санаа |
 | [ideas.md](./analysis/ideas.md) | Бизнесийн санаанууд |
+| [wesend-sms-otp.md](./analysis/wesend-sms-otp.md) | WeSend SMS OTP — API, найдвартай байдал, хэрэгжүүлэх төлөвлөгөө (2026-12) |
 
 ### `import/` — Дата импортын заавар ба загвар
 | Файл | Тайлбар |

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import * as Sentry from "@sentry/nextjs";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -10,6 +10,7 @@ import {
   findUserIdByPhone,
   phoneEmail,
 } from "@/lib/auth/phone";
+import { syncWeSendContact } from "@/lib/wesend-contacts";
 
 const schema = z.object({
   sessionId: z.string().min(1),
@@ -36,7 +37,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "NO_DB" }, { status: 500 });
   }
 
-  const session = await consumeVerifiedSession(sessionId);
+  // WeSend-ийн сесс intent-тэй (0205) — өөр урсгалд (ж: change_passcode)
+  // баталгаажсан сессийг энд ашиглуулахгүй. verify.mn-ийн мөр intent=null.
+  const session = await consumeVerifiedSession(sessionId, {
+    intent: "register",
+  });
   if (!session.ok) {
     return NextResponse.json({ error: "NOT_VERIFIED" }, { status: 400 });
   }
@@ -62,6 +67,11 @@ export async function POST(req: Request) {
     .from("profiles")
     .update({ phone: session.phone, phone_verified: true })
     .eq("id", created.user.id);
+
+  // Маркетинг SMS-ийн жагсаалт (туг `sms_marketing`) — хариуг удаашруулахгүй,
+  // алдаа нь бүртгэлийг унагахгүй (дотроо Sentry).
+  const newUserId = created.user.id;
+  after(() => syncWeSendContact(admin, newUserId));
 
   // Бүртгэлийн купон (0135). Туг/кампанит ажлыг RPC өөрөө шалгана — хаалттай
   // үед юу ч үүсгэхгүй. Алдаа нь бүртгэлийг унагахгүй: хэрэглэгч купонгүй

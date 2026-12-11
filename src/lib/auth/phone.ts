@@ -42,11 +42,17 @@ export type ConsumeResult =
   | { ok: false; error: "NO_DB" | "NOT_VERIFIED" };
 
 /**
- * Claim a VERIFIED verify.mn session for register / passcode reset. Each
- * session can be consumed exactly once, and only while reasonably fresh.
+ * Claim a VERIFIED phone session (verify.mn MO-SMS or WeSend OTP — same
+ * table, 0205) for register / passcode reset / change. Each session can be
+ * consumed exactly once, and only while reasonably fresh.
+ *
+ * `opts` (change-passcode): the session must belong to this phone, and if it
+ * recorded an intent, that intent. verify.mn rows carry no intent (null) —
+ * they still prove possession of the phone, so they pass.
  */
 export async function consumeVerifiedSession(
   sessionId: string,
+  opts: { intent?: "register" | "reset" | "change_passcode"; phone?: string } = {},
 ): Promise<ConsumeResult> {
   const admin = createAdminClient();
   if (!admin) return { ok: false, error: "NO_DB" };
@@ -54,19 +60,34 @@ export async function consumeVerifiedSession(
   // The update doubles as an atomic claim — a second call matches no row.
   // Freshness rides on expires_at (always set at creation; sessions live
   // ~5min) with a 10min grace, since verified_at isn't reliably reported.
-  const { data } = await admin
+  let query = admin
     .from("verify_mn_sessions")
     .update({ consumed: true })
     .eq("session_id", sessionId)
     .eq("status", "VERIFIED")
     .eq("consumed", false)
-    .gte("expires_at", new Date(Date.now() - 10 * 60 * 1000).toISOString())
-    .select("phone, user_id")
-    .maybeSingle();
+    .gte("expires_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
+  if (opts.phone) query = query.eq("phone", opts.phone);
+  if (opts.intent) {
+    query = query.or(`intent.is.null,intent.eq.${opts.intent}`);
+  }
+  const { data } = await query.select("phone, user_id").maybeSingle();
 
   const row = data as { phone: string; user_id: string | null } | null;
   if (!row) return { ok: false, error: "NOT_VERIFIED" };
   return { ok: true, phone: row.phone, userId: row.user_id };
+}
+
+/** Админ хориглосон эсэх (profiles.is_blocked; Auth-д 0213 trigger-ээр ban). */
+export async function isUserBlocked(userId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin) return false;
+  const { data } = await admin
+    .from("profiles")
+    .select("is_blocked")
+    .eq("id", userId)
+    .maybeSingle();
+  return Boolean((data as { is_blocked: boolean } | null)?.is_blocked);
 }
 
 /** Find the auth user id for a verified phone number. */

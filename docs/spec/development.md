@@ -258,7 +258,9 @@ NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET=product-images
 # Payment / Email / SMS
 QPAY_USERNAME= / QPAY_PASSWORD= / QPAY_INVOICE_CODE=
 RESEND_API_KEY=
-VERIFY_MN_API_KEY=           # verify.mn MO-SMS баталгаажуулалт (144773 руу SMS)
+VERIFY_MN_API_KEY=           # verify.mn MO-SMS баталгаажуулалт (144773 руу SMS) — fallback
+WESEND_API_KEY=              # WeSend Verify (SMS OTP, туг `sms_otp`); dev = ws_test_…
+WESEND_WEBHOOK_SECRET=       # WeSend webhook (balance.low/empty) — whsec_…
 AUTH_PASSCODE_PEPPER=        # утас+passcode нэвтрэлтийн нууц pepper (openssl rand -hex 32)
 RATE_LIMIT_SALT=             # заавал биш — хүсэлтийн хязгаарын субьект hash-ийн давс
                              # (тавихгүй бол AUTH_PASSCODE_PEPPER-ыг ашиглана)
@@ -284,6 +286,15 @@ NEXT_PUBLIC_META_PIXEL_ID=
   3. Клиент 3 сек тутам `status`-ыг шалгана; verify.mn callback-аар дохио өгнө.
      Callback гарын үсэггүй тул түүнд шууд итгэлгүй төлөвийг үргэлж дахин
      шалгаж байж `profiles.phone_verified`-ыг тэмдэглэнэ.
+- **SMS OTP — WeSend Verify** (туг `sms_otp`, 0205, 2026-12;
+  docs/planning/sms-otp-wesend-plan.md): бүртгэл, нууц код сэргээх/солихдоо бид
+  6 оронтой код илгээнэ (`/api/auth/otp/send` → `/check`). Баталгаажсан сесс нь
+  verify.mn-ийнхтэй нэг `verify_mn_sessions` хүснэгтэд (`provider='wesend'`) тул
+  register/reset/change-passcode нь `consumeVerifiedSession()`-ээр ялгаагүй claim
+  хийнэ. SMS бүрийг бид төлнө (80₮, баярын өдөр ×2). WeSend-ийн талын алдаа
+  (кредит, оператор, дэмжигдээгүй дугаар) эсвэл өдрийн дээд хязгаар → клиент
+  verify.mn MO руу автоматаар шилжинэ; тугийг унтраахад бүхэлдээ verify.mn.
+  Профайлын утас солих (`PhoneVerify`) одоогоор verify.mn хэвээр.
 
 ### 9.2 Inventory нөөцлөлт (шийдсэн)
 §6-д **reserve / commit / release** загвараар хэрэгжүүлнэ (oversell-аас сэргийлнэ).

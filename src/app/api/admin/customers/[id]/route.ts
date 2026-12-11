@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { syncWeSendContact } from "@/lib/wesend-contacts";
 
 const schema = z.object({
   role: z
@@ -42,6 +43,20 @@ export async function PATCH(
   if (parsed.data.isBlocked !== undefined)
     update.is_blocked = parsed.data.isBlocked;
 
+  // Хоригийн төлөв үнэхээр солигдсон эсэх — давтан хүсэлт WeSend-д
+  // marketing.sms=true илгээж `unknown` харилцагчийг «зөвшөөрсөн» болгохгүй.
+  let blockChanged = false;
+  if (parsed.data.isBlocked !== undefined) {
+    const { data: before } = await supabase
+      .from("profiles")
+      .select("is_blocked")
+      .eq("id", id)
+      .maybeSingle();
+    blockChanged =
+      Boolean((before as { is_blocked: boolean } | null)?.is_blocked) !==
+      parsed.data.isBlocked;
+  }
+
   if (Object.keys(update).length > 0) {
     const { error } = await supabase
       .from("profiles")
@@ -49,6 +64,16 @@ export async function PATCH(
       .eq("id", id);
     if (error)
       return NextResponse.json({ error: "UPDATE_FAILED" }, { status: 500 });
+  }
+
+  // Хориглосон хэрэглэгчид сурталчилгаа явахгүй (marketing.sms=false). Хоригийг
+  // нээхэд манай тавьсан false-ыг цуцална — хэрэглэгч өөрөө татгалзсан бол
+  // contactFromProfile false хэвээр үлдээнэ.
+  const isBlocked = parsed.data.isBlocked;
+  if (blockChanged && isBlocked !== undefined) {
+    after(() =>
+      syncWeSendContact(supabase, id, { marketingOptIn: !isBlocked }),
+    );
   }
 
   return NextResponse.json({ ok: true });
