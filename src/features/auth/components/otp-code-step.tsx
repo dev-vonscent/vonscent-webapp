@@ -1,9 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowLeft, RotateCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Loader2 } from "lucide-react";
 import { DigitInput } from "@/components/ui/digit-input";
 import { SMS_OTP } from "@/lib/constants";
 import type { SmsOtp } from "@/features/auth/use-sms-otp";
@@ -12,25 +10,37 @@ import type { SmsOtp } from "@/features/auth/use-sms-otp";
  * SMS кодоо оруулах алхам (туг `sms_otp`). 6 орон бүрэн болмогц автоматаар
  * шалгана. Илгээгчийн дугаарыг (WeSend: 157010, ONDO болон бусад оператор руу 72727010)
  * зориуд бичихгүй — «Vonscent:» угтвараар танина.
+ *
+ * Бүтэц: гарчиг → дугаар (+ Солих) → нүд → төлөвийн мөр → дахин илгээх.
+ * Төлөвийн мөр нь өндрөө нөөцөлсөн тул хоосон үедээ кодын хугацааг харуулна —
+ * шалгаж буй / алдаа нь яг тэр байранд (toast биш), layout shift үгүй.
  */
 export function OtpCodeStep({
   phone,
   otp,
   onResend,
   onChangePhone,
+  title,
   footer,
 }: {
   /** Харуулах дугаар (бүтэн эсвэл далдалсан). */
   phone: string;
   otp: SmsOtp;
   onResend: () => void;
-  /** Байхгүй бол «Дугаар солих» харагдахгүй (нууц код солих — өөрийн дугаар). */
+  /** Байхгүй бол «Солих» харагдахгүй (нууц код солих — өөрийн дугаар). */
   onChangePhone?: () => void;
+  /** Dialog өөрийн гарчигтай тул өгөхгүй. */
+  title?: string;
   footer?: React.ReactNode;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const busy = otp.stage === "checking" || otp.stage === "sending";
+  const checking = otp.stage === "checking";
+  const busy = checking || otp.stage === "sending";
   const display = phone.replace(/^(\d{4})(\d{4})$/u, "$1 $2");
+  const ttlMin = Math.round(SMS_OTP.ttlSec / 60);
+  const mm = Math.floor(otp.resendIn / 60);
+  const ss = String(otp.resendIn % 60).padStart(2, "0");
+  const waiting = otp.resendIn > 0;
 
   // Буруу кодын дараа талбар хоосорно — шууд дахин бичих боломжтой.
   React.useEffect(() => {
@@ -38,61 +48,85 @@ export function OtpCodeStep({
   }, [otp.stage, otp.code]);
 
   return (
-    <div className="animate-fade-up space-y-4">
-      {onChangePhone && (
+    <div className="animate-fade-up space-y-6 text-center">
+      <div className="space-y-1.5">
+        {title && (
+          <h1 className="font-serif text-2xl font-semibold tracking-tight">
+            {title}
+          </h1>
+        )}
+        <p className="text-muted-foreground text-sm">
+          <span className="text-foreground font-semibold tabular-nums">
+            {display}
+          </span>{" "}
+          дугаарт илгээлээ
+          {onChangePhone && (
+            <>
+              <span aria-hidden className="mx-1.5">
+                ·
+              </span>
+              <button
+                type="button"
+                className="text-foreground hover:text-muted-foreground -my-2 py-2 font-medium transition-colors"
+                onClick={onChangePhone}
+              >
+                Солих
+              </button>
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="space-y-2.5">
+        <DigitInput
+          ref={inputRef}
+          length={SMS_OTP.codeLength}
+          value={otp.code}
+          onChange={otp.setCode}
+          label="SMS код"
+          autoComplete="one-time-code"
+          autoFocus
+          disabled={busy}
+          cellClassName={otp.error ? "field-edge-error" : undefined}
+          onComplete={(value) => otp.check(value)}
+        />
+        <p
+          role="status"
+          aria-live="polite"
+          className={`flex min-h-5 items-center justify-center gap-1.5 text-xs ${
+            otp.error ? "text-destructive" : "text-muted-foreground"
+          }`}
+        >
+          {checking ? (
+            <>
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              Шалгаж байна…
+            </>
+          ) : (
+            (otp.error ??
+            `${SMS_OTP.codeLength} оронтой код · ${ttlMin} минут хүчинтэй`)
+          )}
+        </p>
+      </div>
+
+      <p className="text-muted-foreground text-sm">
+        Код ирээгүй юу?{" "}
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm transition-colors"
-          onClick={onChangePhone}
-        >
-          <ArrowLeft className="size-4" /> Дугаар солих
-        </button>
-      )}
-      <div className="bg-card space-y-5 rounded-2xl p-5 text-center">
-        <p className="text-muted-foreground text-sm/relaxed">
-          <strong className="text-foreground font-semibold tabular-nums">
-            {display}
-          </strong>{" "}
-          дугаарт {SMS_OTP.codeLength} оронтой код илгээлээ.
-        </p>
-
-        <div className="space-y-2">
-          <Label className="text-muted-foreground text-xs tracking-widest uppercase">
-            SMS код
-          </Label>
-          <DigitInput
-            ref={inputRef}
-            length={SMS_OTP.codeLength}
-            value={otp.code}
-            onChange={otp.setCode}
-            label="SMS код"
-            autoComplete="one-time-code"
-            autoFocus
-            disabled={busy}
-            onComplete={(value) => otp.check(value)}
-          />
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="ring-foreground/15 h-11 w-full rounded-xl ring-1"
-          disabled={busy || otp.resendIn > 0}
+          disabled={busy || waiting}
+          className="text-foreground decoration-foreground/30 hover:decoration-foreground disabled:text-muted-foreground -my-3 py-3 font-medium underline underline-offset-4 transition-colors disabled:cursor-default disabled:no-underline"
           onClick={onResend}
         >
-          <RotateCw className="size-4" />
-          {otp.resendIn > 0 ? (
-            <span className="tabular-nums">
-              Дахин илгээх ({Math.floor(otp.resendIn / 60)}:
-              {String(otp.resendIn % 60).padStart(2, "0")})
+          Дахин илгээх
+          {waiting && (
+            <span className="ml-1 tabular-nums">
+              {mm}:{ss}
             </span>
-          ) : (
-            "Дахин илгээх"
           )}
-        </Button>
+        </button>
+      </p>
 
-        {footer}
-      </div>
+      {footer}
     </div>
   );
 }

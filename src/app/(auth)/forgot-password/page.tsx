@@ -1,20 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PhoneAuthForm } from "@/features/auth/components/phone-auth-form";
-import { getSocialSettings } from "@/features/content/api";
-import { messengerHref } from "@/components/shared/social-links";
 
-export const metadata: Metadata = { title: "Passcode сэргээх" };
+export const metadata: Metadata = { title: "Нууц код сэргээх" };
 
-export default async function ForgotPasswordPage() {
-  const social = await getSocialSettings();
-  const helpContact = {
-    phone: social.phone || undefined,
-    messenger: social.facebook ? messengerHref(social.facebook) : undefined,
-  };
+export default function ForgotPasswordPage() {
   return (
     <Suspense>
-      <PhoneAuthForm mode="forgot" helpContact={helpContact} />
+      <PhoneAuthForm mode="forgot" />
     </Suspense>
   );
 }
