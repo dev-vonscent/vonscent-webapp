@@ -92,29 +92,32 @@ export default async function AdminDashboard() {
     <div className="space-y-8">
       <h1 className="font-serif text-2xl font-semibold">Хяналтын самбар</h1>
 
-      {/* Хамгийн дээр: юу болсныг эхлээд хэлнэ, тоо баримт нь доор. */}
-      <NotificationCard unread={unreadCount} />
+      {/* Хамгийн дээр: юу болсныг эхлээд хэлнэ, тоо баримт нь доор. Нэг
+          мөрийн сануулгууд зэрэгцэж нэг эгнээ эзэлнэ. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <NotificationCard unread={unreadCount} />
+
+        {/* Ус ирсэн мөртлөө «Тун удахгүй» хэвээр (0125) — нөөц нэмэхэд «Дараа»
+            дарсныг мартвал агуулахад байгаа ус зарагдахгүй өдөр өнгөрнө.
+            Байхгүй үед карт огт харагдахгүй: самбарт хоосон сануулга хэрэггүй. */}
+        {launchReady > 0 && (
+          <Card className="bg-success/10">
+            <CardContent className="flex items-center justify-between gap-3 px-4 py-3">
+              <h2 className="flex items-center gap-2 text-sm font-medium">
+                <PackageCheck className="text-success size-4 shrink-0" />
+                Худалдаанд гаргахад бэлэн {launchReady} ус
+              </h2>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/products?vis=coming_soon">
+                  Харах <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {smsUsage && <WeSendUsageCard usage={smsUsage} />}
-
-      {/* Ус ирсэн мөртлөө «Тун удахгүй» хэвээр (0125) — нөөц нэмэхэд «Дараа»
-          дарсныг мартвал агуулахад байгаа ус зарагдахгүй өдөр өнгөрнө. Байхгүй
-          үед карт огт харагдахгүй: самбарт хоосон сануулга хэрэггүй. */}
-      {launchReady > 0 && (
-        <Card className="bg-success/10">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <h2 className="flex items-center gap-2 font-medium">
-              <PackageCheck className="text-success size-4" />
-              Худалдаанд гаргахад бэлэн {launchReady} ус
-            </h2>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/admin/products?vis=coming_soon">
-                Харах <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Савны тоон нөөц (plan §2.1 №13): цөөрсөн сав — самбарын карт л. */}
       {lowVials.length > 0 && (
