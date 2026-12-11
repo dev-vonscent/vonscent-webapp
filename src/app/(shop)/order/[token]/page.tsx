@@ -18,8 +18,6 @@ import {
 import {
   deliveryDayOf,
   formatDeliveryDay,
-  DELIVERY_END_HOUR,
-  DISPATCH_HOUR,
 } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { orderSummaryRows, type OrderSummaryRow } from "@/lib/orders/summary";
@@ -123,11 +121,6 @@ export default async function OrderStatusPage({
                   deliver_on: order.deliverOn,
                 }),
               )}
-            </span>
-            <span className="text-muted-foreground">
-              {" "}
-              · {DISPATCH_HOUR}:00–{DELIVERY_END_HOUR}:00 цагийн хооронд
-              хүргэгдэнэ
             </span>
           </CardContent>
         </Card>

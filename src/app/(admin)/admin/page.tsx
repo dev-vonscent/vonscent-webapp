@@ -21,6 +21,9 @@ import {
 } from "@/features/admin/api";
 import { getProductsByIds, getProductsByTag } from "@/features/products/api";
 import { NotificationCard } from "@/features/admin/components/notification-list";
+import { WeSendUsageCard } from "@/features/admin/components/wesend-usage-card";
+import { getWeSendUsage } from "@/features/admin/wesend-usage";
+import { isWeSendConfigured } from "@/lib/wesend";
 import { formatPrice, formatDateTime } from "@/lib/format";
 import { ORDER_STATUS_LABEL, ORDER_STATUSES } from "@/lib/constants";
 
@@ -35,7 +38,10 @@ export default async function AdminDashboard() {
   // Тоолох, эрэмбэлэх ажил SQL-д (0062). Өмнө нь энэ хуудас бүх каталогийг
   // татаж аваад JS дотор шүүдэг байв.
   const vialsOn = await isFeatureEnabled("vial_inventory");
-  const [stock, dash, unreadCount, launchReady, vials] = await Promise.all([
+  // WeSend карт (0216): туг + key хоёулаа байх үед л API дуудна.
+  const smsUsageOn =
+    isWeSendConfigured() && (await isFeatureEnabled("sms_usage"));
+  const [stock, dash, unreadCount, launchReady, vials, smsUsage] = await Promise.all([
     // Alert against each product's own configured threshold (A1) — not a
     // hardcoded figure. Шүүлт нь SQL-д (0065): `items` нь `available_ml`-ээр
     // эрэмбэлэгддэг тул дууссан бараа «бага» бүгдээс ӨМНӨ орно. Хязгаарлаж
@@ -48,6 +54,7 @@ export default async function AdminDashboard() {
     getLaunchReadyCount(),
     // Савны тоон нөөц (0152) — «Цөөхөн үлдсэн сав» картын эх.
     vialsOn ? getVialOptions() : Promise.resolve([]),
+    smsUsageOn ? getWeSendUsage() : Promise.resolve(null),
   ]);
   const lowVials = vials.filter(
     (v) =>
@@ -85,27 +92,32 @@ export default async function AdminDashboard() {
     <div className="space-y-8">
       <h1 className="font-serif text-2xl font-semibold">Хяналтын самбар</h1>
 
-      {/* Хамгийн дээр: юу болсныг эхлээд хэлнэ, тоо баримт нь доор. */}
-      <NotificationCard unread={unreadCount} />
+      {/* Хамгийн дээр: юу болсныг эхлээд хэлнэ, тоо баримт нь доор. Нэг
+          мөрийн сануулгууд зэрэгцэж нэг эгнээ эзэлнэ. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <NotificationCard unread={unreadCount} />
 
-      {/* Ус ирсэн мөртлөө «Тун удахгүй» хэвээр (0125) — нөөц нэмэхэд «Дараа»
-          дарсныг мартвал агуулахад байгаа ус зарагдахгүй өдөр өнгөрнө. Байхгүй
-          үед карт огт харагдахгүй: самбарт хоосон сануулга хэрэггүй. */}
-      {launchReady > 0 && (
-        <Card className="bg-success/10">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <h2 className="flex items-center gap-2 font-medium">
-              <PackageCheck className="text-success size-4" />
-              Худалдаанд гаргахад бэлэн {launchReady} ус
-            </h2>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/admin/products?vis=coming_soon">
-                Харах <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+        {/* Ус ирсэн мөртлөө «Тун удахгүй» хэвээр (0125) — нөөц нэмэхэд «Дараа»
+            дарсныг мартвал агуулахад байгаа ус зарагдахгүй өдөр өнгөрнө.
+            Байхгүй үед карт огт харагдахгүй: самбарт хоосон сануулга хэрэггүй. */}
+        {launchReady > 0 && (
+          <Card className="bg-success/10">
+            <CardContent className="flex items-center justify-between gap-3 px-4 py-3">
+              <h2 className="flex items-center gap-2 text-sm font-medium">
+                <PackageCheck className="text-success size-4 shrink-0" />
+                Худалдаанд гаргахад бэлэн {launchReady} ус
+              </h2>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/products?vis=coming_soon">
+                  Харах <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {smsUsage && <WeSendUsageCard usage={smsUsage} />}
 
       {/* Савны тоон нөөц (plan §2.1 №13): цөөрсөн сав — самбарын карт л. */}
       {lowVials.length > 0 && (

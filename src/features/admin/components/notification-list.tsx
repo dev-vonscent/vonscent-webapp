@@ -96,11 +96,11 @@ export function NotificationItems({
 export function NotificationCard({ unread }: { unread: number }) {
   return (
     <Card className={unread ? "bg-destructive/10" : undefined}>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-        <h2 className="flex items-center gap-2 font-medium">
+      <CardContent className="flex items-center justify-between gap-3 px-4 py-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium">
           <BellRing
             className={cn(
-              "size-4",
+              "size-4 shrink-0",
               unread ? "text-destructive" : "text-muted-foreground",
             )}
           />
