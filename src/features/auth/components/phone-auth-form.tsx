@@ -239,14 +239,19 @@ export function PhoneAuthForm({
           error?: string;
           minutes?: number;
           left?: number;
+          message?: string;
         } | null;
         // Алдааг toast-оор — форм дотор зай эзлэхгүй, layout shift үгүй.
         if (body?.error === "LOCKED") {
           toast.error(
             `Хэт олон буруу оролдлого. ${body.minutes ?? 15} минутын дараа дахин оролдоно уу.`,
           );
+        } else if (body?.error === "RATE_LIMITED" && body.message) {
+          toast.error(body.message);
         } else if (body?.error === "BLOCKED") {
-          toast.error("Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.");
+          toast.error(
+            "Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.",
+          );
         } else if (body?.error === "WRONG_CREDENTIALS") {
           toast.error(
             `Дугаар эсвэл нууц код буруу байна.${
@@ -305,7 +310,9 @@ export function PhoneAuthForm({
       } else if (body?.error === "NOT_REGISTERED") {
         toast.error("Энэ дугаар бүртгэлгүй байна. Эхлээд бүртгүүлнэ үү.");
       } else if (body?.error === "BLOCKED") {
-        toast.error("Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.");
+        toast.error(
+          "Таны бүртгэл хориглогдсон байна. Дэлгүүртэй холбогдоно уу.",
+        );
       } else if (body?.error === "NOT_VERIFIED") {
         toast.error(
           "Баталгаажуулалт хүчингүй боллоо. Дахин баталгаажуулна уу.",

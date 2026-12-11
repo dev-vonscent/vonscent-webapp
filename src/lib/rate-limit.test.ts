@@ -16,6 +16,7 @@ import {
   checkRateLimit,
   clientIp,
   enforceRateLimit,
+  peekRateLimit,
   retryMessage,
   subjectKey,
   tooManyRequests,
@@ -187,5 +188,63 @@ describe("enforceRateLimit", () => {
     rpc.mockResolvedValue({ data: DENIED, error: null });
     const res = await enforceRateLimit("quiz", post());
     expect(res?.status).toBe(429);
+  });
+});
+
+/** `from("rate_limits").select().eq().eq().maybeSingle()` → `result`. */
+function tableClient(result: { data: unknown; error: unknown }) {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    maybeSingle: async () => result,
+  };
+  return { from: () => chain };
+}
+
+describe("peekRateLimit", () => {
+  // loginFailIp: 20 / цаг → T/limit = 3 мин, burst = 60 мин.
+  const at = (msFromNow: number) =>
+    new Date(Date.now() + msFromNow).toISOString();
+  const MIN = 60_000;
+
+  it("passes a subject with no row yet, without consuming", async () => {
+    adminClient.mockReturnValue(tableClient({ data: null, error: null }));
+    await expect(peekRateLimit("loginFailIp", post())).resolves.toMatchObject({
+      ok: true,
+      remaining: 20,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes while one more request still fits (GCRA, like the RPC)", async () => {
+    // 19 зарцуулсан: tat = now + 57 мин → 57 + 3 − 60 = 0 ≤ 0.
+    adminClient.mockReturnValue(
+      tableClient({ data: { tat: at(57 * MIN - 1000) }, error: null }),
+    );
+    await expect(peekRateLimit("loginFailIp", post())).resolves.toMatchObject({
+      ok: true,
+      remaining: 1,
+    });
+  });
+
+  it("blocks once the bucket is full and says when to retry", async () => {
+    // 20 зарцуулсан: tat = now + 60 мин → дараагийнх 3 минутын дараа багтана.
+    adminClient.mockReturnValue(
+      tableClient({ data: { tat: at(60 * MIN) }, error: null }),
+    );
+    const verdict = await peekRateLimit("loginFailIp", post());
+    expect(verdict.ok).toBe(false);
+    expect(verdict.retryAfter).toBeGreaterThan(170);
+    expect(verdict.retryAfter).toBeLessThanOrEqual(180);
+  });
+
+  it("fails open — and reports — when the read fails", async () => {
+    adminClient.mockReturnValue(
+      tableClient({ data: null, error: { message: "boom" } }),
+    );
+    await expect(peekRateLimit("loginFailIp", post())).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(Sentry.captureException).toHaveBeenCalled();
   });
 });
