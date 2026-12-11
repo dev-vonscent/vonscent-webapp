@@ -24,6 +24,7 @@ import { AddressBook } from "@/features/account/components/address-book";
 import { PasscodeDialog } from "@/features/account/components/passcode-dialog";
 import { ProfileEditDialog } from "@/features/account/components/profile-edit-dialog";
 import { EmailSettings } from "@/features/account/components/email-settings";
+import { SmsMarketingSetting } from "@/features/account/components/sms-marketing-setting";
 import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { useSignOutConfirm } from "@/features/account/components/use-sign-out-confirm";
 import { isPhoneEmail } from "@/lib/auth/phone-email";
@@ -363,6 +364,10 @@ export default function ProfilePage() {
             <ChevronRight className="text-muted-foreground ml-auto size-4" />
           </button>
         )}
+
+        {/* Хямдрал, урамшууллын SMS (туг `sms_marketing`) — хук өөрөө тугийг
+            шалгана; хаалттай бол хүсэлтгүй, юу ч render хийхгүй. */}
+        {configured && <SmsMarketingSetting />}
 
         {/* Загвар солих — утасны цэсний доод хэсэгт бас бий (хоёр газар).
             Мөр нь товч биш: switch өөрөө дарагдана. Дүрс, нэр нь desktop-ийн

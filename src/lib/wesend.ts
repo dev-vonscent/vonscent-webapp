@@ -3,9 +3,10 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "crypto";
 
 /**
- * WeSend (https://wesend.mn/docs) — Монголын SMS/имэйл gateway. Одоо зөвхөн
- * Verify (OTP) хэрэглэнэ: код үүсгэх, хадгалах, шалгахыг WeSend хийдэг тул
- * манайд код хадгалах хүснэгт байхгүй (docs/planning/sms-otp-wesend-plan.md).
+ * WeSend (https://wesend.mn/docs) — Монголын SMS/имэйл gateway. Verify (OTP):
+ * код үүсгэх, хадгалах, шалгахыг WeSend хийдэг тул манайд код хадгалах хүснэгт
+ * байхгүй (docs/planning/sms-otp-wesend-plan.md). Contacts: маркетинг SMS-ийн
+ * жагсаалт (`src/lib/wesend-contacts.ts`, туг `sms_marketing`).
  *
  * Албан ёсны SDK (`@wesend/node`)-г зориуд ашиглаагүй: verify дээр retry
  * хийх ёсгүй (доор), энэ нимгэн клиент verify-mn.ts-тэй ижил загвартай бөгөөд
@@ -185,6 +186,61 @@ export function getVerify(id: string): Promise<WeSendVerification> {
     "GET",
     `/verify/${encodeURIComponent(id)}`,
   );
+}
+
+// ─── Contacts (https://wesend.mn/docs/contacts) ─────────────────────────────
+
+/**
+ * Харилцагчийн upsert. `external_id` → `phone` → `email` дарааллаар тааруулна.
+ * Илгээгээгүй талбар өөрчлөгдөхгүй, `null` нь цэвэрлэнэ.
+ *
+ * `marketing.sms`: `false` = татгалзсан (WeSend хэзээ ч сурталчилгаа явуулахгүй),
+ * `true` = зөвшөөрсөн (манай тавьсан татгалзлыг цуцална). Огт илгээхгүй бол
+ * `unknown` хэвээр — WeSend татгалзах хүртэл сурталчилгаа явуулна.
+ */
+export interface WeSendContactInput {
+  external_id: string;
+  phone: string;
+  name?: string | null;
+  marketing?: { sms: boolean };
+}
+
+export interface WeSendContact {
+  id: string;
+  external_id: string | null;
+  phone: string | null;
+  marketing: { sms: string; email: string };
+  sandbox: boolean;
+  created: boolean;
+}
+
+export interface WeSendBulkContactsResult {
+  created: number;
+  updated: number;
+  results: { id?: string; created?: boolean }[];
+}
+
+/** Нэг bulk дуудлагын дээд хэмжээ. */
+export const WESEND_CONTACTS_BULK_MAX = 1000;
+
+export function upsertContact(
+  contact: WeSendContactInput,
+): Promise<WeSendContact> {
+  return request<WeSendContact>("POST", "/contacts", contact);
+}
+
+/** ≤ 1000 мөр. Алдаатай мөр бусдыгаа зогсоохгүй (мөр бүр тусдаа үр дүнтэй). */
+export function bulkUpsertContacts(
+  contacts: WeSendContactInput[],
+): Promise<WeSendBulkContactsResult> {
+  if (contacts.length > WESEND_CONTACTS_BULK_MAX) {
+    throw new RangeError(
+      `bulkUpsertContacts: ${contacts.length} > ${WESEND_CONTACTS_BULK_MAX}`,
+    );
+  }
+  return request<WeSendBulkContactsResult>("POST", "/contacts/bulk", {
+    contacts,
+  });
 }
 
 /** `invalid_code`-ийн үлдсэн оролдлого — талбар шууд эсвэл `data` дотор ирж болно. */
