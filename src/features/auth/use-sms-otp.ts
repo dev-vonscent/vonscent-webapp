@@ -33,7 +33,17 @@ export function useSmsOtp(onVerified?: (sessionId: string) => void) {
   const [stage, setStage] = React.useState<OtpStage>("idle");
   const [sessionId, setSessionId] = React.useState<string | null>(null);
   const [resendIn, setResendIn] = React.useState(0);
-  const [code, setCode] = React.useState("");
+  const [code, setCodeState] = React.useState("");
+  /**
+   * Кодын шалгалтын алдаа — талбарын доор inline харуулна (toast биш): гар
+   * нээлттэй мобайлд toast талбараас хол, нүднүүд «чимээгүй» цэвэрлэгддэг
+   * мэт санагддаг байв. Хэрэглэгч дахин бичиж эхлэхэд арилна.
+   */
+  const [error, setError] = React.useState<string | null>(null);
+  const setCode = React.useCallback((value: string) => {
+    setCodeState(value);
+    if (value) setError(null);
+  }, []);
   const onVerifiedRef = React.useRef(onVerified);
   React.useEffect(() => {
     onVerifiedRef.current = onVerified;
@@ -42,7 +52,8 @@ export function useSmsOtp(onVerified?: (sessionId: string) => void) {
   const reset = React.useCallback(() => {
     setStage("idle");
     setSessionId(null);
-    setCode("");
+    setCodeState("");
+    setError(null);
     setResendIn(0);
   }, []);
 
@@ -74,7 +85,8 @@ export function useSmsOtp(onVerified?: (sessionId: string) => void) {
 
         if (res.ok && body?.sessionId) {
           setSessionId(body.sessionId);
-          setCode("");
+          setCodeState("");
+          setError(null);
           setResendIn(body.resendAfterSec ?? SMS_OTP.resendCooldownSec);
           setStage("code");
           return;
@@ -108,6 +120,7 @@ export function useSmsOtp(onVerified?: (sessionId: string) => void) {
     async (value: string) => {
       if (!sessionId || stage === "checking") return;
       setStage("checking");
+      setError(null);
       try {
         const res = await fetch("/api/auth/otp/check", {
           method: "POST",
@@ -124,39 +137,50 @@ export function useSmsOtp(onVerified?: (sessionId: string) => void) {
           attemptsRemaining?: number;
           message?: string;
         } | null;
-        setCode("");
+        setCodeState("");
         switch (body?.error) {
           case "WRONG_CODE":
-            toast.error(
+            setError(
               `Код буруу байна.${
                 body.attemptsRemaining != null
-                  ? ` (${body.attemptsRemaining} оролдлого үлдсэн)`
+                  ? ` ${body.attemptsRemaining} оролдлого үлдсэн.`
                   : ""
               }`,
             );
             break;
           case "EXPIRED":
           case "NOT_FOUND":
-            toast.error("Кодын хугацаа дууссан. «Дахин илгээх»-ийг дарна уу.");
+            setError("Кодын хугацаа дууссан. Шинэ код авна уу.");
             setResendIn(0);
             break;
           case "TOO_MANY_ATTEMPTS":
-            toast.error("Хэт олон буруу оролдлого. Шинэ код авна уу.");
+            setError("Хэт олон буруу оролдлого. Шинэ код авна уу.");
             setResendIn(0);
             break;
           default:
-            toast.error(body?.message ?? "Алдаа гарлаа. Дахин оролдоно уу.");
+            setError(body?.message ?? "Алдаа гарлаа. Дахин оролдоно уу.");
         }
         setStage("code");
       } catch {
-        toast.error("Сүлжээний алдаа гарлаа. Дахин оролдоно уу.");
+        setCodeState("");
+        setError("Сүлжээний алдаа гарлаа. Дахин оролдоно уу.");
         setStage("code");
       }
     },
     [sessionId, stage],
   );
 
-  return { stage, sessionId, resendIn, code, setCode, send, check, reset };
+  return {
+    stage,
+    sessionId,
+    resendIn,
+    code,
+    setCode,
+    error,
+    send,
+    check,
+    reset,
+  };
 }
 
 export type SmsOtp = ReturnType<typeof useSmsOtp>;
