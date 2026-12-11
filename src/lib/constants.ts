@@ -811,6 +811,11 @@ export const RATE_LIMITS = {
   otpCheck: { limit: 20, windowSec: 10 * 60 },
   /** WeSend webhook — эвент ховор; нууц алдагдсан үеийн хоёр дахь давхарга. */
   wesendWebhook: { limit: 60, windowSec: 5 * 60 },
+  /**
+   * Маркетинг SMS-ийн унтраалт (туг `sms_marketing`) — дарах бүрт WeSend-ийн
+   * API дуудагдана; project-ийн 20/с хязгаарыг нэг хүн шавхахгүй.
+   */
+  smsMarketingToggle: { limit: 10, windowSec: 10 * 60 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -959,6 +964,11 @@ export const FEATURE_FLAGS = {
     label: "SMS код (WeSend)",
     description:
       "Бүртгүүлэх, нууц код сэргээх, нууц код солихдоо хэрэглэгч өөрөө 144773 руу SMS илгээхийн (verify.mn) оронд манай илгээсэн 6 оронтой кодыг оруулна (WeSend Verify): /api/auth/otp/send, /api/auth/otp/check, /api/wesend/webhook (кредит багассан мэдэгдэл), verify_mn_sessions.provider/intent (0205). WeSend алдаа өгвөл (кредит дууссан, дэмжигдээгүй дугаар г.м.) хэрэглэгчид verify.mn-ээр үргэлжлүүлэх товч гарна. Хаалттай үед хуучин verify.mn урсгал, OTP route-ууд 404, юу ч бичигдэхгүй. АНХААР: SMS бүрийг бид төлнө (80₮, баярын өдөр ×2).",
+  },
+  sms_marketing: {
+    label: "Маркетинг SMS (WeSend харилцагч)",
+    description:
+      "Баталгаажсан утастай хэрэглэгчийг WeSend-ийн харилцагчийн жагсаалтад синк хийнэ (бүртгэл, утас солих, хориглох үед; external_id = user id) — клиент WeSend-ийн dashboard-аас сурталчилгаа илгээнэ (WeSend 09:00–21:00-д л явуулна). Профайл дээр «Хямдрал, урамшууллын SMS» унтраалт → /api/account/sms-marketing, profiles.sms_marketing_opt_out_at (0214) → WeSend marketing.sms=false. Одоогийн хэрэглэгчдийг scripts/wesend-sync-contacts.ts-ээр нэг удаа оруулна. Хаалттай үед синк хийхгүй, route 404, юу ч бичигдэхгүй.",
   },
 } as const satisfies Record<string, FeatureFlagMeta>;
 

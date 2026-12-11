@@ -3,10 +3,12 @@ import { createHmac } from "crypto";
 import {
   WeSendError,
   attemptsRemaining,
+  bulkUpsertContacts,
   checkVerify,
   createVerify,
   isWeSendConfigured,
   maskPhone,
+  upsertContact,
   verifyWebhookSignature,
 } from "./wesend";
 
@@ -138,5 +140,60 @@ describe("verifyWebhookSignature", () => {
     expect(verifyWebhookSignature(body, null, secret, now)).toBe(false);
     expect(verifyWebhookSignature(body, sign(now), "", now)).toBe(false);
     expect(verifyWebhookSignature(body, "t=abc,v1=", secret, now)).toBe(false);
+  });
+});
+
+describe("wesend contacts", () => {
+  beforeEach(() => {
+    vi.stubEnv("WESEND_API_KEY", "ws_test_key");
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("POSTs /v1/contacts with the contact as the body", async () => {
+    fetchMock.mockResolvedValue(
+      reply(201, {
+        id: "c1",
+        external_id: "u1",
+        phone: "99112233",
+        marketing: { sms: "unsubscribed", email: "unknown" },
+        sandbox: true,
+        created: true,
+      }),
+    );
+    const c = await upsertContact({
+      external_id: "u1",
+      phone: "99112233",
+      marketing: { sms: false },
+    });
+    expect(c.created).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.wesend.mn/v1/contacts");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({
+      external_id: "u1",
+      phone: "99112233",
+      marketing: { sms: false },
+    });
+  });
+
+  it("wraps bulk contacts and refuses more than 1000", async () => {
+    fetchMock.mockResolvedValue(reply(200, { created: 1, updated: 0, results: [] }));
+    await bulkUpsertContacts([{ external_id: "u1", phone: "99112233" }]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.wesend.mn/v1/contacts/bulk");
+    expect(JSON.parse(init.body)).toEqual({
+      contacts: [{ external_id: "u1", phone: "99112233" }],
+    });
+
+    const many = Array.from({ length: 1001 }, (_, i) => ({
+      external_id: `u${i}`,
+      phone: "99112233",
+    }));
+    expect(() => bulkUpsertContacts(many)).toThrow(RangeError);
   });
 });

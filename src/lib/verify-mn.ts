@@ -3,6 +3,7 @@ import "server-only";
 import { randomInt } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPhoneEmail, phoneEmail } from "@/lib/auth/phone";
+import { syncWeSendContact } from "@/lib/wesend-contacts";
 import { env } from "@/lib/env";
 
 /**
@@ -190,6 +191,8 @@ export async function recordVerificationStatus(
             email_confirm: true,
           });
         }
+        // Маркетинг SMS-ийн жагсаалтад шинэ дугаар (external_id-аар тааруулна).
+        await syncWeSendContact(admin, row.user_id);
       }
     }
   }
