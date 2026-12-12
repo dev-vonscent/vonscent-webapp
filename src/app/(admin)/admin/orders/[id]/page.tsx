@@ -9,6 +9,7 @@ import { getOrderDetail } from "@/features/admin/api";
 import { getStaffUser } from "@/lib/auth/guard";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { OrderLabelPanel } from "@/features/admin/components/order-label-panel";
+import { OrderFinancePanel } from "@/features/finance/components/order-finance-panel";
 import {
   buildOrderLines,
   bundleTitle,
@@ -47,10 +48,11 @@ export default async function AdminOrderDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [detail, staff, labelPrint] = await Promise.all([
+  const [detail, staff, labelPrint, financeOn] = await Promise.all([
     getOrderDetail(id),
     getStaffUser(),
     isFeatureEnabled("label_print"),
+    isFeatureEnabled("finance_report"),
   ]);
   if (!detail) notFound();
   const {
@@ -415,6 +417,32 @@ export default async function AdminOrderDetail({
               </CardContent>
             </Card>
           )}
+
+          {/* 0218: хүргэлтийн зардал, буцаалтын хүсэлт, дахин хүргэлт. */}
+          {financeOn &&
+            order.order_type === "goods" &&
+            order.payment_status !== "unpaid" && (
+              <Card>
+                <CardContent className="p-5">
+                  <OrderFinancePanel
+                    orderId={order.id}
+                    deliveryCost={order.delivery_cost ?? null}
+                    shippingFee={order.shipping_fee}
+                    returnRequestedAt={order.return_requested_at ?? null}
+                    redeliveryCount={order.redelivery_count ?? 0}
+                    goodsCost={
+                      items.some(
+                        (i) =>
+                          i.line_kind !== "gift_card" && i.cost_amount == null,
+                      )
+                        ? null
+                        : items.reduce((s, i) => s + (i.cost_amount ?? 0), 0)
+                    }
+                    materialCost={order.material_cost ?? null}
+                  />
+                </CardContent>
+              </Card>
+            )}
         </div>
       </div>
 
