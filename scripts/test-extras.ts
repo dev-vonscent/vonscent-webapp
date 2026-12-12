@@ -379,7 +379,8 @@ async function main() {
     const err2 = await errorOf(
       a,
       `insert into extra_variants (extra_id, label, price, vial_id)
-       values ($1, 'x', 1, (select id from vials limit 1))`,
+       values ($1, 'x', 1,
+               (select id from vials where ml in (5, 10, 20) order by ml, id limit 1))`,
       [p.id],
     );
     check(
