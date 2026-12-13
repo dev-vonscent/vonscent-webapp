@@ -5,7 +5,7 @@ describe("vialStyleFor", () => {
   it("хүйсээр өгөгдмөл өнгө", () => {
     expect(defaultVialStyle("male")).toBe("black");
     expect(defaultVialStyle("female")).toBe("pink");
-    expect(defaultVialStyle("unisex")).toBe("silver");
+    expect(defaultVialStyle("unisex")).toBe("black");
   });
 
   it("override > барааны өнгө > хүйс", () => {

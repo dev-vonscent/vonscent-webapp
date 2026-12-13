@@ -345,6 +345,20 @@ export const GENDER_LABEL: Record<Gender, string> = {
 export const BOTTLE_STYLES = ["black", "pink", "silver"] as const;
 export type BottleStyle = (typeof BOTTLE_STYLES)[number];
 
+/**
+ * Админ бараа/багцад онооход сонгож болох савны өнгө. Мөнгөлөг сав нь зөвхөн
+ * нэмэлт бараагаар (extras) зарагдана — үнэртэн цутгахад unisex ч хар саванд
+ * орно (0219). `BOTTLE_STYLES` нь хуучин өгөгдөл, extras-д мөнгөлөгийг агуулсаар.
+ */
+export const ASSIGNABLE_BOTTLE_STYLES = ["black", "pink"] as const;
+export type AssignableBottleStyle = (typeof ASSIGNABLE_BOTTLE_STYLES)[number];
+
+export function isAssignableBottleStyle(
+  s: string | null | undefined,
+): s is AssignableBottleStyle {
+  return (ASSIGNABLE_BOTTLE_STYLES as readonly string[]).includes(s ?? "");
+}
+
 export const BOTTLE_STYLE_LABEL: Record<BottleStyle, string> = {
   black: "Хар сав",
   pink: "Ягаан сав",
