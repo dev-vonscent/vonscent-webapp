@@ -12,16 +12,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import {
-  DeliveryText,
-  ReturnsText,
-} from "@/components/shared/delivery-returns-text";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { JsonLd, breadcrumbJsonLd } from "@/components/shared/json-ld";
 import {
   ExtraGallery,
@@ -322,22 +312,6 @@ export default async function ExtraPage({
               </div>
             )}
 
-            {/* «Хүргэлт» ба «Буцаалт» тусдаа — дан ус, багцын хуудастай
-                ижил accordion (task 5). */}
-            <Accordion type="single" collapsible>
-              <AccordionItem value="ship">
-                <AccordionTrigger>Хүргэлт</AccordionTrigger>
-                <AccordionContent>
-                  <DeliveryText />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="returns">
-                <AccordionTrigger>Буцаалт</AccordionTrigger>
-                <AccordionContent>
-                  <ReturnsText />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
           </div>
         </div>
       </VariantImageProvider>

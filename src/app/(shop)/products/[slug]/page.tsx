@@ -51,10 +51,6 @@ import {
   RELATED_SECTION_ID,
   SEASON_LABEL,
 } from "@/lib/constants";
-import {
-  DeliveryText,
-  ReturnsText,
-} from "@/components/shared/delivery-returns-text";
 
 /**
  * ISR: public data comes from the cookie-less client, so the page is
@@ -305,18 +301,12 @@ export default async function ProductPage({
               </AccordionContent>
             </AccordionItem>
             {/* Four-part description (0022). Parts the admin left blank are
-                skipped rather than opening onto an empty panel. */}
-            {product.description && (
-              <AccordionItem value="desc">
-                <AccordionTrigger>Дэлгэрэнгүй тайлбар</AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line">
-                  {product.description}
-                </AccordionContent>
-              </AccordionItem>
-            )}
+                skipped rather than opening onto an empty panel.
+                «Дэлгэрэнгүй тайлбар», «Хүргэлт», «Буцаалт» хэсгийг клиентийн
+                хүсэлтээр нуусан (өгөгдөл нь санд хэвээр). */}
             {product.notesDescription && (
               <AccordionItem value="notes-desc">
-                <AccordionTrigger>Үнэрийн нотуудын тайлбар</AccordionTrigger>
+                <AccordionTrigger>Үнэртний тайлбар</AccordionTrigger>
                 <AccordionContent className="whitespace-pre-line">
                   {product.notesDescription}
                 </AccordionContent>
@@ -330,19 +320,6 @@ export default async function ProductPage({
                 </AccordionContent>
               </AccordionItem>
             )}
-            {/* «Хүргэлт» ба «Буцаалт» тусдаа (task 5). */}
-            <AccordionItem value="ship">
-              <AccordionTrigger>Хүргэлт</AccordionTrigger>
-              <AccordionContent>
-                <DeliveryText />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="returns">
-              <AccordionTrigger>Буцаалт</AccordionTrigger>
-              <AccordionContent>
-                <ReturnsText />
-              </AccordionContent>
-            </AccordionItem>
           </Accordion>
         </div>
       </div>
