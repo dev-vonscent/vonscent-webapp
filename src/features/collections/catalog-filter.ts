@@ -72,7 +72,10 @@ export function isDiscountedBundle(
  */
 export function catalogPrice(c: CollectionCardData): number {
   if (c.startingPrice > 0) return c.startingPrice;
-  const prices = c.prices.map((p) => p.price).filter((p) => p > 0);
+  const prices = c.prices
+    .filter((p) => !p.disabled)
+    .map((p) => p.price)
+    .filter((p) => p > 0);
   return prices.length ? Math.min(...prices) : 0;
 }
 

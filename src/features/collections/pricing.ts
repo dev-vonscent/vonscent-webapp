@@ -313,17 +313,40 @@ export function bundleCardPrice(
  */
 export function bundleEventSale(c: {
   event?: Pick<CollectionEvent, "pcts"> | null;
-  prices: readonly Pick<CollectionPriceAtMl, "ml" | "available">[];
+  prices: readonly Pick<CollectionPriceAtMl, "ml" | "available" | "disabled">[];
   discountPct: number;
   mlDiscounts: MlDiscounts;
 }): Omit<SaleSummary, "endsAt"> | null {
   if (!c.event) return null;
   const avail = c.prices.filter((p) => p.available);
-  const scope = avail.length ? avail : c.prices;
+  // Админы хаасан хэмжээ (0220) «дууссан» үеийн нөөцөд ч орохгүй.
+  const scope = avail.length ? avail : c.prices.filter((p) => !p.disabled);
   const pcts = scope.map((p) => {
     const ev = c.event!.pcts[p.ml];
     const base = discountForMl(p.ml, c.discountPct, c.mlDiscounts);
     return Number.isFinite(ev) && ev > base ? ev : 0;
   });
   return summarizePcts(pcts);
+}
+
+/**
+ * Админы хаасан хэмжээг (0220) `available: false, disabled: true` болгоно.
+ * Event-ийн хэмнэлтийг ч хасна — зарахгүй хэмжээ тэмдэг, тоолуур өдөөхгүй.
+ */
+export function markDisabledMls(
+  prices: CollectionPriceAtMl[],
+  disabledMls: readonly number[] | null | undefined,
+): CollectionPriceAtMl[] {
+  if (!disabledMls?.length) return prices;
+  const off = new Set(disabledMls);
+  return prices.map((p) => {
+    if (!off.has(p.ml)) return p;
+    const next: CollectionPriceAtMl = {
+      ...p,
+      available: false,
+      disabled: true,
+    };
+    delete next.eventSaving;
+    return next;
+  });
 }

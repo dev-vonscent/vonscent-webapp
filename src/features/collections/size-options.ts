@@ -10,6 +10,8 @@ import type { CollectionCardData, CollectionPriceAtMl } from "./types";
  *   (task 4 — үнэ нь бүрэн, дээр харагдана; товч идэвхгүй).
  * - Аль нэг гишүүнд энэ хэмжээ огт байхгүй (зарахгүй) → «Байхгүй»,
  *   сонгогдохгүй: үнэ нь дутуу нийлбэр болох тул харуулах ёсгүй.
+ * - Админ энэ хэмжээг гараар хаасан (0220) → «Зарахгүй», сонгогдохгүй
+ *   (дан барааны «Зарна»-г авсантай ижил).
  * - Хямдралын тэмдэг (2.6): тухайн хэмжээний хувь (`nominalDiscountPct`) —
  *   суурь багцын хувь ч (клиентийн засвар 2026-11-21 сл.7: энгийн
  *   хямдралын үед ч хэмжээ бүрт), арга хэмжээний үед event-ийн хувь.
@@ -20,12 +22,20 @@ export function bundleSizeOptions(
   const count = collection.members.length;
   return collection.prices.map((p) => {
     const complete =
-      count > 0 && collection.members.every((m) => m.variantByMl[p.ml] != null);
+      !p.disabled &&
+      count > 0 &&
+      collection.members.every((m) => m.variantByMl[p.ml] != null);
     return {
       id: String(p.ml),
       ml: p.ml,
       label: `${p.ml}ml ×${count}`,
-      note: p.available ? null : complete ? "Дууссан" : "Байхгүй",
+      note: p.available
+        ? null
+        : p.disabled
+          ? "Зарахгүй"
+          : complete
+            ? "Дууссан"
+            : "Байхгүй",
       selectable: p.available || complete,
       buyable: p.available,
       // Үнийн хэсэгтэй ижил: админы амласан хувь (event үед event-ийн).

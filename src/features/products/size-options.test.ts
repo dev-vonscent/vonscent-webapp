@@ -176,6 +176,34 @@ describe("size options (task 15, 4, 2.6)", () => {
     );
   });
 
+  it("багцын админ хаасан хэмжээ (0220) → «Зарахгүй», сонгогдохгүй", () => {
+    const row = { variantId: "x", price: 1, inStock: true };
+    const members = ["a", "b"].map((id) => ({
+      productId: id,
+      variantByMl: { 2: row, 5: row },
+    }));
+    const price = (ml: number, over = {}) => ({
+      ml,
+      price: ml * 1000,
+      memberSum: ml * 1000,
+      discountPct: 0,
+      nominalDiscountPct: 0,
+      saved: 0,
+      available: true,
+      ...over,
+    });
+    const [two, five] = bundleSizeOptions({
+      members,
+      prices: [price(2), price(5, { available: false, disabled: true })],
+    } as unknown as Parameters<typeof bundleSizeOptions>[0]);
+    expect(two.selectable).toBe(true);
+    expect(five).toMatchObject({
+      note: "Зарахгүй",
+      selectable: false,
+      buyable: false,
+    });
+  });
+
   it("quick-add: картын үнийн хэмжээ (2.5) анхдагч, зарагдахгүй бол ердийн дүрэм", () => {
     const opts = productSizeOptions([
       v(2),
