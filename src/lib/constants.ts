@@ -563,9 +563,8 @@ export const SEASON_LABEL: Record<Season, string> = {
 };
 
 /**
- * Үнэрийн хүч (0078) — quiz-ийн эрчмийн тэнхлэг. Тайлбарууд нь «Алийг нь
- * илүүд үзэх вэ?» асуултын хариултуудтай нэг мөр байх ёстой: админ бөглөхдөө
- * хэрэглэгчийн сонголттой ижил шалгуур барина.
+ * Үнэрийн мөр / sillage (0078) — quiz-ийн эрчмийн тэнхлэг бөгөөд барааны
+ * хуудсанд «Үнэрийн мөр» гэж харагдана. Админ Бага/Дунд/Их-ээс сонгоно.
  */
 export const SILLAGES = ["light", "medium", "strong"] as const;
 export type Sillage = (typeof SILLAGES)[number];
@@ -574,12 +573,6 @@ export const SILLAGE_LABEL: Record<Sillage, string> = {
   light: "Бага",
   medium: "Дунд",
   strong: "Их",
-};
-
-export const SILLAGE_HINT: Record<Sillage, string> = {
-  light: "Ойртоход л мэдрэгдэнэ",
-  medium: "Хажуугаар зөрөхөд мэдрэгдэнэ",
-  strong: "Өрөөнд орж ирэхэд анзаарагдана",
 };
 
 export const ROLES = [

@@ -275,12 +275,15 @@ export default async function ProductPage({
                   {product.longevity && (
                     <Row label="Үнэр барилт" value={product.longevity} />
                   )}
-                  {/* Тархалт (projection, 0224) — админ метрээр бичсэн үед л
+                  {/* Тархалт (projection, 0224) — админ тоогоор (метр) бичсэн үед л
                       гарна. Мөр (sillage, 0078) — quiz-ийн эрчим, бүх бараанд
                       утгатай тул үргэлж гарна. Шошго нь хэрэглэгчид ойлгомжтой
                       үг; админд «Үнэрийн тархалт / мөр». */}
                   {product.projection && (
-                    <Row label="Үнэр тархах зай" value={product.projection} />
+                    <Row
+                      label="Үнэр тархах зай"
+                      value={`${product.projection} метр`}
+                    />
                   )}
                   <Row
                     label="Үнэрийн мөр"

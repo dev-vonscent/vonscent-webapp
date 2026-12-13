@@ -6,6 +6,8 @@ import { fieldErrorClass } from "@/components/ui/form-field";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { TipLabel } from "./tip-label";
+import { MeterInput } from "./meter-input";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { preventEnterSubmit } from "@/features/admin/lib/form-keys";
 import { toast } from "@/lib/toast";
@@ -46,11 +48,10 @@ import {
   SEASON_LABEL,
   SILLAGES,
   SILLAGE_LABEL,
-  SILLAGE_HINT,
   DEFAULT_LOW_STOCK_ML,
   PRODUCT_STATUS_LABEL,
 } from "@/lib/constants";
-import type { BottleStyle, ProductStatus, Sillage } from "@/lib/constants";
+import type { BottleStyle, ProductStatus } from "@/lib/constants";
 import type {
   BrandOption,
   ConcentrationOption,
@@ -356,10 +357,7 @@ export function ProductForm({
                 onChange={(v) => set("concentration", v)}
               />
             </Field>
-            <Field
-              label="Үнэрийн мөр (sillage)"
-              hint={SILLAGE_HINT[form.sillage as Sillage]}
-            >
+            <Field label="Үнэрийн мөр">
               <Select
                 value={form.sillage}
                 onValueChange={(v) => set("sillage", v)}
@@ -380,8 +378,11 @@ export function ProductForm({
                 өөр асуулт тул зэрэгцүүлж тавьсан. Барилт нь хаалттай
                 жагсаалтгүй — админ барааны бодит тайланг уншаад өөрөө бичнэ. */}
             <Field
-              label="Үнэр барилт"
-              hint="Ж: «4-6 цаг», «8+ цаг», «өдөржин». Хоосон орхивол дэлгүүрт харагдахгүй."
+              label={
+                <TipLabel tip="Ж: «4-6 цаг», «8+ цаг», «өдөржин». Хоосон орхивол дэлгүүрт харагдахгүй.">
+                  Үнэр барилт
+                </TipLabel>
+              }
             >
               <Input
                 value={form.longevity}
@@ -390,17 +391,18 @@ export function ProductForm({
                 onChange={(e) => set("longevity", e.target.value)}
               />
             </Field>
-            {/* Үнэрийн тархалт (0224) — барилттай адил чөлөөт текст, метрээр.
+            {/* Үнэрийн тархалт (0224) — зөвхөн тоо (метр), «м»-ийг MeterInput харуулна.
                 Хоосон бол дэлгүүрийн «Барааны мэдээлэл»-д мөр гарахгүй. */}
             <Field
-              label="Үнэрийн тархалт (projection)"
-              hint="Арьснаас хэр хол мэдрэгдэх вэ. Ж: «1–2 м», «0.5 м». Хоосон орхивол дэлгүүрт харагдахгүй."
+              label={
+                <TipLabel tip="Арьснаас хэр хол мэдрэгдэх вэ — метрээр, зөвхөн тоо. Ж: 1–2, 0.5. Хоосон орхивол дэлгүүрт харагдахгүй.">
+                  Үнэрийн тархалт
+                </TipLabel>
+              }
             >
-              <Input
+              <MeterInput
                 value={form.projection}
-                maxLength={60}
-                placeholder="1–2 м"
-                onChange={(e) => set("projection", e.target.value)}
+                onChange={(v) => set("projection", v)}
               />
             </Field>
             <Field label="Гаргасан он">
@@ -498,11 +500,16 @@ export function ProductForm({
               />
             </Field>
             <Field
-              label="Эх савны үлдэгдэл (ml)"
-              hint={
-                status === "coming_soon"
-                  ? "Ус хараахан ирээгүй бол 0. Ирэхэд нь «Нөөц нэмэх»-ээр бүртгэвэл худалдаанд гаргах эсэхийг асууна."
-                  : undefined
+              label={
+                <TipLabel
+                  tip={
+                    status === "coming_soon"
+                      ? "Ус хараахан ирээгүй бол 0. Ирэхэд нь «Нөөц нэмэх»-ээр бүртгэвэл худалдаанд гаргах эсэхийг асууна."
+                      : undefined
+                  }
+                >
+                  Эх савны үлдэгдэл (ml)
+                </TipLabel>
               }
             >
               <Input

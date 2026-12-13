@@ -2,6 +2,7 @@
 
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { TipLabel } from "./tip-label";
 
 /**
  * The description parts the client asked for (todo.md B3, requirement_fb.md).
@@ -59,7 +60,9 @@ export function DescriptionFields({
         </h2>
         {PARTS.map((part) => (
           <div key={part.key} className="space-y-1.5">
-            <Label htmlFor={part.key}>{part.label}</Label>
+            <Label htmlFor={part.key}>
+              <TipLabel tip={part.hint}>{part.label}</TipLabel>
+            </Label>
             <textarea
               id={part.key}
               rows={part.rows}
@@ -67,7 +70,6 @@ export function DescriptionFields({
               onChange={(e) => onChange(part.key, e.target.value)}
               className="bg-secondary field-edge flex w-full rounded-md px-3 py-2 text-base md:text-sm"
             />
-            <p className="text-muted-foreground text-xs">{part.hint}</p>
           </div>
         ))}
       </CardContent>
