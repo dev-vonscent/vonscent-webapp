@@ -98,6 +98,8 @@ export function ProductForm({
     sillage: "medium",
     // Үнэр барилт (0083) — чөлөөт текст, хоосон эхэлнэ.
     longevity: "",
+    // Үнэрийн тархалт (0224) — чөлөөт текст, хоосон эхэлнэ.
+    projection: "",
     notesTop: "",
     notesHeart: "",
     notesBase: "",
@@ -355,7 +357,7 @@ export function ProductForm({
               />
             </Field>
             <Field
-              label="Үнэртэх зай"
+              label="Үнэрийн мөр (sillage)"
               hint={SILLAGE_HINT[form.sillage as Sillage]}
             >
               <Select
@@ -386,6 +388,19 @@ export function ProductForm({
                 maxLength={60}
                 placeholder="4-6 цаг"
                 onChange={(e) => set("longevity", e.target.value)}
+              />
+            </Field>
+            {/* Үнэрийн тархалт (0224) — барилттай адил чөлөөт текст, метрээр.
+                Хоосон бол дэлгүүрийн «Барааны мэдээлэл»-д мөр гарахгүй. */}
+            <Field
+              label="Үнэрийн тархалт (projection)"
+              hint="Арьснаас хэр хол мэдрэгдэх вэ. Ж: «1–2 м», «0.5 м». Хоосон орхивол дэлгүүрт харагдахгүй."
+            >
+              <Input
+                value={form.projection}
+                maxLength={60}
+                placeholder="1–2 м"
+                onChange={(e) => set("projection", e.target.value)}
               />
             </Field>
             <Field label="Гаргасан он">

@@ -119,6 +119,7 @@ export function ProductEditForm({
     concentration: product.concentration,
     sillage: product.sillage as string,
     longevity: product.longevity,
+    projection: product.projection,
     description: product.description,
     notesDescription: product.notesDescription,
     usageDescription: product.usageDescription,
@@ -244,6 +245,7 @@ export function ProductEditForm({
             concentration: form.concentration,
             sillage: form.sillage,
             longevity: form.longevity,
+            projection: form.projection,
             scentFamilies,
             seasons,
             description: form.description,
@@ -434,7 +436,7 @@ export function ProductEditForm({
               />
             </Field>
             <Field
-              label="Үнэртэх зай"
+              label="Үнэрийн мөр (sillage)"
               hint={SILLAGE_HINT[form.sillage as Sillage]}
             >
               <Select
@@ -465,6 +467,19 @@ export function ProductEditForm({
                 maxLength={60}
                 placeholder="4-6 цаг"
                 onChange={(e) => set("longevity", e.target.value)}
+              />
+            </Field>
+            {/* Үнэрийн тархалт (0224) — барилттай адил чөлөөт текст, метрээр.
+                Хоосон бол дэлгүүрийн «Барааны мэдээлэл»-д мөр гарахгүй. */}
+            <Field
+              label="Үнэрийн тархалт (projection)"
+              hint="Арьснаас хэр хол мэдрэгдэх вэ. Ж: «1–2 м», «0.5 м». Хоосон орхивол дэлгүүрт харагдахгүй."
+            >
+              <Input
+                value={form.projection}
+                maxLength={60}
+                placeholder="1–2 м"
+                onChange={(e) => set("projection", e.target.value)}
               />
             </Field>
             <Field label="Гаргасан он">

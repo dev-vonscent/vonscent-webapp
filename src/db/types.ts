@@ -78,6 +78,8 @@ export interface ProductRow {
   sillage: Sillage;
   /** Үнэр барилт (0083) — админы бичсэн чөлөөт текст, ж: «4-6 цаг». */
   longevity: string | null;
+  /** Үнэрийн тархалт (0224) — админы бичсэн чөлөөт текст, ж: «1–2 м». */
+  projection: string | null;
   scent_families: ScentFamily[];
   origin_country: string | null;
   release_year: number | null;

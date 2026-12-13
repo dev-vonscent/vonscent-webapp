@@ -132,6 +132,8 @@ export async function PATCH(
   if (input.vialStyle !== undefined) productUpdate.vial_style = input.vialStyle;
   if (input.longevity !== undefined)
     productUpdate.longevity = input.longevity || null;
+  if (input.projection !== undefined)
+    productUpdate.projection = input.projection || null;
   if (input.scentFamilies !== undefined)
     productUpdate.scent_families = await sanitizeFamilies(input.scentFamilies);
   if (input.seasons !== undefined) productUpdate.seasons = input.seasons;

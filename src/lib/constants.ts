@@ -571,9 +571,9 @@ export const SILLAGES = ["light", "medium", "strong"] as const;
 export type Sillage = (typeof SILLAGES)[number];
 
 export const SILLAGE_LABEL: Record<Sillage, string> = {
-  light: "Сул",
-  medium: "Дундаж",
-  strong: "Хүчтэй",
+  light: "Бага",
+  medium: "Дунд",
+  strong: "Их",
 };
 
 export const SILLAGE_HINT: Record<Sillage, string> = {

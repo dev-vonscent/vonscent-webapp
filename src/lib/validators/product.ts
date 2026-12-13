@@ -125,6 +125,8 @@ export const productInputSchema = z.object({
    * харагдахгүй, тиймээс «мэдэгдэхгүй» гэсэн утга зохиох шаардлагагүй.
    */
   longevity: z.string().trim().max(60).default(""),
+  /** Үнэрийн тархалт (0224) — метрээр чөлөөт текст, хоосон бол харагдахгүй. */
+  projection: z.string().trim().max(60).default(""),
   // Families are admin-managed slugs (scent_families table), so they are
   // validated against the live taxonomy in the route, not by a closed enum.
   scentFamilies: z.array(z.string().min(1)).default([]),
@@ -183,6 +185,7 @@ export const productEditSchema = z.object({
     .optional(),
   sillage: z.enum(["light", "medium", "strong"]).optional(),
   longevity: z.string().trim().max(60).optional(),
+  projection: z.string().trim().max(60).optional(),
   scentFamilies: z.array(z.string().min(1)).optional(),
   seasons: seasonList.optional(),
   notesTop: z.array(z.string()).optional(),

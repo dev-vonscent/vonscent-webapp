@@ -14,6 +14,7 @@ function product(
     concentration: "EDP",
     sillage: "medium",
     longevity: "",
+    projection: "",
     scentFamilies: [],
     seasons: [],
     image: null,

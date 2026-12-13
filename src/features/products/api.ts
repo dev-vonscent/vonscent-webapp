@@ -104,6 +104,8 @@ export interface DbProduct {
   concentration: ProductDetail["concentration"];
   sillage: ProductDetail["sillage"] | null;
   longevity: string | null;
+  /** 0224 — үнэрийн тархалт, админы гараар бичсэн текст (ж: «1–2 м»). */
+  projection?: string | null;
   scent_families: ScentFamily[] | null;
   seasons: Season[] | null;
   origin_country: string | null;
@@ -133,7 +135,8 @@ const SELECT = `
   id, slug, name, brand,
   description, notes_description, usage_description,
   notes_top, notes_heart, notes_base,
-  gender, concentration, sillage, longevity, scent_families, seasons,
+  gender, concentration, sillage, longevity, projection,
+  scent_families, seasons,
   origin_country, release_year, bottle_ml,
   rating_avg, rating_count, is_featured, created_at, launched_at,
   status, coming_soon_note,
@@ -242,6 +245,8 @@ export function mapProduct(
     sillage: row.sillage ?? "medium",
     // 0083-аас өмнөх сан дээр багана байхгүй — тэр үед хоосон (мөр гарахгүй).
     longevity: row.longevity?.trim() ?? "",
+    // 0224 — хоосон бол мөр гарахгүй.
+    projection: row.projection?.trim() ?? "",
     scentFamilies: row.scent_families ?? [],
     seasons: row.seasons ?? [],
     image: images[0] ?? null,
