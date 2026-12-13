@@ -657,7 +657,7 @@ export const REVIEW_BODY_MAX = 200;
  * тооцохгүйгээр доод тал нь хэдэн тэмдэгт. DB trigger
  * (`reviews_moderation_guard`) ижил тоог барина.
  */
-export const REVIEW_MODERATED_BODY_MIN = 100;
+export const REVIEW_MODERATED_BODY_MIN = 50;
 /** Хяналттай сэтгэгдлийн дээд урт — DB check `reviews_body_len` (0162). */
 export const REVIEW_MODERATED_BODY_MAX = 1000;
 
@@ -920,7 +920,7 @@ export const FEATURE_FLAGS = {
   review_moderation: {
     label: "Сэтгэгдлийн хяналт",
     description:
-      "Сэтгэгдэл админ батласны дараа нийтлэгдэж, оноо батлах үед олгогдоно: 100+ тэмдэгт, худалдаж авсан ус, бүрэн бүртгэл, засах/устгах боломжгүй; «Миний захиалга»-ын төлөв, админ /admin/reviews (/api/admin/reviews), нүүрний сонгосон сэтгэгдэл, /api/reviews/eligibility, moderation guard trigger ба award_review_points (0162).",
+      "Сэтгэгдэл админ батласны дараа нийтлэгдэж, оноо батлах үед олгогдоно: 50+ тэмдэгт, худалдаж авсан ус, бүрэн бүртгэл, засах/устгах боломжгүй; «Миний захиалга»-ын төлөв, админ /admin/reviews (/api/admin/reviews), нүүрний сонгосон сэтгэгдэл, /api/reviews/eligibility, moderation guard trigger ба award_review_points (0162).",
   },
   profile_info: {
     label: "Миний мэдээлэл",

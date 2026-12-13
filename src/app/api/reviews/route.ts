@@ -51,7 +51,7 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
-  // Туг `review_moderation` (0162): текст заавал, 100+ тэмдэгт, нэг удаа.
+  // Туг `review_moderation` (0162): текст заавал, 50+ тэмдэгт (0221), нэг удаа.
   const moderated = await isFeatureEnabled("review_moderation");
   const parsed = (
     moderated ? moderatedReviewInputSchema : reviewInputSchema
