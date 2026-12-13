@@ -35,6 +35,8 @@ export interface AdminCollection {
     /** Тухайн хэмжээний тогтмол үнэ (0054) — байвал хувийг орлоно. */
     price: number | null;
   }[];
+  /** Гараар хаасан хэмжээнүүд (0220) — зөвхөн засах хуудас уншина. */
+  disabled_mls?: number[] | null;
   collection_tags?: { tags: { slug: string } | null }[];
   collection_custom_tags?: { custom_tags: { slug: string } | null }[];
 }

@@ -15,6 +15,7 @@ import {
   spreadBundleTotal,
   priceWithBundleEvent,
   bundleSaleEndsAt,
+  markDisabledMls,
 } from "./pricing";
 import type { CollectionMember } from "./types";
 
@@ -452,5 +453,34 @@ describe("bundleEventSale — багцын event chip-ийн хувь (2.4 дү�
       bundleEventSale({ ...base, event: { pcts: { 2: 5, 5: 4 } } }),
     ).toBeNull();
     expect(bundleEventSale({ ...base, event: null })).toBeNull();
+  });
+});
+
+describe("markDisabledMls (0220)", () => {
+  const row = (ml: number) => ({
+    ml,
+    memberSum: 10000,
+    price: 9000,
+    discountPct: 10,
+    nominalDiscountPct: 10,
+    saved: 1000,
+    eventSaving: 1000,
+    available: true,
+  });
+
+  it("хоосон бол өөрчлөхгүй", () => {
+    const prices = [row(2), row(5)];
+    expect(markDisabledMls(prices, [])).toBe(prices);
+    expect(markDisabledMls(prices, null)).toBe(prices);
+  });
+
+  it("хаасан хэмжээ зарагдахгүй, event-ийн хэмнэлтгүй; бусад хэвээр", () => {
+    const [two, five] = markDisabledMls([row(2), row(5)], [5]);
+    expect(two).toEqual(row(2));
+    expect(five.available).toBe(false);
+    expect(five.disabled).toBe(true);
+    expect(five.eventSaving).toBeUndefined();
+    // Үнэ нь хэвээр — админ дахин нээхэд шууд харагдана.
+    expect(five.price).toBe(9000);
   });
 });

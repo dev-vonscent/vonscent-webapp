@@ -93,9 +93,9 @@ test("375px quick-add: selector and «Сагсанд нэмэх» do not move", 
   const dialog = page.getByRole("dialog");
   const group = sizeGroup(dialog);
   await expect(group).toBeVisible();
-  // Дууссан хэмжээн дээр товч «Дууссан» / «Түр байхгүй» нэртэй болно.
+  // Дууссан хэмжээн дээр товч «Дууссан» нэртэй болно.
   const cart = dialog.getByRole("button", {
-    name: /Сагсанд нэмэх|Дууссан|Түр байхгүй/,
+    name: /Сагсанд нэмэх|Дууссан/,
   });
   await pickAll(group, QUICK.sizes, async () => [
     await y(group),

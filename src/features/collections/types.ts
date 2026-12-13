@@ -67,6 +67,11 @@ export interface CollectionPriceAtMl {
   eventSaving?: number;
   /** Every member has an active, in-stock variant at this ml. */
   available: boolean;
+  /**
+   * Админ энэ хэмжээг гараар хаасан (`collections.disabled_mls`, 0220) —
+   * үлдэгдэлтэй ч зарагдахгүй, «Зарахгүй» гэж харагдана.
+   */
+  disabled?: boolean;
 }
 
 /** Багцын LIVE арга хэмжээ (16.7, 0190 `live_event_collection_discounts`). */

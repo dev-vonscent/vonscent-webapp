@@ -50,6 +50,15 @@ export const collectionCreateSchema = z.object({
       (rows) => new Set(rows.map((r) => r.ml)).size === rows.length,
       "Хэмжээ давхардсан",
     ),
+  /**
+   * Админ гараар хаасан хэмжээнүүд (0220) — үлдэгдэлтэй ч зарагдахгүй.
+   * `optional` (default-гүй): PATCH-д ирээгүй бол хуучин утга хэвээр.
+   */
+  disabledMls: z
+    .array(mlSize)
+    .max(4)
+    .refine((rows) => new Set(rows).size === rows.length, "Хэмжээ давхардсан")
+    .optional(),
   imageUrl: z.string().url().nullable().optional(),
   /** Cover-ийн дараах савны зураг (0123); null = нэмэхгүй. */
   bottleStyle: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable().optional(),

@@ -29,7 +29,7 @@ export default async function EditCollectionPage({
       .select(
         `id, slug, name, gender, description, usage_description, discount_pct, image_url,
          bottle_style,
-         is_active, is_featured,
+         is_active, is_featured, disabled_mls,
          collection_items ( product_id, sort_order ),
          collection_ml_discounts ( ml, discount_pct, price ),
          collection_tags ( tags ( slug ) ),
