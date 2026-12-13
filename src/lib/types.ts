@@ -143,6 +143,11 @@ export interface ProductDetail extends ProductListItem {
    * Хоосон бол админ хараахан бичээгүй: дэлгүүр мөрийг огт харуулахгүй.
    */
   longevity: string;
+  /**
+   * Үнэрийн тархалт (projection, 0224) — арьснаас хэр хол мэдрэгдэх; дэлгүүрт
+   * «Үнэр тархах зай». Чөлөөт текст, хоосон бол мөр харагдахгүй.
+   */
+  projection: string;
   /** Four-part description (0022) — any part may be empty. */
   description: string;
   notesDescription: string;

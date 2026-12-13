@@ -534,6 +534,8 @@ export interface AdminProduct {
   sillage: Sillage;
   /** Үнэр барилт (0083) — админы бичсэн текст, ж: «4-6 цаг». */
   longevity: string;
+  /** Үнэрийн тархалт (0224) — чөлөөт текст, ж: «1–2 м». */
+  projection: string;
   scentFamilies: string[];
   seasons: string[];
   description: string;
@@ -594,7 +596,7 @@ export interface AdminProduct {
 
 const ADMIN_PRODUCT_SELECT = `
   id, slug, name, brand, gender, concentration, sillage, longevity,
-  scent_families, seasons,
+  projection, scent_families, seasons,
   description, notes_description, usage_description,
   notes_top, notes_heart, notes_base, origin_country, release_year,
   bottle_ml, is_active, status, launched_at, coming_soon_note,
@@ -624,6 +626,7 @@ interface AdminProductRow {
   concentration: string;
   sillage: Sillage | null;
   longevity: string | null;
+  projection?: string | null;
   scent_families: string[] | null;
   seasons: string[] | null;
   description: string;
@@ -698,6 +701,7 @@ function mapAdminProduct(
     // 0078-ийн өмнөх сан дээр багана байхгүй байж болно — тэр үед «дундаж».
     sillage: r.sillage ?? "medium",
     longevity: r.longevity ?? "",
+    projection: r.projection ?? "",
     scentFamilies: r.scent_families ?? [],
     seasons: r.seasons ?? [],
     description: r.description,

@@ -1,4 +1,15 @@
 import { z } from "zod";
+
+/**
+ * Үнэрийн тархалт (0224) — метрийн тоо эсвэл муж: «1», «0.5», «1–2», «1-2».
+ * Нэгж «м»-ийг дэлгүүр өөрөө залгана, тиймээс энд бичигдэхгүй.
+ */
+export const PROJECTION_INPUT_RE = /^[0-9.,\-– ]*$/;
+const projection = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(PROJECTION_INPUT_RE, "Зөвхөн тоо бичнэ үү (ж: 1–2)");
 import {
   ASSIGNABLE_BOTTLE_STYLES,
   COMING_SOON_NOTE_MAX,
@@ -125,6 +136,8 @@ export const productInputSchema = z.object({
    * харагдахгүй, тиймээс «мэдэгдэхгүй» гэсэн утга зохиох шаардлагагүй.
    */
   longevity: z.string().trim().max(60).default(""),
+  /** Үнэрийн тархалт (0224) — метрээр чөлөөт текст, хоосон бол харагдахгүй. */
+  projection: projection.default(""),
   // Families are admin-managed slugs (scent_families table), so they are
   // validated against the live taxonomy in the route, not by a closed enum.
   scentFamilies: z.array(z.string().min(1)).default([]),
@@ -183,6 +196,7 @@ export const productEditSchema = z.object({
     .optional(),
   sillage: z.enum(["light", "medium", "strong"]).optional(),
   longevity: z.string().trim().max(60).optional(),
+  projection: projection.optional(),
   scentFamilies: z.array(z.string().min(1)).optional(),
   seasons: seasonList.optional(),
   notesTop: z.array(z.string()).optional(),

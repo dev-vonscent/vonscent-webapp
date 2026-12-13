@@ -11,6 +11,8 @@ import { Minus, PackageCheck, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Field } from "@/components/ui/field";
+import { TipLabel } from "./tip-label";
+import { MeterInput } from "./meter-input";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { preventEnterSubmit } from "@/features/admin/lib/form-keys";
 import { Button } from "@/components/ui/button";
@@ -33,9 +35,8 @@ import {
   SEASON_LABEL,
   SILLAGES,
   SILLAGE_LABEL,
-  SILLAGE_HINT,
 } from "@/lib/constants";
-import type { ProductStatus, Sillage } from "@/lib/constants";
+import type { ProductStatus } from "@/lib/constants";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { toast } from "@/lib/toast";
 import {
@@ -119,6 +120,7 @@ export function ProductEditForm({
     concentration: product.concentration,
     sillage: product.sillage as string,
     longevity: product.longevity,
+    projection: product.projection,
     description: product.description,
     notesDescription: product.notesDescription,
     usageDescription: product.usageDescription,
@@ -244,6 +246,7 @@ export function ProductEditForm({
             concentration: form.concentration,
             sillage: form.sillage,
             longevity: form.longevity,
+            projection: form.projection,
             scentFamilies,
             seasons,
             description: form.description,
@@ -433,10 +436,7 @@ export function ProductEditForm({
                 onChange={(v) => set("concentration", v)}
               />
             </Field>
-            <Field
-              label="Үнэртэх зай"
-              hint={SILLAGE_HINT[form.sillage as Sillage]}
-            >
+            <Field label="Үнэрийн мөр">
               <Select
                 value={form.sillage}
                 onValueChange={(v) => set("sillage", v)}
@@ -457,14 +457,31 @@ export function ProductEditForm({
                 өөр асуулт тул зэрэгцүүлж тавьсан. Барилт нь хаалттай
                 жагсаалтгүй — админ барааны бодит тайланг уншаад өөрөө бичнэ. */}
             <Field
-              label="Үнэр барилт"
-              hint="Ж: «4-6 цаг», «8+ цаг», «өдөржин». Хоосон орхивол дэлгүүрт харагдахгүй."
+              label={
+                <TipLabel tip="Ж: «4-6 цаг», «8+ цаг», «өдөржин». Хоосон орхивол дэлгүүрт харагдахгүй.">
+                  Үнэр барилт
+                </TipLabel>
+              }
             >
               <Input
                 value={form.longevity}
                 maxLength={60}
                 placeholder="4-6 цаг"
                 onChange={(e) => set("longevity", e.target.value)}
+              />
+            </Field>
+            {/* Үнэрийн тархалт (0224) — зөвхөн тоо (метр), «м»-ийг MeterInput харуулна.
+                Хоосон бол дэлгүүрийн «Барааны мэдээлэл»-д мөр гарахгүй. */}
+            <Field
+              label={
+                <TipLabel tip="Арьснаас хэр хол мэдрэгдэх вэ — метрээр, зөвхөн тоо. Ж: 1–2, 0.5. Хоосон орхивол дэлгүүрт харагдахгүй.">
+                  Үнэрийн тархалт
+                </TipLabel>
+              }
+            >
+              <MeterInput
+                value={form.projection}
+                onChange={(v) => set("projection", v)}
               />
             </Field>
             <Field label="Гаргасан он">

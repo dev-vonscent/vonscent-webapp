@@ -228,3 +228,19 @@ describe("барааны төлөв (0125)", () => {
     expect(res.success && res.data.comingSoonNote).toBeUndefined();
   });
 });
+
+describe("productEditSchema — үнэрийн тархалт (0224)", () => {
+  it("тоо, муж хүлээн авна — «м»-ийг дэлгүүр залгана", () => {
+    for (const v of ["1", "0.5", "1–2", "1-2", ""]) {
+      expect(productEditSchema.safeParse({ projection: v }).success).toBe(true);
+    }
+  });
+
+  it("нэгж, үг бичвэл татгалзана", () => {
+    for (const v of ["1 м", "ойрхон", "2m"]) {
+      expect(productEditSchema.safeParse({ projection: v }).success).toBe(
+        false,
+      );
+    }
+  });
+});

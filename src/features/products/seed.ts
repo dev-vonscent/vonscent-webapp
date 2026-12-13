@@ -365,6 +365,7 @@ function buildProduct(
     // live catalogue with, so the seed shop behaves like a freshly migrated one.
     sillage: SEED_SILLAGE[input.concentration] ?? "medium",
     longevity: SEED_LONGEVITY[input.concentration] ?? "",
+    projection: "",
     scentFamilies: input.scentFamilies,
     seasons: input.seasons ?? [],
     image: images[0],
