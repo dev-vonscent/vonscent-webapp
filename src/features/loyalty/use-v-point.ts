@@ -14,7 +14,7 @@ export const V_POINT_QUERY_KEY = ["account", "v-point"] as const;
 export interface VPointSummary {
   /** Зарцуулж болох оноо. */
   points: number;
-  /** Захиалга хүргэгдэх / карт ашиглагдахыг хүлээж буй түгжээтэй оноо. */
+  /** Түгжээтэй оноо (0222-оос хойш захиалгын оноо төлбөрөөр шууд нээгдэнэ — ихэвчлэн 0). */
   pending: number;
   /** `settings.loyalty` — хуримтлуулах хувь, 1V = ₮. */
   rules: LoyaltyRules;

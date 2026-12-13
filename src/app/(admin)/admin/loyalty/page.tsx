@@ -25,6 +25,8 @@ export default function AdminLoyaltyPage() {
   const [earnPer, setEarnPer] = React.useState(100);
   const [earnPoints, setEarnPoints] = React.useState(1);
   const [redeemRate, setRedeemRate] = React.useState(1);
+  // 0222-оос хойш захиалгын оноо төлбөрөөр шууд нээгдэх тул талбар нуугдсан;
+  // хуучин утгыг хадгалахад дарж устгахгүйн тулд л уншина.
   const [lockHours, setLockHours] = React.useState(24);
   const [reviewPoints, setReviewPoints] = React.useState(DEFAULT_REVIEW_POINTS);
   // Туг хаалттай үед талбар нуугдана, гэхдээ хадгалахад утга нь хэвээр үлдэнэ.
@@ -169,20 +171,6 @@ export default function AdminLoyaltyPage() {
                   value={redeemRate}
                   onChange={(e) => setRedeemRate(Number(e.target.value) || 1)}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Оноо түгжих хугацаа (цаг)</Label>
-                <Input
-                  type="number"
-                  value={lockHours}
-                  onChange={(e) => setLockHours(Number(e.target.value) || 0)}
-                />
-                <p className="text-muted-foreground text-xs">
-                  Шинэ оноо нь ХҮРГЭХ ӨДРИЙН 00:00 цагаас хойш энэ хугацаанд
-                  түгжээтэй байна (0091) — захиалга «Хүргэгдсэн» болвол
-                  хугацаанаас өмнө ч нээгдэнэ. 0 бол хүргэх өдөр нь эхлэхэд
-                  нээгдэнэ.
-                </p>
               </div>
               <div className="space-y-1.5">
                 <Label>Сэтгэгдлийн урамшуулал (оноо)</Label>
