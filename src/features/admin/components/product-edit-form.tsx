@@ -1,13 +1,7 @@
 "use client";
 
-import { defaultVialStyle } from "@/lib/vials";
 import { useFeatureFlag } from "@/components/feature-flags";
-import {
-  ASSIGNABLE_BOTTLE_STYLES,
-  BOTTLE_STYLE_LABEL,
-  isAssignableBottleStyle,
-  type BottleStyle,
-} from "@/lib/constants";
+import type { BottleStyle } from "@/lib/constants";
 import type { Gender } from "@/db/types";
 import * as React from "react";
 import { InfoTip } from "@/components/shared/info-tip";
@@ -95,13 +89,11 @@ export function ProductEditForm({
   aiEnabled?: boolean;
   /** Хадгалсан нотуудаас англи нэргүй нь (0102) — зураг үүсгэхэд хэрэгтэй. */
   untranslatedNotes?: string[];
-  /** Цутгах сав (0145); null = хүйсээр. */
+  /** Цутгах сав (0145); null = хүйсээр. Зургийн хэсгийн «Сав»-д сонгоно. */
   vialStyle?: BottleStyle | null;
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  // «Цутгах сав» — савны тоон нөөц (vial_inventory) нээлттэй үед л.
-  const vialsOn = useFeatureFlag("vial_inventory");
   // «Нот шалгах» (толь + ойролцоо нэр) нь нотын толь (0208) дээр тулгуурлана.
   const noteImagesOn = useFeatureFlag("note_images");
   const [noteCheckSignal, setNoteCheckSignal] = React.useState(0);
@@ -137,8 +129,6 @@ export function ProductEditForm({
     releaseYear: product.releaseYear ? String(product.releaseYear) : "",
     bottlePrice: String(product.bottlePrice),
     lowStockMl: String(product.lowStockMl),
-    // Сонгох боломжгүй болсон өнгө (мөнгөлөг) → хүйсээр; хадгалахад цэвэрлэгдэнэ.
-    vialStyle: isAssignableBottleStyle(vialStyle) ? vialStyle : "auto",
   });
   const [scentFamilies, rawToggleFamily] = useToggleList(product.scentFamilies);
   const [seasons, rawToggleSeason] = useToggleList(product.seasons, {
@@ -253,15 +243,6 @@ export function ProductEditForm({
             gender: form.gender,
             concentration: form.concentration,
             sillage: form.sillage,
-            // Талбар харагдаагүй (туг хаалттай) бол хадгалсан өнгийг хөндөхгүй.
-            ...(vialsOn
-              ? {
-                  vialStyle:
-                    form.vialStyle === "auto"
-                      ? null
-                      : (form.vialStyle as BottleStyle),
-                }
-              : {}),
             longevity: form.longevity,
             scentFamilies,
             seasons,
@@ -402,6 +383,8 @@ export function ProductEditForm({
         initialStatus={product.imageStatus}
         initialError={product.imageError}
         aiEnabled={aiEnabled}
+        initialVialStyle={vialStyle}
+        gender={product.gender as Gender}
       />
 
       <Card>
@@ -450,37 +433,6 @@ export function ProductEditForm({
                 onChange={(v) => set("concentration", v)}
               />
             </Field>
-            {vialsOn && (
-              <Field
-                label="Цутгах сав"
-                hint="Декантыг аль өнгийн саванд цутгах вэ. Савны тоон нөөц энэ өнгөөр хасагдана."
-              >
-                <Select
-                  value={form.vialStyle}
-                  onValueChange={(v) => set("vialStyle", v)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">
-                      Хүйсээр (
-                      {
-                        BOTTLE_STYLE_LABEL[
-                          defaultVialStyle(form.gender as Gender)
-                        ]
-                      }
-                      )
-                    </SelectItem>
-                    {ASSIGNABLE_BOTTLE_STYLES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {BOTTLE_STYLE_LABEL[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
             <Field
               label="Үнэртэх зай"
               hint={SILLAGE_HINT[form.sillage as Sillage]}
