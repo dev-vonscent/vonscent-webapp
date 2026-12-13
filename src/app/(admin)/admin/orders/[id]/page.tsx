@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BackLink } from "@/features/admin/components/back-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -34,6 +33,7 @@ import {
   OrderPreparedButton,
 } from "@/features/admin/components/order-detail-actions";
 import { CopyRow } from "@/features/payment/components/copy-row";
+import { OrderContactCard } from "@/features/admin/components/order-contact-card";
 import {
   deliveredRefund as deliveredRefundAmount,
   refundBreakdown,
@@ -236,32 +236,7 @@ export default async function AdminOrderDetail({
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="space-y-2 p-5 text-sm">
-              <h2 className="font-medium">Хэрэглэгч ба хаяг</h2>
-              <p>
-                {order.contact_name} · {order.contact_phone}
-                {order.contact_email ? ` · ${order.contact_email}` : ""}
-              </p>
-              <p className="text-muted-foreground">
-                {order.ship_city}
-                {order.ship_district ? `, ${order.ship_district}` : ""},{" "}
-                {order.ship_detail}{" "}
-                {order.ship_zone ? `(${order.ship_zone})` : ""}
-              </p>
-              {customer && (
-                <Link
-                  href={`/admin/customers/${customer.id}`}
-                  className="text-gold-strong hover:underline"
-                >
-                  Бүртгэлтэй хэрэглэгчийн профайл →
-                </Link>
-              )}
-              {order.note && (
-                <p className="text-muted-foreground">Тэмдэглэл: {order.note}</p>
-              )}
-            </CardContent>
-          </Card>
+          <OrderContactCard order={order} customerId={customer?.id ?? null} />
 
           {history.length > 0 && (
             <Card>
