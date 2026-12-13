@@ -53,6 +53,6 @@ describe("order-lines", () => {
 
   it("савны шошго", () => {
     expect(vialLabel({ style: "black", ml: 10 })).toBe("Хар сав");
-    expect(vialLabel({ style: null, ml: 2 })).toBe("2ml сав");
+    expect(vialLabel({ style: null, ml: 2 })).toBeNull();
   });
 });

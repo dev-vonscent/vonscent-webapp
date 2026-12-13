@@ -42,6 +42,12 @@ import { cn } from "@/lib/utils";
 import type { OrderItemRow, VialRow } from "@/db/types";
 import { orderLineTitle, vialLabel } from "@/lib/order-lines";
 
+/** «2026.12.13 · 16:43» — секундгүй, огноо цаг хоёрыг ялгаж уншина. */
+function orderedAt(value: string): string {
+  const [date, time = ""] = formatDateTime(value).split(" ");
+  return `${date} · ${time.slice(0, 5)}`;
+}
+
 export default async function AdminOrderDetail({
   params,
 }: {
@@ -113,34 +119,43 @@ export default async function AdminOrderDetail({
         <ArrowLeft className="size-4" /> Захиалгууд
       </BackLink>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-2xl font-semibold">
+      <div className="space-y-3">
+        {/* Дугаар ба төлөв нэг мөрөнд — мобайлд ч төлөв дугаарын хажууд
+            харагдана, тусдаа мөр эзлэхгүй. */}
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-serif text-2xl font-semibold md:text-3xl">
             {order.order_no}
           </h1>
-          <p className="text-muted-foreground text-sm">
-            {formatDateTime(order.created_at)} · Хүргэх:{" "}
-            <span className="text-foreground font-medium">
-              {formatDeliveryDay(deliveryDayOf(order))}
-            </span>
-          </p>
+          <Badge
+            className={cn(
+              "shrink-0 gap-1.5 px-3 py-1 text-sm",
+              ORDER_STATUS_STYLE[order.status],
+            )}
+          >
+            <span className="size-1.5 rounded-full bg-current" />
+            {ORDER_STATUS_LABEL[order.status]}
+          </Badge>
         </div>
-        {/* The order's state is read at a glance from here, so it is sized
-            like a headline rather than a list chip. */}
-        <Badge
-          className={cn(
-            "px-4 py-1.5 text-sm md:text-base",
-            ORDER_STATUS_STYLE[order.status],
-          )}
-        >
-          {ORDER_STATUS_LABEL[order.status]}
-        </Badge>
+        {/* Хоёр огноо шошготой, зэрэгцээ — нэг урт мөрөнд « · »-ээр
+            нийлж мобайлд тасарч байсныг засав. */}
+        <dl className="bg-card grid grid-cols-2 gap-4 rounded-2xl px-4 py-3 text-sm md:inline-grid md:gap-12 md:px-5">
+          <div className="space-y-0.5">
+            <dt className="text-muted-foreground text-xs">Захиалсан</dt>
+            <dd className="tabular-nums">{orderedAt(order.created_at)}</dd>
+          </div>
+          <div className="space-y-0.5">
+            <dt className="text-muted-foreground text-xs">Хүргэх өдөр</dt>
+            <dd className="font-semibold">
+              {formatDeliveryDay(deliveryDayOf(order))}
+            </dd>
+          </div>
+        </dl>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card>
-            <CardContent className="[&>div:nth-child(even)]:bg-secondary/60 p-0">
+            <CardContent className="[&>div:nth-child(even)]:bg-secondary/60 overflow-hidden rounded-[inherit] p-0">
               {/* Дараалал: дан (ml ↑) → нэмэлт → багц (ml ↑) → бэлэг
                   (`buildOrderLines`, хэрэглэгчийн хуудастай ижил). Бэлэн
                   багцын гишүүд эвхмэл — админ бүрэлдэхүүнийг нь мэднэ;
@@ -184,18 +199,20 @@ export default async function AdminOrderDetail({
                         <>
                           {/* Савлагч декант биш, бэлэн бараа гэдгийг шууд
                               харна (0146). */}
-                          <Badge variant="outline" className="mr-2">
+                          {orderLineTitle(l.item)} × {l.item.qty}
+                          <Badge variant="secondary" className="ml-2">
                             Нэмэлт
                           </Badge>
-                          {orderLineTitle(l.item)} × {l.item.qty}
                         </>
                       ) : (
                         <>
                           {l.item.brand} {orderLineTitle(l.item)}
                           {/* Аль саванд цутгах вэ — савны тоон нөөц (0146). */}
-                          {l.item.vial_id && vials.get(l.item.vial_id)
-                            ? ` · ${vialLabel(vials.get(l.item.vial_id)!)}`
-                            : ""}{" "}
+                          {suffix(
+                            l.item.vial_id && vials.get(l.item.vial_id)
+                              ? vialLabel(vials.get(l.item.vial_id)!)
+                              : null,
+                          )}{" "}
                           × {l.item.qty}
                         </>
                       )}
@@ -459,7 +476,7 @@ function BundleMembers({
         return (
           <li key={m.id}>
             {m.brand} {orderLineTitle(m)}
-            {vial ? ` · ${vialLabel(vial)}` : ""} × {m.qty}
+            {suffix(vial ? vialLabel(vial) : null)} × {m.qty}
           </li>
         );
       })}
@@ -468,6 +485,11 @@ function BundleMembers({
 }
 
 /** Мөрийн дугаар — «1. Creed Aventus · 5ml × 1». */
+/** « · Хар сав» — хоосон бол юу ч нэмэхгүй. */
+function suffix(label: string | null): string {
+  return label ? ` · ${label}` : "";
+}
+
 function LineNo({ n }: { n: number }) {
   return (
     <span className="text-muted-foreground mr-1.5 tabular-nums">{n}.</span>
