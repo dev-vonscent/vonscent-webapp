@@ -155,7 +155,7 @@ export default async function AdminOrderDetail({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card>
-            <CardContent className="[&>div:nth-child(even)]:bg-secondary/60 p-0">
+            <CardContent className="[&>div:nth-child(even)]:bg-secondary/60 overflow-hidden rounded-[inherit] p-0">
               {/* Дараалал: дан (ml ↑) → нэмэлт → багц (ml ↑) → бэлэг
                   (`buildOrderLines`, хэрэглэгчийн хуудастай ижил). Бэлэн
                   багцын гишүүд эвхмэл — админ бүрэлдэхүүнийг нь мэднэ;
@@ -199,18 +199,20 @@ export default async function AdminOrderDetail({
                         <>
                           {/* Савлагч декант биш, бэлэн бараа гэдгийг шууд
                               харна (0146). */}
-                          <Badge variant="outline" className="mr-2">
+                          {orderLineTitle(l.item)} × {l.item.qty}
+                          <Badge variant="secondary" className="ml-2">
                             Нэмэлт
                           </Badge>
-                          {orderLineTitle(l.item)} × {l.item.qty}
                         </>
                       ) : (
                         <>
                           {l.item.brand} {orderLineTitle(l.item)}
                           {/* Аль саванд цутгах вэ — савны тоон нөөц (0146). */}
-                          {l.item.vial_id && vials.get(l.item.vial_id)
-                            ? ` · ${vialLabel(vials.get(l.item.vial_id)!)}`
-                            : ""}{" "}
+                          {suffix(
+                            l.item.vial_id && vials.get(l.item.vial_id)
+                              ? vialLabel(vials.get(l.item.vial_id)!)
+                              : null,
+                          )}{" "}
                           × {l.item.qty}
                         </>
                       )}
@@ -474,7 +476,7 @@ function BundleMembers({
         return (
           <li key={m.id}>
             {m.brand} {orderLineTitle(m)}
-            {vial ? ` · ${vialLabel(vial)}` : ""} × {m.qty}
+            {suffix(vial ? vialLabel(vial) : null)} × {m.qty}
           </li>
         );
       })}
@@ -483,6 +485,11 @@ function BundleMembers({
 }
 
 /** Мөрийн дугаар — «1. Creed Aventus · 5ml × 1». */
+/** « · Хар сав» — хоосон бол юу ч нэмэхгүй. */
+function suffix(label: string | null): string {
+  return label ? ` · ${label}` : "";
+}
+
 function LineNo({ n }: { n: number }) {
   return (
     <span className="text-muted-foreground mr-1.5 tabular-nums">{n}.</span>
