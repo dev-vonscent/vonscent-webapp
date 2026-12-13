@@ -14,6 +14,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { adminFetch, mutateJson } from "@/features/admin/lib/mutate";
 import { currentBottleStyle } from "@/features/admin/lib/bottle";
 import { BottleStylePicker } from "./bottle-style-picker";
+import { VialSection, type VialChoice } from "./vial-section";
+import { useFeatureFlag } from "@/components/feature-flags";
+import type { Gender } from "@/db/types";
 import { BOTTLE_STYLE_LABEL, type BottleStyle } from "@/lib/constants";
 import { toast } from "@/lib/toast";
 import { IMAGE_ACCEPT } from "@/lib/storage/limits";
@@ -78,6 +81,8 @@ export function ProductImageStudio({
   initialStatus = "none",
   initialError = null,
   aiEnabled,
+  initialVialStyle = null,
+  gender,
   onImagesChange,
   onReferenceChange,
 }: {
@@ -89,10 +94,15 @@ export function ProductImageStudio({
   initialError?: string | null;
   /** `isImageGenConfigured` — server-only env, so the page passes it in. */
   aiEnabled: boolean;
+  /** `products.vial_style` (0145); null = хүйсээр. Зөвхөн засах хуудсанд. */
+  initialVialStyle?: BottleStyle | null;
+  /** Хадгалагдсан хүйс — «хүйсээр» сонголтын өнгийг харуулна. */
+  gender?: Gender;
   onImagesChange?: (images: GalleryImage[]) => void;
   onReferenceChange?: (url: string | null) => void;
 }) {
   const persisted = Boolean(productId);
+  const vialsOn = useFeatureFlag("vial_inventory");
 
   const gallery = useProductGallery({
     productId,
@@ -278,6 +288,19 @@ export function ProductImageStudio({
 
   async function changeBottle(style: BottleStyle | null) {
     if (!productId || bottleBusy || style === bottle) return;
+    await putBottle({ style }, () =>
+      style
+        ? `Савны зураг «${BOTTLE_STYLE_LABEL[style]}» боллоо.`
+        : "Савны зураг хасагдлаа.",
+    );
+  }
+
+  /** Нэг хүсэлт: цутгах сав + галерейн савны зураг (туг vial_inventory). */
+  async function putBottle(
+    body: { style: BottleStyle | null } | { vial: VialChoice; gallery: boolean },
+    success: () => string,
+  ): Promise<boolean> {
+    if (!productId || bottleBusy) return false;
     setBottleBusy(true);
     setNote(null);
     const res = await adminFetch(
@@ -285,20 +308,17 @@ export function ProductImageStudio({
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ style }),
+        body: JSON.stringify(body),
       },
     );
     if (res.ok) {
       await refreshGallery();
-      toast.success(
-        style
-          ? `Савны зураг «${BOTTLE_STYLE_LABEL[style]}» боллоо.`
-          : "Савны зураг хасагдлаа.",
-      );
+      toast.success(success());
     } else {
-      setNote(`Савны зураг солигдсонгүй: ${res.error}`);
+      setNote(`Сав солигдсонгүй: ${res.error}`);
     }
     setBottleBusy(false);
+    return res.ok;
   }
 
   async function generate(kind: "cutout" | "notes") {
@@ -364,8 +384,18 @@ export function ProductImageStudio({
           <GalleryGrid g={gallery} />
         </section>
 
-        {/* Савны зураг — үүсгэх үед сонгосныг засах хуудсанд солино. */}
-        {persisted && (
+        {/* Сав — туг нээлттэй бол цутгах сав ба галерейн зураг нэг сонголт;
+            хаалттай бол зөвхөн галерейн зураг (үүсгэх үед сонгосныг солино). */}
+        {persisted && vialsOn && gender && (
+          <VialSection
+            initialVial={initialVialStyle}
+            gender={gender}
+            galleryStyle={bottle}
+            busy={bottleBusy}
+            onSave={putBottle}
+          />
+        )}
+        {persisted && !vialsOn && (
           <section className="space-y-3">
             <div className="space-y-1">
               <h3 className="text-sm font-medium">Савны зураг</h3>
