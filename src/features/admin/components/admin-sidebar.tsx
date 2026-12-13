@@ -11,6 +11,7 @@ import {
   BellRing,
   BarChart3,
   Boxes,
+  Calculator,
   ChevronDown,
   Crown,
   Disc3,
@@ -119,6 +120,13 @@ const GROUPS: NavGroup[] = [
       },
       { href: "/admin/customers", label: "Хэрэглэгч", icon: Users },
       { href: "/admin/reports", label: "Тайлан", icon: BarChart3 },
+      // Ашиг-алдагдлын тайлан, зардал, өртөг (0218).
+      {
+        href: "/admin/finance",
+        label: "Санхүү",
+        icon: Calculator,
+        flag: "finance_report",
+      },
     ],
   },
   {

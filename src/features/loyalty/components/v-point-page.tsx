@@ -118,7 +118,7 @@ export function VPointPage() {
                 +{formatNumber(pending)}
                 <VPointMark className="ml-0.5" /> түгжээтэй
               </span>{" "}
-              — захиалга хүргэгдсэний дараа нээгдэнэ.
+              — удахгүй нээгдэнэ.
             </p>
           </div>
         )}
@@ -215,7 +215,7 @@ function EarnOpportunities({
           icon={ShoppingBag}
           title="Захиалга хийх"
           reward={`${orderRate}%`}
-          description={`Төлсөн дүнгийн ${orderRate}% нь оноо болж, захиалга хүргэгдмэгц нээгдэнэ.`}
+          description={`Төлсөн дүнгийн ${orderRate}% нь оноо болж, төлбөр баталгаажмагц шууд ашиглах боломжтой.`}
           hint={
             next && toNext > 0
               ? `${formatPrice(toNext)}-ийн худалдан авалт нэмбэл ${next.label} түвшинд ${next.rate}% болно.`
@@ -234,7 +234,7 @@ function EarnOpportunities({
             reward={`+${formatNumber(reviewPoints)}`}
             description={
               moderationOn
-                ? "Худалдаж авсан үнэртэндээ 100+ тэмдэгттэй сэтгэгдэл бичээрэй — батлагдмагц олгоно."
+                ? "Худалдаж авсан үнэртэндээ 50+ тэмдэгттэй сэтгэгдэл бичээрэй — батлагдмагц олгоно."
                 : "Худалдаж авсан үнэртэн бүрдээ сэтгэгдэл бичээрэй."
             }
           />

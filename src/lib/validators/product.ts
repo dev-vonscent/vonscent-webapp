@@ -1,6 +1,17 @@
 import { z } from "zod";
+
+/**
+ * Үнэрийн тархалт (0224) — метрийн тоо эсвэл муж: «1», «0.5», «1–2», «1-2».
+ * Нэгж «м»-ийг дэлгүүр өөрөө залгана, тиймээс энд бичигдэхгүй.
+ */
+export const PROJECTION_INPUT_RE = /^[0-9.,\-– ]*$/;
+const projection = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(PROJECTION_INPUT_RE, "Зөвхөн тоо бичнэ үү (ж: 1–2)");
 import {
-  BOTTLE_STYLES,
+  ASSIGNABLE_BOTTLE_STYLES,
   COMING_SOON_NOTE_MAX,
   CONCENTRATION_CODE_MAX,
   PRODUCT_STATUSES,
@@ -125,6 +136,8 @@ export const productInputSchema = z.object({
    * харагдахгүй, тиймээс «мэдэгдэхгүй» гэсэн утга зохиох шаардлагагүй.
    */
   longevity: z.string().trim().max(60).default(""),
+  /** Үнэрийн тархалт (0224) — метрээр чөлөөт текст, хоосон бол харагдахгүй. */
+  projection: projection.default(""),
   // Families are admin-managed slugs (scent_families table), so they are
   // validated against the live taxonomy in the route, not by a closed enum.
   scentFamilies: z.array(z.string().min(1)).default([]),
@@ -148,8 +161,8 @@ export const productInputSchema = z.object({
   referenceUrl: z.string().url().max(2048).nullable().default(null),
   /** Enqueue a generation on save. Needs `referenceUrl` to do anything (§2). */
   generateImage: z.boolean().default(false),
-  /** Галерейд нэмэх савны зураг (constants `BOTTLE_STYLES`); null = нэмэхгүй. */
-  bottleStyle: z.enum(BOTTLE_STYLES).nullable().default(null),
+  /** Галерейд нэмэх савны зураг (constants `ASSIGNABLE_BOTTLE_STYLES`); null = нэмэхгүй. */
+  bottleStyle: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable().default(null),
   originCountry: z.string().optional(),
   releaseYear: z.number().int().nullable().optional(),
   onHandMl: z.number().int().nonnegative(),
@@ -183,6 +196,7 @@ export const productEditSchema = z.object({
     .optional(),
   sillage: z.enum(["light", "medium", "strong"]).optional(),
   longevity: z.string().trim().max(60).optional(),
+  projection: projection.optional(),
   scentFamilies: z.array(z.string().min(1)).optional(),
   seasons: seasonList.optional(),
   notesTop: z.array(z.string()).optional(),
@@ -209,7 +223,7 @@ export const productEditSchema = z.object({
    * Декант цутгах савны өнгө (0145). null = хүйсээр. Савны тоон нөөц
    * (vial_inventory) нээлттэй үед хэмжээ зарагдах эсэхийг шийднэ.
    */
-  vialStyle: z.enum(BOTTLE_STYLES).nullable().optional(),
+  vialStyle: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable().optional(),
 });
 
 export type ProductEditInput = z.infer<typeof productEditSchema>;

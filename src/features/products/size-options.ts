@@ -21,16 +21,24 @@ export interface SizeOption {
   /** Карт дээрх хэмжээ: «5ml», багцад «5ml ×4». */
   label: string;
   /**
-   * Цацалтын тооны ОРОНД гарах төлөв («Дууссан», «Түр байхгүй»,
-   * «Зарахгүй»). null бол зарагдаж байна → `sprays`.
+   * Цацалтын тооны ОРОНД гарах төлөв. Нэг стандарт: зарагдахгүй бүх хэмжээ
+   * (дууссан, сав түр байхгүй, админ хаасан) → «Дууссан». null бол
+   * зарагдаж байна → `sprays`.
    */
   note: string | null;
   /**
-   * Дарж сонгож болох уу. Дууссан / савгүй хэмжээ СОНГОГДОНО (task 4 — үнэ
-   * нь дээр харагдана, товч идэвхгүй); зөвхөн админы хаасан / бүрэн бус
-   * хэмжээ сонгогдохгүй.
+   * Дарж сонгож болох уу. Зарагдахгүй хэмжээ ч СОНГОГДОНО (үнэ нь дээр
+   * харагдана, захиалах / сагслах товч идэвхгүй). Зөвхөн үнэ нь
+   * тодорхойгүй хэмжээ (үнэгүй хаасан хэмжээ, гишүүнд байхгүй багцын
+   * хэмжээ) сонгогдохгүй.
    */
   selectable: boolean;
+  /**
+   * Админ гараар хаасан (барааны «Зарна» авсан, багцын 0220). Харагдах
+   * байдал нь «Дууссан»-тай ижил; зөвхөн 1ml-ийн үнийн харьцуулалтаас
+   * (`isCheapestPerMl`) хасахад хэрэглэнэ.
+   */
+  disabled?: boolean;
   /** Өнөөдөр худалдан авч болох уу. */
   buyable: boolean;
   /**
@@ -47,6 +55,12 @@ export interface SizeOption {
   /** Нийт ml (усанд = `ml`, багцад `ml × гишүүдийн тоо`). */
   totalMl: number;
 }
+
+/**
+ * Зарагдахгүй хэмжээ, барааны нэг стандарт текст — дууссан, сав түр
+ * байхгүй, админ хаасан бүгд үүгээр (ус, багц, quick-add, checkout).
+ */
+export const SOLD_OUT_NOTE = "Дууссан";
 
 /**
  * «75 цацалт» — ml-ээс (`SPRAYS_PER_ML`). Багцад нийт ml-ийг өгнө
@@ -69,7 +83,7 @@ export function isCheapestPerMl(
   if (!(target.price > 0 && target.totalMl > 0)) return false;
   // a/b ≤ c/d ⇔ a·d ≤ c·b — бутархай үүсгэхгүй.
   return options
-    .filter((o) => o.selectable && o.price > 0 && o.totalMl > 0)
+    .filter((o) => o.selectable && !o.disabled && o.price > 0 && o.totalMl > 0)
     .every((o) => target.price * o.totalMl <= o.price * target.totalMl);
 }
 
@@ -110,8 +124,10 @@ export function sizeHint(
 }
 
 /**
- * Усны хэмжээнүүд → карт. Бүх хэмжээ харагдана (админы хаасан нь
- * «Зарахгүй», сонгогдохгүй) — эгнээнд цоорхой гарахгүй.
+ * Усны хэмжээнүүд → карт. Бүх хэмжээ харагдана — эгнээнд цоорхой гарахгүй.
+ * Зарагдахгүй бүх хэмжээ (дууссан, сав түр байхгүй, админ хаасан) нэг
+ * стандартаар «Дууссан»: сонгогдож, үнэ нь харагдана, товч идэвхгүй.
+ * Үнэгүй хаасан хэмжээ л сонгогдохгүй (харуулах үнэ байхгүй).
  */
 export function productSizeOptions(
   variants: readonly Pick<
@@ -129,17 +145,11 @@ export function productSizeOptions(
     id: v.id,
     ml: v.ml,
     label: `${v.ml}ml`,
-    note: !v.isActive
-      ? "Зарахгүй"
-      : v.sellable
-        ? null
-        : // Савны түгжээ (0095) нь ТҮР зуурынх — үлдэгдэл дуусахаас өөр үг.
-          v.unavailableReason === "bottle"
-          ? "Түр байхгүй"
-          : "Дууссан",
-    selectable: v.isActive,
+    note: v.sellable ? null : SOLD_OUT_NOTE,
+    selectable: v.isActive || v.price > 0,
     buyable: v.sellable,
-    salePct: v.isActive ? salePct(v.basePrice, v.price) : 0,
+    disabled: !v.isActive,
+    salePct: v.isActive || v.price > 0 ? salePct(v.basePrice, v.price) : 0,
     sprays: spraysText(v.ml),
     each: false,
     price: v.price,
@@ -168,6 +178,8 @@ export function defaultSizeId(
     (
       preferred ??
       options.find((o) => o.buyable) ??
+      // Дууссан хэмжээ админы хаасанаас түрүүлнэ.
+      options.find((o) => o.selectable && !o.disabled) ??
       options.find((o) => o.selectable)
     )?.id ?? ""
   );

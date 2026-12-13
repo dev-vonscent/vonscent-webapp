@@ -78,6 +78,8 @@ export interface ProductRow {
   sillage: Sillage;
   /** Үнэр барилт (0083) — админы бичсэн чөлөөт текст, ж: «4-6 цаг». */
   longevity: string | null;
+  /** Үнэрийн тархалт (0224) — админы бичсэн чөлөөт текст, ж: «1–2 м». */
+  projection: string | null;
   scent_families: ScentFamily[];
   origin_country: string | null;
   release_year: number | null;
@@ -247,6 +249,14 @@ export interface OrderRow {
   label_printed_at?: string | null;
   /** Усны шошгыг сүүлд хэвлэсэн цаг — 0202. NULL = хэвлээгүй. */
   perfume_label_printed_at?: string | null;
+  /** Courier-т төлсөн хүргэлтийн зардал (0218). NULL = анхдагч дүн. */
+  delivery_cost?: number | null;
+  /** Төлбөр орох мөчийн материалын зардал (0218). */
+  material_cost?: number | null;
+  /** Буцаалтын хүсэлт ирсэн — түр тэмдэглэгээ (0218). */
+  return_requested_at?: string | null;
+  /** Буруу/дутуу хүргэлтийн дахин хүргэлтийн тоо (0218). */
+  redelivery_count?: number;
   qpay_invoice_id: string | null;
   /**
    * Opaque key for /pay/<token> — 0068. `order_no` is a sequence, so it can
@@ -372,6 +382,8 @@ interface OrderItemBase {
   spin_id?: string | null;
   /** place_order-ийн дараалал (0149). 0149-өөс өмнөх мөрөнд null. */
   line_no?: number | null;
+  /** Төлбөр орох мөчийн барааны өртөг, мөрийн нийт (0218). */
+  cost_amount?: number | null;
 }
 
 /** Нөөцийн төлөв: reserved → committed (хүргэгдэх) | released (0146). */
@@ -819,6 +831,8 @@ export interface ExtraVariantRow {
   image_url: string | null;
   /** Чөлөөт хэмжээ/тохирох тайлбар (0153). */
   size_note: string | null;
+  /** Худалдан авалт бүртгэгдээгүй үеийн нэгжийн өртөг (0218). */
+  unit_cost?: number | null;
 }
 
 export type StockMovementKind =
@@ -860,6 +874,8 @@ export interface VialRow {
   note: string;
   updated_by: string | null;
   updated_at: string;
+  /** Худалдан авалт бүртгэгдээгүй үеийн нэгжийн өртөг (0218). */
+  unit_cost?: number | null;
 }
 
 export interface VialMovementRow {

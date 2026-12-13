@@ -187,6 +187,8 @@ export async function priceCollectionLines(
     if (col.type === "base" && col.collectionId) {
       const info = await getCollectionOrderInfo(col.collectionId);
       if (!info) continue; // base bundle vanished — drop it
+      // Админ энэ хэмжээг гараар хаасан (0220) — үлдэгдэлтэй ч зарахгүй.
+      if (info.disabledMls.includes(col.ml)) continue;
       // The order's member set must BE the collection's roster — otherwise a
       // client could put any product under the collection's discount.
       const roster = new Set(info.memberProductIds);

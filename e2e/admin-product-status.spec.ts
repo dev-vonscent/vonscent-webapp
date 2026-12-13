@@ -20,7 +20,14 @@ test("шинэ барааны төлөв: Нуусан / Тун удахгүй /
   await radio(/Тун удахгүй/).click();
   await expect(radio(/Тун удахгүй/)).toHaveAttribute("aria-checked", "true");
   await expect(page.getByLabel(/Хэзээ ирэх вэ/)).toBeVisible();
-  await expect(page.getByText(/Ус хараахан ирээгүй бол 0/)).toBeVisible();
+  // Үлдэгдлийн зөвлөмж гарчгийн ⓘ tooltip-д — hover хийхэд харагдана.
+  // getByRole нь нуугдсан tooltip-ийг олдоггүй тул CSS-ээр.
+  const tip = page.locator('[role="tooltip"]', {
+    hasText: /Ус хараахан ирээгүй бол 0/,
+  });
+  await expect(tip).toBeHidden();
+  await tip.locator("xpath=..").getByRole("button").hover();
+  await expect(tip).toBeVisible();
 
   await radio(/Нуусан/).click();
   await expect(page.getByLabel(/Хэзээ ирэх вэ/)).toHaveCount(0);

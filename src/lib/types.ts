@@ -51,9 +51,9 @@ export interface Variant {
    */
   sellable: boolean;
   /**
-   * Яагаад авах боломжгүй вэ — UI-ийн текст үүгээр сонгогдоно:
-   * `stock` → «Дууссан», `bottle` → «Түр байхгүй» (сав ирэхээр эргэж ирнэ),
-   * `inactive` → админ зориуд хаасан (ихэвчлэн UI-д огт харуулахгүй).
+   * Яагаад авах боломжгүй вэ. Хэрэглэгчид бүгд нэг стандарт «Дууссан»
+   * (`SOLD_OUT_NOTE`) — шалтгаан нь дотоод логикт (`stock`, сав түр
+   * байхгүй `bottle`, админ хаасан `inactive`).
    */
   unavailableReason: null | "inactive" | "stock" | "bottle";
   /**
@@ -143,6 +143,11 @@ export interface ProductDetail extends ProductListItem {
    * Хоосон бол админ хараахан бичээгүй: дэлгүүр мөрийг огт харуулахгүй.
    */
   longevity: string;
+  /**
+   * Үнэрийн тархалт (projection, 0224) — арьснаас хэр хол мэдрэгдэх; дэлгүүрт
+   * «Үнэр тархах зай». Чөлөөт текст, хоосон бол мөр харагдахгүй.
+   */
+  projection: string;
   /** Four-part description (0022) — any part may be empty. */
   description: string;
   notesDescription: string;

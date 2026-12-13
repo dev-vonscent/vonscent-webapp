@@ -50,11 +50,8 @@ import {
   GENDER_LABEL,
   RELATED_SECTION_ID,
   SEASON_LABEL,
+  SILLAGE_LABEL,
 } from "@/lib/constants";
-import {
-  DeliveryText,
-  ReturnsText,
-} from "@/components/shared/delivery-returns-text";
 
 /**
  * ISR: public data comes from the cookie-less client, so the page is
@@ -278,6 +275,20 @@ export default async function ProductPage({
                   {product.longevity && (
                     <Row label="Үнэр барилт" value={product.longevity} />
                   )}
+                  {/* Тархалт (projection, 0224) — админ тоогоор (метр) бичсэн үед л
+                      гарна. Мөр (sillage, 0078) — quiz-ийн эрчим, бүх бараанд
+                      утгатай тул үргэлж гарна. Шошго нь хэрэглэгчид ойлгомжтой
+                      үг; админд «Үнэрийн тархалт / мөр». */}
+                  {product.projection && (
+                    <Row
+                      label="Үнэр тархах зай"
+                      value={`${product.projection} метр`}
+                    />
+                  )}
+                  <Row
+                    label="Үнэрийн мөр"
+                    value={SILLAGE_LABEL[product.sillage]}
+                  />
                   {product.originCountry && (
                     <Row label="Гарал үүсэл" value={product.originCountry} />
                   )}
@@ -305,18 +316,12 @@ export default async function ProductPage({
               </AccordionContent>
             </AccordionItem>
             {/* Four-part description (0022). Parts the admin left blank are
-                skipped rather than opening onto an empty panel. */}
-            {product.description && (
-              <AccordionItem value="desc">
-                <AccordionTrigger>Дэлгэрэнгүй тайлбар</AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line">
-                  {product.description}
-                </AccordionContent>
-              </AccordionItem>
-            )}
+                skipped rather than opening onto an empty panel.
+                «Дэлгэрэнгүй тайлбар», «Хүргэлт», «Буцаалт» хэсгийг клиентийн
+                хүсэлтээр нуусан (өгөгдөл нь санд хэвээр). */}
             {product.notesDescription && (
               <AccordionItem value="notes-desc">
-                <AccordionTrigger>Үнэрийн нотуудын тайлбар</AccordionTrigger>
+                <AccordionTrigger>Үнэртний тайлбар</AccordionTrigger>
                 <AccordionContent className="whitespace-pre-line">
                   {product.notesDescription}
                 </AccordionContent>
@@ -330,19 +335,6 @@ export default async function ProductPage({
                 </AccordionContent>
               </AccordionItem>
             )}
-            {/* «Хүргэлт» ба «Буцаалт» тусдаа (task 5). */}
-            <AccordionItem value="ship">
-              <AccordionTrigger>Хүргэлт</AccordionTrigger>
-              <AccordionContent>
-                <DeliveryText />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="returns">
-              <AccordionTrigger>Буцаалт</AccordionTrigger>
-              <AccordionContent>
-                <ReturnsText />
-              </AccordionContent>
-            </AccordionItem>
           </Accordion>
         </div>
       </div>

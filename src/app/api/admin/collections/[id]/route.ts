@@ -35,6 +35,7 @@ export async function PATCH(
   if (input.usageDescription !== undefined)
     patch.usage_description = input.usageDescription;
   if (input.discountPct !== undefined) patch.discount_pct = input.discountPct;
+  if (input.disabledMls !== undefined) patch.disabled_mls = input.disabledMls;
   if (input.imageUrl !== undefined) patch.image_url = input.imageUrl;
   if (input.bottleStyle !== undefined) patch.bottle_style = input.bottleStyle;
   if (input.isActive !== undefined) patch.is_active = input.isActive;

@@ -1,4 +1,8 @@
-import { spraysText, type SizeOption } from "@/features/products/size-options";
+import {
+  SOLD_OUT_NOTE,
+  spraysText,
+  type SizeOption,
+} from "@/features/products/size-options";
 import { bundleSaleEndsAt } from "./pricing";
 import type { CollectionCardData, CollectionPriceAtMl } from "./types";
 
@@ -6,10 +10,11 @@ import type { CollectionCardData, CollectionPriceAtMl } from "./types";
  * Бэлэн багцын хэмжээнүүд → нэгдсэн хэмжээ сонгогчийн карт (task 15).
  * Карт дээр «5ml ×4» + нийт «300 цацалт» (ml × гишүүдийн тоо).
  *
- * - Бүх гишүүнд энэ хэмжээ БАЙГАА ч аль нэг нь дууссан → «Дууссан», СОНГОГДОНО
- *   (task 4 — үнэ нь бүрэн, дээр харагдана; товч идэвхгүй).
- * - Аль нэг гишүүнд энэ хэмжээ огт байхгүй (зарахгүй) → «Байхгүй»,
- *   сонгогдохгүй: үнэ нь дутуу нийлбэр болох тул харуулах ёсгүй.
+ * Зарагдахгүй бүх хэмжээ нэг стандартаар «Дууссан» (дан бараатай ижил):
+ * - Гишүүн дууссан, эсвэл админ багцын хэмжээг хаасан (0220) → СОНГОГДОНО,
+ *   үнэ нь дээр харагдана, товч идэвхгүй.
+ * - Аль нэг гишүүнд энэ хэмжээ огт байхгүй → сонгогдохгүй: үнэ нь дутуу
+ *   нийлбэр болох тул харуулах ёсгүй.
  * - Хямдралын тэмдэг (2.6): тухайн хэмжээний хувь (`nominalDiscountPct`) —
  *   суурь багцын хувь ч (клиентийн засвар 2026-11-21 сл.7: энгийн
  *   хямдралын үед ч хэмжээ бүрт), арга хэмжээний үед event-ийн хувь.
@@ -25,9 +30,10 @@ export function bundleSizeOptions(
       id: String(p.ml),
       ml: p.ml,
       label: `${p.ml}ml ×${count}`,
-      note: p.available ? null : complete ? "Дууссан" : "Байхгүй",
+      note: p.available ? null : SOLD_OUT_NOTE,
       selectable: p.available || complete,
       buyable: p.available,
+      disabled: p.disabled === true,
       // Үнийн хэсэгтэй ижил: админы амласан хувь (event үед event-ийн).
       salePct: p.price < p.memberSum ? p.nominalDiscountPct : 0,
       sprays: spraysText(p.ml * Math.max(count, 1)),

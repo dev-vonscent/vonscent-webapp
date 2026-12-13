@@ -74,9 +74,9 @@ describe("CollectionDetail size buttons", () => {
     expect(tenMl.textContent).not.toMatch(/₮/);
   });
 
-  it("size missing from a member is not selectable («Байхгүй»)", async () => {
+  it("size missing from a member is «Дууссан» but not selectable (no price)", async () => {
     render(<CollectionDetail collection={collection(PRICES)} />);
-    const twenty = screen.getByRole("radio", { name: "20ml ×4 — Байхгүй" });
+    const twenty = screen.getByRole("radio", { name: "20ml ×4 — Дууссан" });
     expect(twenty.getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(twenty);
     expect(twenty.getAttribute("aria-checked")).toBe("false");

@@ -27,10 +27,8 @@ import { trackAddToCart } from "@/lib/analytics";
 import type { ProductDetail } from "@/lib/types";
 
 export function ProductPurchase({ product }: { product: ProductDetail }) {
-  // Худалдаж болох хэмжээнүүд — сонголт, «хамгийн ашигтай», үнийн тооцоо
-  // бүгд эднээс уншина.
-  const activeVariants = product.variants.filter((v) => v.isActive);
-  // Хэмжээний картууд (task 15) — бүх хэмжээ, «Зарахгүй» нь сонгогдохгүй.
+  // Хэмжээний картууд (task 15) — бүх хэмжээ; зарагдахгүй нь «Дууссан»,
+  // сонгогдож үнэ нь харагдана, товч идэвхгүй.
   const sizeOptions = productSizeOptions(product.variants);
   // Сонгож болох ч худалдан авах боломжгүй хэмжээ байгаа эсэх (task 4).
   const hasUnbuyable =
@@ -78,14 +76,13 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
   const cartItems = useCart((s) => s.items);
   const cartCollections = useCart((s) => s.collections);
 
-  const selected = activeVariants.find((v) => v.id === variantId) ?? null;
+  // Админы хаасан хэмжээ ч сонгогдоно (үнэ харагдана) — `sellable` нь
+  // false тул товч идэвхгүй.
+  const selected = product.variants.find((v) => v.id === variantId) ?? null;
   const unitPrice = selected?.price ?? 0;
   const soldOut = product.soldOut;
   // The whole product may still be sellable while this particular size is not.
   const selectedOut = !soldOut && selected != null && !selected.sellable;
-  // Савны түгжээ (0095) нь түр зуурынх — «дууссан» гэхээс өөр үг хэрэгтэй.
-  const selectedBottleLocked =
-    selected != null && selected.unavailableReason === "bottle";
   /** Энэ хэмжээгээр өнөөдөр авч болох ДЭЭД тоо ширхэг. */
   const maxQty = maxUnits({
     ml: selected?.ml ?? 0,
@@ -216,10 +213,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
             data-testid="size-out-note"
             className="text-muted-foreground min-h-8 text-xs sm:min-h-4"
           >
-            {selectedOut &&
-              (selectedBottleLocked
-                ? "Энэ хэмжээний сав түр дууссан байна. Өөр хэмжээ сонгоно уу."
-                : "Энэ хэмжээ түр дууссан байна. Өөр хэмжээ сонгоно уу.")}
+            {selectedOut && "Энэ хэмжээ дууссан байна. Өөр хэмжээ сонгоно уу."}
           </p>
         )}
         {!soldOut && selected?.sellable && maxQty < 1 && (
@@ -267,13 +261,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
             disabled={buyDisabled}
             onClick={onBuyNow}
           >
-            {soldOut
-              ? "Дууссан"
-              : selectedOut
-                ? selectedBottleLocked
-                  ? "Түр байхгүй"
-                  : "Дууссан"
-                : "Шууд захиалах"}
+            {soldOut ? "Дууссан" : selectedOut ? "Дууссан" : "Шууд захиалах"}
           </Button>
         </div>
 

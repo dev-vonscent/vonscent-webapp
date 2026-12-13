@@ -1,12 +1,7 @@
 "use client";
 
-import { defaultVialStyle } from "@/lib/vials";
 import { useFeatureFlag } from "@/components/feature-flags";
-import {
-  BOTTLE_STYLES,
-  BOTTLE_STYLE_LABEL,
-  type BottleStyle,
-} from "@/lib/constants";
+import type { BottleStyle } from "@/lib/constants";
 import type { Gender } from "@/db/types";
 import * as React from "react";
 import { InfoTip } from "@/components/shared/info-tip";
@@ -16,6 +11,8 @@ import { Minus, PackageCheck, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Field } from "@/components/ui/field";
+import { TipLabel } from "./tip-label";
+import { MeterInput } from "./meter-input";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { preventEnterSubmit } from "@/features/admin/lib/form-keys";
 import { Button } from "@/components/ui/button";
@@ -38,9 +35,8 @@ import {
   SEASON_LABEL,
   SILLAGES,
   SILLAGE_LABEL,
-  SILLAGE_HINT,
 } from "@/lib/constants";
-import type { ProductStatus, Sillage } from "@/lib/constants";
+import type { ProductStatus } from "@/lib/constants";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { toast } from "@/lib/toast";
 import {
@@ -94,13 +90,11 @@ export function ProductEditForm({
   aiEnabled?: boolean;
   /** Хадгалсан нотуудаас англи нэргүй нь (0102) — зураг үүсгэхэд хэрэгтэй. */
   untranslatedNotes?: string[];
-  /** Цутгах сав (0145); null = хүйсээр. */
+  /** Цутгах сав (0145); null = хүйсээр. Зургийн хэсгийн «Сав»-д сонгоно. */
   vialStyle?: BottleStyle | null;
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  // «Цутгах сав» — савны тоон нөөц (vial_inventory) нээлттэй үед л.
-  const vialsOn = useFeatureFlag("vial_inventory");
   // «Нот шалгах» (толь + ойролцоо нэр) нь нотын толь (0208) дээр тулгуурлана.
   const noteImagesOn = useFeatureFlag("note_images");
   const [noteCheckSignal, setNoteCheckSignal] = React.useState(0);
@@ -126,6 +120,7 @@ export function ProductEditForm({
     concentration: product.concentration,
     sillage: product.sillage as string,
     longevity: product.longevity,
+    projection: product.projection,
     description: product.description,
     notesDescription: product.notesDescription,
     usageDescription: product.usageDescription,
@@ -136,7 +131,6 @@ export function ProductEditForm({
     releaseYear: product.releaseYear ? String(product.releaseYear) : "",
     bottlePrice: String(product.bottlePrice),
     lowStockMl: String(product.lowStockMl),
-    vialStyle: vialStyle ?? "auto",
   });
   const [scentFamilies, rawToggleFamily] = useToggleList(product.scentFamilies);
   const [seasons, rawToggleSeason] = useToggleList(product.seasons, {
@@ -251,16 +245,8 @@ export function ProductEditForm({
             gender: form.gender,
             concentration: form.concentration,
             sillage: form.sillage,
-            // Талбар харагдаагүй (туг хаалттай) бол хадгалсан өнгийг хөндөхгүй.
-            ...(vialsOn
-              ? {
-                  vialStyle:
-                    form.vialStyle === "auto"
-                      ? null
-                      : (form.vialStyle as BottleStyle),
-                }
-              : {}),
             longevity: form.longevity,
+            projection: form.projection,
             scentFamilies,
             seasons,
             description: form.description,
@@ -400,6 +386,8 @@ export function ProductEditForm({
         initialStatus={product.imageStatus}
         initialError={product.imageError}
         aiEnabled={aiEnabled}
+        initialVialStyle={vialStyle}
+        gender={product.gender as Gender}
       />
 
       <Card>
@@ -448,41 +436,7 @@ export function ProductEditForm({
                 onChange={(v) => set("concentration", v)}
               />
             </Field>
-            {vialsOn && (
-              <Field
-                label="Цутгах сав"
-                hint="Декантыг аль өнгийн саванд цутгах вэ. Савны тоон нөөц энэ өнгөөр хасагдана."
-              >
-                <Select
-                  value={form.vialStyle}
-                  onValueChange={(v) => set("vialStyle", v)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">
-                      Хүйсээр (
-                      {
-                        BOTTLE_STYLE_LABEL[
-                          defaultVialStyle(form.gender as Gender)
-                        ]
-                      }
-                      )
-                    </SelectItem>
-                    {BOTTLE_STYLES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {BOTTLE_STYLE_LABEL[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-            <Field
-              label="Үнэртэх зай"
-              hint={SILLAGE_HINT[form.sillage as Sillage]}
-            >
+            <Field label="Үнэрийн мөр">
               <Select
                 value={form.sillage}
                 onValueChange={(v) => set("sillage", v)}
@@ -503,14 +457,31 @@ export function ProductEditForm({
                 өөр асуулт тул зэрэгцүүлж тавьсан. Барилт нь хаалттай
                 жагсаалтгүй — админ барааны бодит тайланг уншаад өөрөө бичнэ. */}
             <Field
-              label="Үнэр барилт"
-              hint="Ж: «4-6 цаг», «8+ цаг», «өдөржин». Хоосон орхивол дэлгүүрт харагдахгүй."
+              label={
+                <TipLabel tip="Ж: «4-6 цаг», «8+ цаг», «өдөржин». Хоосон орхивол дэлгүүрт харагдахгүй.">
+                  Үнэр барилт
+                </TipLabel>
+              }
             >
               <Input
                 value={form.longevity}
                 maxLength={60}
                 placeholder="4-6 цаг"
                 onChange={(e) => set("longevity", e.target.value)}
+              />
+            </Field>
+            {/* Үнэрийн тархалт (0224) — зөвхөн тоо (метр), «м»-ийг MeterInput харуулна.
+                Хоосон бол дэлгүүрийн «Барааны мэдээлэл»-д мөр гарахгүй. */}
+            <Field
+              label={
+                <TipLabel tip="Арьснаас хэр хол мэдрэгдэх вэ — метрээр, зөвхөн тоо. Ж: 1–2, 0.5. Хоосон орхивол дэлгүүрт харагдахгүй.">
+                  Үнэрийн тархалт
+                </TipLabel>
+              }
+            >
+              <MeterInput
+                value={form.projection}
+                onChange={(v) => set("projection", v)}
               />
             </Field>
             <Field label="Гаргасан он">

@@ -28,7 +28,11 @@ import {
   filterCatalogCollections,
   sortCatalogCollections,
 } from "./catalog-filter";
-import { discountRange, priceWithBundleEvent } from "./pricing";
+import {
+  discountRange,
+  markDisabledMls,
+  priceWithBundleEvent,
+} from "./pricing";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getLiveSaleEvents } from "@/features/sale-events/api";
 import { topUpRandom } from "@/features/products/rail";
@@ -74,13 +78,16 @@ interface DbCollection {
     discount_pct: number | string | null;
     price: number | null;
   }[];
+  /** Гараар хаасан хэмжээнүүд (0220). Хуучин сан / seed-д байхгүй байж болно. */
+  disabled_mls?: number[] | null;
   collection_tags?: { tags: { kind: TagKind } | null }[];
 }
 
 const SELECT = `
   id, slug, type, user_id, name, gender, description, usage_description,
   rating_avg, rating_count, discount_pct, image_url, bottle_style, is_active,
-  is_featured, created_at, collection_items ( product_id, sort_order ),
+  is_featured, created_at, disabled_mls,
+  collection_items ( product_id, sort_order ),
   collection_ml_discounts ( ml, discount_pct, price ),
   collection_tags ( tags ( kind ) )
 `;
@@ -160,13 +167,18 @@ function build(
   const mlDiscounts = toMlDiscounts(row);
   // 16.7: LIVE арга хэмжээний хувь суурь хувийг ОРЛОНО (greatest) — туг
   // хаалттай / event-гүй бол `event` null → өмнөх шигээ.
-  const { prices, event: liveEvent } = priceWithBundleEvent(
+  const priced = priceWithBundleEvent(
     members,
     discountPct,
     mlDiscounts,
     settings.roundTo,
     event,
   );
+  // Админы хаасан хэмжээ (0220): үнэ нь харагдахгүй, худалдан авах боломжгүй.
+  const prices = markDisabledMls(priced.prices, row.disabled_mls);
+  // Event-ийн тэмдэг зөвхөн зарагдах хэмжээний хэмнэлтээр.
+  const liveEvent =
+    priced.event && prices.some((p) => p.eventSaving) ? priced.event : null;
   const availableMls = complete
     ? prices.filter((p) => p.available).map((p) => p.ml)
     : [];
@@ -187,7 +199,10 @@ function build(
     ratingCount: row.rating_count ?? 0,
     discountPct,
     mlDiscounts,
-    discountRange: discountRange(prices, availableMls),
+    discountRange: discountRange(
+      prices.filter((p) => !p.disabled),
+      availableMls,
+    ),
     tags: (row.collection_tags ?? [])
       .map((t) => t.tags?.kind)
       .filter((k): k is TagKind => Boolean(k)),
@@ -558,6 +573,8 @@ export async function getCollectionOrderInfo(id: string): Promise<{
   mlDiscounts: Record<number, number>;
   /** Product ids of the collection's roster — the order must match it. */
   memberProductIds: string[];
+  /** Админы хаасан хэмжээнүүд (0220) — эдгээрээр захиалга авахгүй. */
+  disabledMls: number[];
   /** LIVE арга хэмжээ (16.7) — захиалгын мөчөөр, кэшгүй. Туг хаалттай → null. */
   event: CollectionEvent | null;
 } | null> {
@@ -567,7 +584,7 @@ export async function getCollectionOrderInfo(id: string): Promise<{
   const { data } = await supabase
     .from("collections")
     .select(
-      "name, discount_pct, collection_items ( product_id ), collection_ml_discounts ( ml, discount_pct )",
+      "name, discount_pct, disabled_mls, collection_items ( product_id ), collection_ml_discounts ( ml, discount_pct )",
     )
     .eq("id", id)
     .eq("is_active", true)
@@ -576,6 +593,7 @@ export async function getCollectionOrderInfo(id: string): Promise<{
   const row = data as {
     name: string;
     discount_pct: number;
+    disabled_mls: number[] | null;
     collection_items: { product_id: string }[] | null;
     collection_ml_discounts:
       | {
@@ -593,6 +611,7 @@ export async function getCollectionOrderInfo(id: string): Promise<{
     discountPct: Number(row.discount_pct),
     mlDiscounts,
     memberProductIds: (row.collection_items ?? []).map((i) => i.product_id),
+    disabledMls: row.disabled_mls ?? [],
     event: await getLiveBundleEventFresh(id),
   };
 }

@@ -74,8 +74,8 @@ export function QuickAdd({
     };
   }, [open, detail, product.slug, product.cardPrice?.ml]);
 
-  const activeVariants = detail?.variants.filter((v) => v.isActive) ?? [];
-  const selected = activeVariants.find((v) => v.id === variantId) ?? null;
+  // Админы хаасан хэмжээ ч сонгогдоно (үнэ харагдана, товч идэвхгүй).
+  const selected = detail?.variants.find((v) => v.id === variantId) ?? null;
   const soldOut = detail?.soldOut ?? false;
   /**
    * Энэ хэмжээгээр авч болох дээд тоо — сагсанд аль хэдийн орсон ml-ийг
@@ -257,11 +257,7 @@ export function QuickAdd({
             ) : soldOut ? (
               "Дууссан"
             ) : selected && !selected.sellable ? (
-              selected.unavailableReason === "bottle" ? (
-                "Түр байхгүй"
-              ) : (
-                "Дууссан"
-              )
+              "Дууссан"
             ) : (
               <AddToCartLabel
                 qty={qty}

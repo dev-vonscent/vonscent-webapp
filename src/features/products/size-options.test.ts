@@ -105,11 +105,29 @@ describe("size options (task 15, 4, 2.6)", () => {
         unavailableReason: "inactive",
       }),
     ]);
+    // Нэг стандарт: зарагдахгүй бүх шалтгаан «Дууссан», сонгогдоно.
     expect(opts.map((o) => [o.note, o.selectable, o.buyable])).toEqual([
       [null, true, true],
       ["Дууссан", true, false],
-      ["Түр байхгүй", true, false],
-      ["Зарахгүй", false, false],
+      ["Дууссан", true, false],
+      ["Дууссан", true, false],
+    ]);
+  });
+
+  it("үнэгүй хаасан хэмжээ «Дууссан» ч сонгогдохгүй (харуулах үнэгүй)", () => {
+    const [opt] = productSizeOptions([
+      v(20, {
+        isActive: false,
+        price: 0,
+        basePrice: 0,
+        sellable: false,
+        unavailableReason: "inactive",
+      }),
+    ]);
+    expect([opt.note, opt.selectable, opt.buyable]).toEqual([
+      "Дууссан",
+      false,
+      false,
     ]);
   });
 
@@ -174,6 +192,49 @@ describe("size options (task 15, 4, 2.6)", () => {
     expect(sizeHint(opts, opts[1])?.text).toBe(
       "Халаасанд багтах, авч явахад тохиромжтой",
     );
+  });
+
+  it("багцын хэмжээ: хаасан (0220) ба дууссан → «Дууссан», сонгогдоно; гишүүнд байхгүй → сонгогдохгүй", () => {
+    const row = { variantId: "x", price: 1, inStock: true };
+    const members = ["a", "b"].map((id) => ({
+      productId: id,
+      variantByMl:
+        id === "a" ? { 2: row, 5: row, 10: row } : { 2: row, 5: row },
+    }));
+    const price = (ml: number, over = {}) => ({
+      ml,
+      price: ml * 1000,
+      memberSum: ml * 1000,
+      discountPct: 0,
+      nominalDiscountPct: 0,
+      saved: 0,
+      available: true,
+      ...over,
+    });
+    const [two, five, ten] = bundleSizeOptions({
+      members,
+      prices: [
+        price(2, { available: false }),
+        price(5, { available: false, disabled: true }),
+        price(10, { available: false }),
+      ],
+    } as unknown as Parameters<typeof bundleSizeOptions>[0]);
+    expect(two).toMatchObject({
+      note: "Дууссан",
+      selectable: true,
+      buyable: false,
+    });
+    expect(five).toMatchObject({
+      note: "Дууссан",
+      selectable: true,
+      buyable: false,
+      disabled: true,
+    });
+    expect(ten).toMatchObject({
+      note: "Дууссан",
+      selectable: false,
+      buyable: false,
+    });
   });
 
   it("quick-add: картын үнийн хэмжээ (2.5) анхдагч, зарагдахгүй бол ердийн дүрэм", () => {

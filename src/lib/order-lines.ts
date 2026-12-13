@@ -50,12 +50,13 @@ export function orderLineTitle(
     : `${line.product_name} · ${variant}`;
 }
 
-/** Цутгах савны шошго админд: `Хар сав`, 2ml-д `2ml сав`. */
+/**
+ * Цутгах савны шошго админд: `Хар сав`. Загваргүй сав (2ml) нь мөрийн ml-ээс
+ * өөр мэдээлэлгүй («2ml · 2ml сав» давхардана) тул `null`.
+ */
 export function vialLabel(vial: {
   style: BottleStyle | null;
   ml: number;
-}): string {
-  return vial.style
-    ? BOTTLE_STYLE_LABEL[vial.style]
-    : `${formatMl(vial.ml)} сав`;
+}): string | null {
+  return vial.style ? BOTTLE_STYLE_LABEL[vial.style] : null;
 }

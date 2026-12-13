@@ -91,6 +91,7 @@ export async function POST(req: Request) {
     // Хоосон текст = «бичээгүй». Хоосон мөр хадгалвал дэлгүүр хоосон мөр
     // харуулах эрсдэлтэй тул null болгож нэгтгэнэ (0083).
     longevity: input.longevity || null,
+    projection: input.projection || null,
     origin_country: input.originCountry ?? null,
     release_year: input.releaseYear ?? null,
     bottle_price: input.bottlePrice,

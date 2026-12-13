@@ -148,10 +148,16 @@ describe("productInputSchema.bottleStyle", () => {
     if (res.success) expect(res.data.bottleStyle).toBeNull();
   });
 
-  it.each(["black", "pink", "silver"])("%s савыг хүлээн авна", (style) => {
+  it.each(["black", "pink"])("%s савыг хүлээн авна", (style) => {
     const res = productInputSchema.safeParse({ ...base, bottleStyle: style });
     expect(res.success).toBe(true);
     if (res.success) expect(res.data.bottleStyle).toBe(style);
+  });
+
+  it("мөнгөлөг савыг татгалзана — зөвхөн нэмэлт бараагаар зарагдана", () => {
+    expect(
+      productInputSchema.safeParse({ ...base, bottleStyle: "silver" }).success,
+    ).toBe(false);
   });
 
   it("жагсаалтад байхгүй савыг татгалзана", () => {
@@ -220,5 +226,21 @@ describe("барааны төлөв (0125)", () => {
     const res = productEditSchema.safeParse({ name: "X" });
     expect(res.success && res.data.status).toBeUndefined();
     expect(res.success && res.data.comingSoonNote).toBeUndefined();
+  });
+});
+
+describe("productEditSchema — үнэрийн тархалт (0224)", () => {
+  it("тоо, муж хүлээн авна — «м»-ийг дэлгүүр залгана", () => {
+    for (const v of ["1", "0.5", "1–2", "1-2", ""]) {
+      expect(productEditSchema.safeParse({ projection: v }).success).toBe(true);
+    }
+  });
+
+  it("нэгж, үг бичвэл татгалзана", () => {
+    for (const v of ["1 м", "ойрхон", "2m"]) {
+      expect(productEditSchema.safeParse({ projection: v }).success).toBe(
+        false,
+      );
+    }
   });
 });

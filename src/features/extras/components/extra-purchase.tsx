@@ -21,7 +21,10 @@ const QTY_MAX = 99;
 
 /**
  * Нэмэлт барааны «Захиалах / Сагсанд нэмэх» (extras-shop-plan §9, §18.5).
- * Хувилбар бүр өөрийн үлдэгдэлтэй; дууссан нь идэвхгүй, «Дууссан».
+ * Хувилбар бүр өөрийн үлдэгдэлтэй. Дууссан (эсвэл сав нь түр хаагдсан)
+ * хувилбар үнэртэнтэй нэг стандартаар «Дууссан»: СОНГОГДОЖ үнэ нь дээр
+ * харагдана, захиалах / сагслах товч идэвхгүй. Админы засах хуудсанд
+ * хаасан хувилбар энд огт ирдэггүй (`extra_detail` шүүнэ).
  * Грамын сав: хэмжээ → өнгө → тоо. Үлдэгдэлтэй шил ганц ширхэг — тоо
  * сонгох хэсэггүй. Анхааруулга (шприц, үлдэгдэлтэй шил) товчны дээр.
  */
@@ -163,17 +166,15 @@ export function ExtraPurchase({
                 <button
                   key={v.id}
                   type="button"
-                  disabled={!ok}
                   onClick={() => select(v.id)}
-                  aria-pressed={ok ? active : undefined}
-                  aria-label={ok ? v.label : `${v.label} — үлдэгдэлгүй`}
+                  aria-pressed={active}
+                  aria-label={ok ? v.label : `${v.label} — Дууссан`}
                   className={cn(
                     "flex min-h-11 flex-col items-center justify-center rounded-lg p-2 text-center transition-colors",
-                    !ok
-                      ? "bg-secondary/50 text-muted-foreground cursor-not-allowed opacity-50"
-                      : active
-                        ? "bg-secondary ring-foreground ring-2"
-                        : "bg-secondary hover:bg-accent",
+                    active
+                      ? "bg-secondary ring-foreground ring-2"
+                      : "bg-secondary hover:bg-accent",
+                    !ok && "text-muted-foreground",
                   )}
                 >
                   <span
@@ -342,18 +343,17 @@ function VialPicker({
               <button
                 key={size}
                 type="button"
-                disabled={!ok}
                 onClick={() =>
                   onSelect((inSize.find(sellable) ?? inSize[0])!.id)
                 }
-                aria-pressed={ok ? active : undefined}
+                aria-pressed={active}
+                aria-label={ok ? `${size}ml` : `${size}ml — Дууссан`}
                 className={cn(
                   "min-h-11 rounded-lg text-sm font-semibold tabular-nums transition-colors",
-                  !ok
-                    ? "bg-secondary/50 text-muted-foreground cursor-not-allowed line-through opacity-50"
-                    : active
-                      ? "bg-secondary ring-foreground ring-2"
-                      : "bg-secondary hover:bg-accent",
+                  active
+                    ? "bg-secondary ring-foreground ring-2"
+                    : "bg-secondary hover:bg-accent",
+                  !ok && "text-muted-foreground line-through",
                 )}
               >
                 {size}ml
@@ -383,11 +383,10 @@ function VialPicker({
               <button
                 key={v.id}
                 type="button"
-                disabled={!ok}
                 onClick={() => onSelect(v.id)}
-                aria-pressed={ok ? active : undefined}
-                aria-label={ok ? name : `${name} — дууссан`}
-                className="group flex min-w-14 flex-col items-center gap-1.5 disabled:cursor-not-allowed"
+                aria-pressed={active}
+                aria-label={ok ? name : `${name} — Дууссан`}
+                className="group flex min-w-14 flex-col items-center gap-1.5"
               >
                 <span
                   aria-hidden
@@ -400,7 +399,7 @@ function VialPicker({
                     "ring-offset-background relative size-10 rounded-full shadow-inner ring-offset-2 transition-shadow",
                     active
                       ? "ring-foreground ring-2"
-                      : "ring-foreground/15 group-enabled:group-hover:ring-foreground/40 ring-1",
+                      : "ring-foreground/15 group-hover:ring-foreground/40 ring-1",
                     !ok &&
                       "opacity-40 after:absolute after:inset-x-0 after:top-1/2 after:h-px after:-rotate-45 after:bg-current",
                   )}

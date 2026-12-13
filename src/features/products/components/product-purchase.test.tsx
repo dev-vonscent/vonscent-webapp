@@ -212,7 +212,7 @@ describe("ProductPurchase", () => {
     expect(twenty.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("size-price").textContent).toContain("80,000₮");
     expect(screen.getByTestId("size-out-note").textContent).toContain(
-      "түр дууссан",
+      "дууссан",
     );
     const buy = screen.getByRole("button", { name: "Дууссан" });
     expect((buy as HTMLButtonElement).disabled).toBe(true);
@@ -221,7 +221,7 @@ describe("ProductPurchase", () => {
     expect((cart as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("radiogroup: arrow keys move the selection and skip unsellable-by-admin sizes", async () => {
+  it("radiogroup: arrow keys move the selection; admin-closed size is «Дууссан», selectable, unbuyable", async () => {
     render(
       <ProductPurchase
         product={product([
@@ -244,19 +244,18 @@ describe("ProductPurchase", () => {
     expect(screen.getByRole("radio", { name: "10ml" }).tabIndex).toBe(-1);
     two.focus();
     await userEvent.keyboard("{ArrowRight}");
-    const ten = screen.getByRole("radio", { name: "10ml" });
-    expect(ten.getAttribute("aria-checked")).toBe("true");
-    expect(document.activeElement).toBe(ten);
+    // Админы хаасан хэмжээ ч нэг стандартаар «Дууссан» — сонгогдоно.
+    const five = screen.getByRole("radio", { name: "5ml — Дууссан" });
+    expect(five.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(five);
+    expect(screen.getByTestId("size-price").textContent).toContain("25,000₮");
+    const buy = screen.getByRole("button", { name: "Дууссан" });
+    expect((buy as HTMLButtonElement).disabled).toBe(true);
     await userEvent.keyboard("{End}");
     expect(
       screen.getByRole("radio", { name: "20ml" }).getAttribute("aria-checked"),
     ).toBe("true");
     await userEvent.keyboard("{ArrowRight}");
-    expect(two.getAttribute("aria-checked")).toBe("true");
-    // «Зарахгүй» дээр дарахад сонголт өөрчлөгдөхгүй.
-    await userEvent.click(
-      screen.getByRole("radio", { name: "5ml — Зарахгүй" }),
-    );
     expect(two.getAttribute("aria-checked")).toBe("true");
   });
 

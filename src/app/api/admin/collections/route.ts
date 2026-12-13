@@ -58,6 +58,7 @@ export async function POST(req: Request) {
       description: input.description,
       usage_description: input.usageDescription,
       discount_pct: input.discountPct,
+      disabled_mls: input.disabledMls ?? [],
       image_url: input.imageUrl ?? null,
       bottle_style: input.bottleStyle ?? null,
       is_active: input.isActive,

@@ -30,9 +30,8 @@ export function vialName(v: { style: BottleStyle | null; ml: number }): string {
  * зарагдах эсэхийг шийднэ, энд зөвхөн харуулах.
  */
 export function defaultVialStyle(gender: Gender): BottleStyle {
-  if (gender === "male") return "black";
-  if (gender === "female") return "pink";
-  return "silver";
+  // Unisex нь хар (0219) — мөнгөлөг сав зөвхөн нэмэлт бараагаар зарагдана.
+  return gender === "female" ? "pink" : "black";
 }
 
 /** 1ml, 2ml сав өнгөгүй — `vial_for()`-той ижил дүрэм. */

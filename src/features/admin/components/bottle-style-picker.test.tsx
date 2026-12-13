@@ -16,7 +16,7 @@ function Harness() {
   );
 }
 
-const LABELS = ["Нэмэхгүй", "Хар сав", "Ягаан сав", "Мөнгөлөг сав"];
+const LABELS = ["Нэмэхгүй", "Хар сав", "Ягаан сав"];
 
 /** Сонгогдсон сонголтуудын нэр (accessible name-ээр). */
 function checked() {
@@ -28,10 +28,11 @@ function checked() {
 }
 
 describe("BottleStylePicker", () => {
-  it("«Нэмэхгүй» + 3 савыг харуулж, анхдагчаар юу ч нэмэхгүй", () => {
+  it("«Нэмэхгүй» + 2 савыг (мөнгөлөггүй) харуулж, анхдагчаар юу ч нэмэхгүй", () => {
     render(<Harness />);
     expect(screen.getAllByRole("radio")).toHaveLength(LABELS.length);
     expect(checked()).toEqual(["Нэмэхгүй"]);
+    expect(screen.queryByRole("radio", { name: "Мөнгөлөг сав" })).toBeNull();
   });
 
   it("сав сонгоход зөвхөн тэр нь сонгогдоно", async () => {
@@ -55,7 +56,7 @@ describe("BottleStylePicker", () => {
     const srcs = Array.from(document.querySelectorAll("img")).map((i) =>
       decodeURIComponent(i.getAttribute("src") ?? ""),
     );
-    expect(srcs).toHaveLength(3);
+    expect(srcs).toHaveLength(2);
     expect(srcs.join(" ")).toContain("/bottles/black-bottle.png");
   });
 });

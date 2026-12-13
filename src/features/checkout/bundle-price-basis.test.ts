@@ -41,12 +41,14 @@ vi.mock("@/features/collections/api", () => ({
     discountPct: 10,
     mlDiscounts: {},
     memberProductIds: ["A", "B"],
+    disabledMls: [] as number[],
   })),
 }));
 
 vi.mock("@/features/content/api", () => ({ getShippingSettings: vi.fn() }));
 
 const { priceCollectionLines } = await import("./api");
+const { getCollectionOrderInfo } = await import("@/features/collections/api");
 
 const sum = (lines: { unitPrice: number }[]) =>
   lines.reduce((s, l) => s + l.unitPrice, 0);
@@ -84,5 +86,27 @@ describe("priceCollectionLines — бэлэн ба угсарсан багц (pl
     // Өмнө нь (32,000 + 60,000) × 0.9 = 82,800 болдог байв.
     expect(sum(lines)).toBe(90000);
     expect(lines.map((l) => l.unitPrice)).toEqual([36000, 54000]);
+  });
+
+  it("админ хаасан хэмжээ (0220): бэлэн багц тэр хэмжээгээр үнэлэгдэхгүй", async () => {
+    vi.mocked(getCollectionOrderInfo).mockResolvedValueOnce({
+      name: "Бэлэн багц",
+      discountPct: 10,
+      mlDiscounts: {},
+      memberProductIds: ["A", "B"],
+      disabledMls: [5],
+      event: null,
+    });
+    const { lines, pricedBundles } = await priceCollectionLines([
+      {
+        collectionId: "c1",
+        type: "base",
+        ml: 5,
+        qty: 1,
+        memberVariantIds: ["va", "vb"],
+      },
+    ]);
+    expect(lines).toEqual([]);
+    expect(pricedBundles).toBe(0);
   });
 });

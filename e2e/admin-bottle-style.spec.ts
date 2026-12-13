@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Админ → Шинэ бараа: галерейд нэмэх савны зургийг 3 сонголтоос гараар
+ * Админ → Шинэ бараа: галерейд нэмэх савны зургийг 2 сонголтоос (хар, ягаан) гараар
  * сонгоно (хүйсээс автоматаар сонгодоггүй). Demo горим админы хэсгийг
  * нээлттэй үлдээдэг (admin.spec.ts).
  */
@@ -17,12 +17,15 @@ test("шинэ бараанд савны зургийг сонгоно", async (
   // Анхдагчаар нэмэхгүй.
   await expect(radio("Нэмэхгүй")).toHaveAttribute("aria-checked", "true");
 
-  await radio("Мөнгөлөг сав").click();
-  await expect(radio("Мөнгөлөг сав")).toHaveAttribute("aria-checked", "true");
+  // Мөнгөлөг сав зөвхөн нэмэлт бараагаар зарагдана (0219).
+  await expect(radio("Мөнгөлөг сав")).toHaveCount(0);
+
+  await radio("Ягаан сав").click();
+  await expect(radio("Ягаан сав")).toHaveAttribute("aria-checked", "true");
   await expect(radio("Нэмэхгүй")).toHaveAttribute("aria-checked", "false");
 
   // Урьдчилан харах зураг public/bottles-оос ачаалагдана.
-  const img = radio("Мөнгөлөг сав").locator("img");
+  const img = radio("Ягаан сав").locator("img");
   await expect(img).toHaveJSProperty("complete", true);
   expect(
     await img.evaluate((el: HTMLImageElement) => el.naturalWidth),

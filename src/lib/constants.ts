@@ -254,6 +254,19 @@ export const REFUND_FEE_PCT = 1;
 export const QPAY_FEE_PCT = 1;
 
 /**
+ * Санхүүгийн тайлан v2 (0218, туг `finance_report`) — цалин = Орлогын энэ %
+ * (+ гараар оруулсан туслах ажилтны цалин). Клиент «Тайлан 11.11», слайд 5.
+ */
+export const FINANCE_SALARY_PCT = 12;
+
+/**
+ * Захиалга бүрийн courier-т төлөх хүргэлтийн зардал, ₮ — `orders.delivery_cost`
+ * хоосон үед. Орон нутгийн дайвар г.м. ялгаатай бол админ захиалга дээр
+ * засна (клиентийн шийдвэр 2026-12-13).
+ */
+export const FINANCE_DELIVERY_COST_DEFAULT = 8000;
+
+/**
  * Доод хязгаар (ml) — шинэ бараа энэ утгаас эхэлнэ.
  *
  * Боломжит үлдэгдэл нь энэ тооноос доош ороход бараа «Бага» болж, хяналтын
@@ -331,6 +344,20 @@ export const GENDER_LABEL: Record<Gender, string> = {
  */
 export const BOTTLE_STYLES = ["black", "pink", "silver"] as const;
 export type BottleStyle = (typeof BOTTLE_STYLES)[number];
+
+/**
+ * Админ бараа/багцад онооход сонгож болох савны өнгө. Мөнгөлөг сав нь зөвхөн
+ * нэмэлт бараагаар (extras) зарагдана — үнэртэн цутгахад unisex ч хар саванд
+ * орно (0219). `BOTTLE_STYLES` нь хуучин өгөгдөл, extras-д мөнгөлөгийг агуулсаар.
+ */
+export const ASSIGNABLE_BOTTLE_STYLES = ["black", "pink"] as const;
+export type AssignableBottleStyle = (typeof ASSIGNABLE_BOTTLE_STYLES)[number];
+
+export function isAssignableBottleStyle(
+  s: string | null | undefined,
+): s is AssignableBottleStyle {
+  return (ASSIGNABLE_BOTTLE_STYLES as readonly string[]).includes(s ?? "");
+}
 
 export const BOTTLE_STYLE_LABEL: Record<BottleStyle, string> = {
   black: "Хар сав",
@@ -536,23 +563,16 @@ export const SEASON_LABEL: Record<Season, string> = {
 };
 
 /**
- * Үнэрийн хүч (0078) — quiz-ийн эрчмийн тэнхлэг. Тайлбарууд нь «Алийг нь
- * илүүд үзэх вэ?» асуултын хариултуудтай нэг мөр байх ёстой: админ бөглөхдөө
- * хэрэглэгчийн сонголттой ижил шалгуур барина.
+ * Үнэрийн мөр / sillage (0078) — quiz-ийн эрчмийн тэнхлэг бөгөөд барааны
+ * хуудсанд «Үнэрийн мөр» гэж харагдана. Админ Бага/Дунд/Их-ээс сонгоно.
  */
 export const SILLAGES = ["light", "medium", "strong"] as const;
 export type Sillage = (typeof SILLAGES)[number];
 
 export const SILLAGE_LABEL: Record<Sillage, string> = {
-  light: "Сул",
-  medium: "Дундаж",
-  strong: "Хүчтэй",
-};
-
-export const SILLAGE_HINT: Record<Sillage, string> = {
-  light: "Ойртоход л мэдрэгдэнэ",
-  medium: "Хажуугаар зөрөхөд мэдрэгдэнэ",
-  strong: "Өрөөнд орж ирэхэд анзаарагдана",
+  light: "Бага",
+  medium: "Дунд",
+  strong: "Их",
 };
 
 export const ROLES = [
@@ -630,7 +650,7 @@ export const REVIEW_BODY_MAX = 200;
  * тооцохгүйгээр доод тал нь хэдэн тэмдэгт. DB trigger
  * (`reviews_moderation_guard`) ижил тоог барина.
  */
-export const REVIEW_MODERATED_BODY_MIN = 100;
+export const REVIEW_MODERATED_BODY_MIN = 50;
 /** Хяналттай сэтгэгдлийн дээд урт — DB check `reviews_body_len` (0162). */
 export const REVIEW_MODERATED_BODY_MAX = 1000;
 
@@ -893,7 +913,7 @@ export const FEATURE_FLAGS = {
   review_moderation: {
     label: "Сэтгэгдлийн хяналт",
     description:
-      "Сэтгэгдэл админ батласны дараа нийтлэгдэж, оноо батлах үед олгогдоно: 100+ тэмдэгт, худалдаж авсан ус, бүрэн бүртгэл, засах/устгах боломжгүй; «Миний захиалга»-ын төлөв, админ /admin/reviews (/api/admin/reviews), нүүрний сонгосон сэтгэгдэл, /api/reviews/eligibility, moderation guard trigger ба award_review_points (0162).",
+      "Сэтгэгдэл админ батласны дараа нийтлэгдэж, оноо батлах үед олгогдоно: 50+ тэмдэгт, худалдаж авсан ус, бүрэн бүртгэл, засах/устгах боломжгүй; «Миний захиалга»-ын төлөв, админ /admin/reviews (/api/admin/reviews), нүүрний сонгосон сэтгэгдэл, /api/reviews/eligibility, moderation guard trigger ба award_review_points (0162).",
   },
   profile_info: {
     label: "Миний мэдээлэл",
@@ -969,6 +989,11 @@ export const FEATURE_FLAGS = {
     label: "Маркетинг SMS (WeSend харилцагч)",
     description:
       "Баталгаажсан утастай хэрэглэгчийг WeSend-ийн харилцагчийн жагсаалтад синк хийнэ (бүртгэл, утас солих, хориглох үед; external_id = user id) — клиент WeSend-ийн dashboard-аас сурталчилгаа илгээнэ (WeSend 09:00–21:00-д л явуулна). Профайл дээр «Урамшууллын SMS» унтраалт (купон дуусах SMS-ийг ч зогсооно) → /api/account/sms-marketing, profiles.sms_marketing_opt_out_at (0214) → WeSend marketing.sms=false. Одоогийн хэрэглэгчдийг scripts/wesend-sync-contacts.ts-ээр нэг удаа оруулна. Хаалттай үед синк хийхгүй, route 404, юу ч бичигдэхгүй.",
+  },
+  finance_report: {
+    label: "Санхүүгийн тайлан (ашиг-алдагдал)",
+    description:
+      "Клиентийн «Тайлан 11.11»: Админ → Санхүү (/admin/finance) — сарын Борлуулалт → Орлого → Ашиг → Цэвэр/Боломжит ашиг, барааны зардал зарагдсан ml-ийн хөдөлгөөнт дундаж өртгөөр, материал (уут, хаяг, лац, сав), маркетинг (V point олгосон − зарцуулсан, купон, шагнал), цалин 12%, гараар оруулах зардал (сурталчилгаа, software, цалин), барааны ашгийн хүснэгт; /admin/finance/costs — материалын нөөц ба үнэ, сав/нэмэлт барааны өртөг, үнэртний тооллого (/api/admin/finance/*); захиалгын «Санхүү» хэсэг — хүргэлтийн зардал, буцаалтын хүсэлт, дахин хүргэлт (/api/admin/orders/[id]/finance). Төлбөр орох мөчийн өртөг, материалын snapshot ба материалын нөөцийн хөдөлгөөн (orders_finance trigger, 0218). Хаалттай үед хуудас, route 404, trigger юу ч бичихгүй; нөөц нөхөхөд 1ml-ийн дундаж өртөг (inventory.avg_cost_ml) тугаас үл хамааран шинэчлэгдэнэ. Нээхээс өмнө: материалын тоо, үнэртний тооллого.",
   },
   sms_coupon_expiry: {
     label: "Купон дуусах SMS сануулга",

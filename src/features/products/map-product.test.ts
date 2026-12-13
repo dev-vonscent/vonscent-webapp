@@ -195,3 +195,15 @@ describe("mapProduct — SQL-ийн variant_price (0181, plan §5.2)", () => {
     expect(p.startingBasePrice).toBe(30000);
   });
 });
+
+describe("mapProduct — үнэрийн тархалт (0224)", () => {
+  it("багана байхгүй эсвэл null бол хоосон (дэлгүүрт мөр гарахгүй)", () => {
+    const p = mapProduct(row());
+    expect(p.projection).toBe("");
+  });
+
+  it("админы бичсэн текстийг trim хийж дамжуулна", () => {
+    const p = mapProduct(row({ projection: "1–2 м " }));
+    expect(p.projection).toBe("1–2 м");
+  });
+});

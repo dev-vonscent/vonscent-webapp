@@ -66,9 +66,14 @@ export function CollectionSaleBadge({
  * «5%» / «5–10%» / «~10%». `prices` байхгүй бол null (`discountRange` руу).
  */
 function baseSalePct(c: {
-  prices?: readonly { nominalDiscountPct?: number; available: boolean }[];
+  prices?: readonly {
+    nominalDiscountPct?: number;
+    available: boolean;
+    disabled?: boolean;
+  }[];
 }): string | null {
-  const rows = c.prices ?? [];
+  // Админы хаасан хэмжээ (0220) «дууссан» үеийн нөөцөд ч орохгүй.
+  const rows = (c.prices ?? []).filter((p) => !p.disabled);
   const sell = rows.filter((p) => p.available);
   const use = sell.length ? sell : rows;
   if (!use.length) return null;

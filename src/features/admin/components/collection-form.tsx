@@ -219,6 +219,13 @@ export function CollectionForm({
     return seed;
   });
 
+  /** Гараар хаасан хэмжээнүүд (0220) — «Зарна»-г авсан мөр. */
+  const [disabledMls, setDisabledMls] = React.useState<number[]>(() =>
+    (collection?.disabled_mls ?? []).filter((ml) =>
+      (BUNDLE_ML_SIZES as readonly number[]).includes(ml),
+    ),
+  );
+
   const [customTags, toggleCustomTag] = useToggleList(
     (collection?.collection_custom_tags ?? [])
       .map((t) => t.custom_tags?.slug)
@@ -353,6 +360,7 @@ export function CollectionForm({
             price: null,
           }),
         ),
+        disabledMls,
         imageUrl: form.imageUrl || null,
         bottleStyle: form.bottleStyle,
         isActive: form.isActive,
@@ -596,6 +604,9 @@ export function CollectionForm({
                   <th scope="col" className="px-3 py-2 font-medium">
                     Багцын үнэ
                   </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Зарна
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -648,6 +659,19 @@ export function CollectionForm({
                         "—"
                       )}
                     </td>
+                    <td className="px-3 py-2">
+                      <Checkbox
+                        aria-label={`${r.ml}ml-ийг зарна`}
+                        checked={!disabledMls.includes(r.ml)}
+                        onCheckedChange={(c) =>
+                          setDisabledMls((d) =>
+                            c
+                              ? d.filter((ml) => ml !== r.ml)
+                              : [...d, r.ml].sort((a, b) => a - b),
+                          )
+                        }
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -659,7 +683,8 @@ export function CollectionForm({
             өөрчлөгдөхгүй; үндсэн үнэ эсвэл хувь өөрчлөгдвөл шинэчлэгдэнэ.
             Хэмжээний хувийг хоосон орхивол үндсэн хямдрал үйлчилнэ, 0 бичвэл
             тухайн хэмжээ хямдралгүй. «—» гэдэг нь тухайн хэмжээгээр аль нэг
-            үнэртэн зарагддаггүй гэсэн үг.
+            үнэртэн зарагддаггүй гэсэн үг. «Зарна»-г авбал үлдэгдэлтэй ч багц
+            тэр хэмжээгээр зарагдахгүй («Зарахгүй» гэж харагдана).
           </p>
         </CardContent>
       </Card>
