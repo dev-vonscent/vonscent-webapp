@@ -21,7 +21,7 @@ import type { Collection, CollectionCardData } from "./types";
  * - Хайлт: багцын нэр, гишүүдийн нэр, брэнд.
  * - Арга хэмжээ (`?event=`): тэр LIVE арга хэмжээнд орсон бэлэн багц (16.7);
  *   туг хаалттай бол `event` байхгүй → багц гарахгүй (өмнөх зан төлөв).
- * Дууссан багц ч усны адил гарна («Түр байхгүй»), эрэмбэд ард нь.
+ * Дууссан багц ч усны адил гарна («Дууссан»), эрэмбэд ард нь.
  */
 export function filterCatalogCollections(
   all: readonly Collection[],
@@ -82,7 +82,7 @@ export function catalogPrice(c: CollectionCardData): number {
 /**
  * Каталогийн эрэмбийг (`sortProducts`-ийн толь) багцад хэрэглэнэ. Үнэ/нэрийн
  * эрэмбээс бусдад дууссан нь ард — эдгээрт багц эхний мөрүүдэд холилддог
- * (`mixCatalog`) тул «Түр байхгүй» багц жагсаалтын оройд гарах ёсгүй.
+ * (`mixCatalog`) тул «Дууссан» багц жагсаалтын оройд гарах ёсгүй.
  */
 export function sortCatalogCollections(
   cs: readonly Collection[],

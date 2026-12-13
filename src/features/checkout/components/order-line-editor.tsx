@@ -17,6 +17,7 @@ import {
 } from "@/features/cart/store";
 import { cartMlFor } from "@/features/cart/budget";
 import { maxUnits } from "@/features/products/sellable";
+import { SOLD_OUT_NOTE } from "@/features/products/size-options";
 import type { BundleSizeQuote } from "@/features/checkout/api";
 import type { ProductDetail } from "@/lib/types";
 
@@ -25,7 +26,7 @@ interface SizeOption {
   ml: number;
   price: number;
   available: boolean;
-  /** Байхгүй үеийн тайлбар («Байхгүй» / «Түр байхгүй»). */
+  /** Зарагдахгүй үеийн тайлбар — нэг стандарт «Дууссан» (`SOLD_OUT_NOTE`). */
   note: string;
 }
 
@@ -578,7 +579,7 @@ async function loadItem(productId: string): Promise<Loaded> {
         ml: v.ml,
         price: v.price,
         available: v.sellable,
-        note: v.unavailableReason === "bottle" ? "Түр байхгүй" : "Байхгүй",
+        note: SOLD_OUT_NOTE,
       };
     });
   return {
@@ -612,7 +613,7 @@ async function loadCollection(
       ml: q.ml,
       price: q.price,
       available: q.available,
-      note: "Байхгүй",
+      note: SOLD_OUT_NOTE,
     })),
     quotes: new Map(data.sizes.map((q) => [q.ml, q])),
     stock: new Map(Object.entries(data.stock)),
