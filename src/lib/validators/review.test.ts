@@ -41,8 +41,8 @@ describe("moderated review validators (0162)", () => {
     expect(countReviewChars("а б\nв\tг ")).toBe(4);
   });
 
-  it("needs 100 non-space characters", () => {
-    const spaced = "аб ".repeat(49); // 98 тэмдэгт + 49 зай
+  it("needs 50 non-space characters (0221)", () => {
+    const spaced = "аб ".repeat(24); // 48 тэмдэгт + 24 зай
     expect(
       moderatedReviewInputSchema.safeParse({
         productId: P,

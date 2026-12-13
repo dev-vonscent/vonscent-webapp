@@ -329,7 +329,7 @@ export function ModeratedReviewForm({
           className="bg-secondary h-1 overflow-hidden rounded-full"
           aria-hidden
         >
-          {/* 100 тэмдэгтэд хүрмэгц мөр ногоон болно — хязгаар биш, босго. */}
+          {/* 50 тэмдэгтэд хүрмэгц мөр ногоон болно — хязгаар биш, босго. */}
           <div
             className={cn(
               "h-full rounded-full transition-[width,background-color] duration-300",
@@ -343,8 +343,8 @@ export function ModeratedReviewForm({
           aria-live="polite"
           className="flex min-h-4 items-center justify-between gap-3 text-xs"
         >
-          {/* Босгонд хүрсний дараа тоо «/100»-гүй — дээд хязгаар мэт
-              харагдвал хэрэглэгч 100-д зогсдог. Урт сэтгэгдэлд урамшуулна. */}
+          {/* Босгонд хүрсний дараа тоо «/50»-гүй — дээд хязгаар мэт
+              харагдвал хэрэглэгч 50-д зогсдог. Урт сэтгэгдэлд урамшуулна. */}
           {enough ? (
             <span className="text-done flex items-center gap-1 font-medium">
               <Check className="size-3.5" />

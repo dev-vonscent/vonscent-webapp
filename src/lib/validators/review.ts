@@ -31,7 +31,7 @@ export const reviewInputSchema = z
 
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 
-/** Зайг тооцохгүй тэмдэгтийн тоо — «100 тэмдэгт» нь үүгээр (0162). */
+/** Зайг тооцохгүй тэмдэгтийн тоо — «50 тэмдэгт» нь үүгээр (0162, 0221). */
 export function countReviewChars(body: string): number {
   return body.replace(/\s/g, "").length;
 }
