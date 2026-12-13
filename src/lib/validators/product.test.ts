@@ -148,10 +148,16 @@ describe("productInputSchema.bottleStyle", () => {
     if (res.success) expect(res.data.bottleStyle).toBeNull();
   });
 
-  it.each(["black", "pink", "silver"])("%s савыг хүлээн авна", (style) => {
+  it.each(["black", "pink"])("%s савыг хүлээн авна", (style) => {
     const res = productInputSchema.safeParse({ ...base, bottleStyle: style });
     expect(res.success).toBe(true);
     if (res.success) expect(res.data.bottleStyle).toBe(style);
+  });
+
+  it("мөнгөлөг савыг татгалзана — зөвхөн нэмэлт бараагаар зарагдана", () => {
+    expect(
+      productInputSchema.safeParse({ ...base, bottleStyle: "silver" }).success,
+    ).toBe(false);
   });
 
   it("жагсаалтад байхгүй савыг татгалзана", () => {

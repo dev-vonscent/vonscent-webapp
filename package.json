@@ -71,6 +71,8 @@
     "db:note-chips-prod": "node --env-file=.env.prod --import tsx scripts/note-chips.ts",
     "db:gen-note-images-dev": "node --env-file=.env.dev --import tsx scripts/gen-note-images.ts",
     "db:gen-note-images-prod": "node --env-file=.env.prod --import tsx scripts/gen-note-images.ts",
+    "db:unisex-black-vial-dev": "node --env-file=.env.dev --import ./scripts/stub-server-only.mjs --import tsx scripts/unisex-black-vial.ts",
+    "db:unisex-black-vial-prod": "node --env-file=.env.prod --import ./scripts/stub-server-only.mjs --import tsx scripts/unisex-black-vial.ts",
     "db:bottle-images-dev": "node --env-file=.env.dev --import tsx scripts/upload-bottle-images.ts",
     "db:bottle-images-prod": "node --env-file=.env.prod --import tsx scripts/upload-bottle-images.ts",
     "db:upload-cutouts-dev": "node --env-file=.env.dev --import tsx scripts/upload-cutouts.ts",

@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { useFeatureFlag } from "@/components/feature-flags";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import {
-  BOTTLE_STYLES,
+  ASSIGNABLE_BOTTLE_STYLES,
   BOTTLE_STYLE_LABEL,
   FEATURED_LIMIT,
   type BottleStyle,
@@ -258,8 +258,8 @@ export function ProductRowActions({
           title="Аль саванд цутгах вэ?"
           description={`${label} · ${stylePick}ml`}
         >
-          <div className="grid gap-2 sm:grid-cols-3">
-            {BOTTLE_STYLES.map((s) => (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {ASSIGNABLE_BOTTLE_STYLES.map((s) => (
               <Button
                 key={s}
                 type="button"

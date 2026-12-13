@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import {
-  BOTTLE_STYLES,
+  ASSIGNABLE_BOTTLE_STYLES,
   BOTTLE_STYLE_LABEL,
   BOTTLE_STYLE_PREVIEW,
   type BottleStyle,
@@ -26,14 +26,14 @@ export function BottleStylePicker({
 }) {
   const options: { value: BottleStyle | null; label: string }[] = [
     { value: null, label: "Нэмэхгүй" },
-    ...BOTTLE_STYLES.map((s) => ({ value: s, label: BOTTLE_STYLE_LABEL[s] })),
+    ...ASSIGNABLE_BOTTLE_STYLES.map((s) => ({ value: s, label: BOTTLE_STYLE_LABEL[s] })),
   ];
 
   return (
     <div
       role="radiogroup"
       aria-label="Савны зураг"
-      className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+      className="grid grid-cols-3 gap-2"
     >
       {options.map((o) => {
         const active = o.value === value;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  BOTTLE_STYLES,
+  ASSIGNABLE_BOTTLE_STYLES,
   COMING_SOON_NOTE_MAX,
   CONCENTRATION_CODE_MAX,
   PRODUCT_STATUSES,
@@ -148,8 +148,8 @@ export const productInputSchema = z.object({
   referenceUrl: z.string().url().max(2048).nullable().default(null),
   /** Enqueue a generation on save. Needs `referenceUrl` to do anything (§2). */
   generateImage: z.boolean().default(false),
-  /** Галерейд нэмэх савны зураг (constants `BOTTLE_STYLES`); null = нэмэхгүй. */
-  bottleStyle: z.enum(BOTTLE_STYLES).nullable().default(null),
+  /** Галерейд нэмэх савны зураг (constants `ASSIGNABLE_BOTTLE_STYLES`); null = нэмэхгүй. */
+  bottleStyle: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable().default(null),
   originCountry: z.string().optional(),
   releaseYear: z.number().int().nullable().optional(),
   onHandMl: z.number().int().nonnegative(),
@@ -209,7 +209,7 @@ export const productEditSchema = z.object({
    * Декант цутгах савны өнгө (0145). null = хүйсээр. Савны тоон нөөц
    * (vial_inventory) нээлттэй үед хэмжээ зарагдах эсэхийг шийднэ.
    */
-  vialStyle: z.enum(BOTTLE_STYLES).nullable().optional(),
+  vialStyle: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable().optional(),
 });
 
 export type ProductEditInput = z.infer<typeof productEditSchema>;

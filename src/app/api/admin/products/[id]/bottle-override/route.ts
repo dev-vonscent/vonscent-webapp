@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { revalidatePublic } from "@/lib/cache";
-import { BOTTLE_STYLES, ML_SIZES } from "@/lib/constants";
+import { ASSIGNABLE_BOTTLE_STYLES, ML_SIZES } from "@/lib/constants";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
@@ -25,7 +25,7 @@ const schema = z.object({
    * Савны тоон горимд (vial_inventory, 0152) заавал: орлох савны өнгө —
    * тэр саванд цутгаж, тэр савны тооноос хасагдана.
    */
-  style: z.enum(BOTTLE_STYLES).nullable().optional(),
+  style: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable().optional(),
 });
 
 export async function PATCH(

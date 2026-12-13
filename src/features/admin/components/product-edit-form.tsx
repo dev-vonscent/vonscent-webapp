@@ -3,8 +3,9 @@
 import { defaultVialStyle } from "@/lib/vials";
 import { useFeatureFlag } from "@/components/feature-flags";
 import {
-  BOTTLE_STYLES,
+  ASSIGNABLE_BOTTLE_STYLES,
   BOTTLE_STYLE_LABEL,
+  isAssignableBottleStyle,
   type BottleStyle,
 } from "@/lib/constants";
 import type { Gender } from "@/db/types";
@@ -136,7 +137,8 @@ export function ProductEditForm({
     releaseYear: product.releaseYear ? String(product.releaseYear) : "",
     bottlePrice: String(product.bottlePrice),
     lowStockMl: String(product.lowStockMl),
-    vialStyle: vialStyle ?? "auto",
+    // Сонгох боломжгүй болсон өнгө (мөнгөлөг) → хүйсээр; хадгалахад цэвэрлэгдэнэ.
+    vialStyle: isAssignableBottleStyle(vialStyle) ? vialStyle : "auto",
   });
   const [scentFamilies, rawToggleFamily] = useToggleList(product.scentFamilies);
   const [seasons, rawToggleSeason] = useToggleList(product.seasons, {
@@ -470,7 +472,7 @@ export function ProductEditForm({
                       }
                       )
                     </SelectItem>
-                    {BOTTLE_STYLES.map((s) => (
+                    {ASSIGNABLE_BOTTLE_STYLES.map((s) => (
                       <SelectItem key={s} value={s}>
                         {BOTTLE_STYLE_LABEL[s]}
                       </SelectItem>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { revalidatePublic } from "@/lib/cache";
-import { BOTTLE_STYLES } from "@/lib/constants";
+import { ASSIGNABLE_BOTTLE_STYLES } from "@/lib/constants";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +11,7 @@ import { replaceBottleImage } from "@/features/admin/bottle-image";
  * Засах хуудаснаас галерейн савны зургийг солих (`style`) эсвэл хасах (null).
  * Үүсгэх үед `bottleStyle`-ээр нэмдэгтэй ижил эх хувиас хуулна.
  */
-const schema = z.object({ style: z.enum(BOTTLE_STYLES).nullable() });
+const schema = z.object({ style: z.enum(ASSIGNABLE_BOTTLE_STYLES).nullable() });
 
 export async function PUT(
   req: Request,
