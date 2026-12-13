@@ -9,10 +9,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import {
-  DeliveryText,
-  ReturnsText,
-} from "@/components/shared/delivery-returns-text";
 import { ReviewSection } from "@/features/reviews/components/review-section";
 import { WishlistButton } from "@/features/wishlist/components/wishlist-button";
 import {
@@ -148,45 +144,19 @@ export default async function CollectionPage({
             price={collection.startingPrice}
           />
 
-          {/* Дан усных шиг accordion (клиент, 2026-09 UG; 0106). Тайлбар нь
-              өмнө нь хэмжээний доор эвхэгддэг догол мөр байсан — одоо
-              «Дэлгэрэнгүй тайлбар». Хоосон хэсэг нээгдэхгүй, харин
-              «Хүргэлт», «Буцаалт» нь бүх барааны нийтлэг текст тул үргэлж. */}
-          <Accordion
-            type="single"
-            collapsible
-            defaultValue={collection.description ? "desc" : undefined}
-          >
-            {collection.description && (
-              <AccordionItem value="desc">
-                <AccordionTrigger>Дэлгэрэнгүй тайлбар</AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line">
-                  {collection.description}
-                </AccordionContent>
-              </AccordionItem>
-            )}
-            {collection.usageDescription && (
+          {/* Дан усных шиг accordion (клиент, 2026-09 UG; 0106).
+              «Дэлгэрэнгүй тайлбар», «Хүргэлт», «Буцаалт» хэсгийг клиентийн
+              хүсэлтээр нуусан (өгөгдөл нь санд хэвээр). */}
+          {collection.usageDescription && (
+            <Accordion type="single" collapsible>
               <AccordionItem value="usage">
                 <AccordionTrigger>Хэрэглэх нөхцөл</AccordionTrigger>
                 <AccordionContent className="whitespace-pre-line">
                   {collection.usageDescription}
                 </AccordionContent>
               </AccordionItem>
-            )}
-            {/* «Хүргэлт» ба «Буцаалт» тусдаа (task 5). */}
-            <AccordionItem value="ship">
-              <AccordionTrigger>Хүргэлт</AccordionTrigger>
-              <AccordionContent>
-                <DeliveryText />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="returns">
-              <AccordionTrigger>Буцаалт</AccordionTrigger>
-              <AccordionContent>
-                <ReturnsText />
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+            </Accordion>
+          )}
         </div>
       </div>
 
