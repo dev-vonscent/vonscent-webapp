@@ -10,8 +10,8 @@
  *   - the customer may cancel / change it until 00:00 on THAT day — i.e. the
  *     window closes when the delivery day begins (client, 2026-09-21), so a
  *     pre-order stays cancellable for as long as it is still waiting;
- *   - at 23:00 the day's deliveries are done (status flips to delivered by
- *     cron — see 0032_order_rules.sql / 0052_order_deliver_on.sql).
+ *   - at 21:00 the day's deliveries are done (status flips to delivered by
+ *     cron — see 0032_order_rules.sql / 0223_auto_deliver_21h.sql).
  *
  * Orders placed before E1 have no stored day, so every function falls back to
  * the old rule (the day after the order was placed) and keeps behaving as it

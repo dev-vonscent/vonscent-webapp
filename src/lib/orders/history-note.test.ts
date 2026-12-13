@@ -17,7 +17,7 @@ describe("customerHistoryNote", () => {
 
   it("дотоод тэмдэглэлийг нууна", () => {
     expect(
-      customerHistoryNote("delivered", "Автоматаар хүргэгдсэн (23:00)"),
+      customerHistoryNote("delivered", "Автоматаар хүргэгдсэн (21:00)"),
     ).toBeNull();
     expect(customerHistoryNote("confirmed", "Хаяг засварласан")).toBeNull();
     expect(
