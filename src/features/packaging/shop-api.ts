@@ -45,9 +45,9 @@ export async function getShopPackagingOptions(): Promise<
       "id, name, description, image_url, price, is_active, visible_from, visible_to, sort, packaging_option_materials(qty, packaging_materials(*))",
     )
     .eq("is_active", true)
-    .order("is_seasonal", { ascending: false })
-    .order("sort")
-    .order("price");
+    // Checkout-д хямдаас үнэтэй рүү.
+    .order("price")
+    .order("name");
   const today = ubToday();
   return ((data as Row[] | null) ?? []).flatMap((r) => {
     const materials = r.packaging_option_materials.flatMap((pm) => {

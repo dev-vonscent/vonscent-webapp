@@ -51,8 +51,8 @@ export async function getPackagingOptions(): Promise<PackagingOption[]> {
       .from("packaging_options")
       .select("*, packaging_option_materials(qty, packaging_materials(*))")
       .order("is_seasonal")
-      .order("sort")
-      .order("created_at", { ascending: false }),
+      .order("price")
+      .order("name"),
     supabase
       .from("order_packaging")
       .select("option_id")
