@@ -76,6 +76,8 @@ interface NavLink {
   badge?: keyof SidebarBadges;
   /** Feature flag хаалттай үед холбоос харагдахгүй (хуудас өөрөө 404). */
   flag?: FeatureFlag;
+  /** Туг нээлттэй үед харагдах өөр нэр. */
+  flagLabel?: { flag: FeatureFlag; label: string };
 }
 
 /**
@@ -146,7 +148,14 @@ const GROUPS: NavGroup[] = [
       { href: "/admin/reservations", label: "Түгжигдсэн мл", icon: Warehouse },
       // Хоосон савны нөөц (0095) — «Түгжигдсэн мл»-ээс ТУСДАА ойлголт:
       // тэр нь захиалгын барьсан шингэн, энэ нь өнгө/хэмжээний хоосон сав.
-      { href: "/admin/bottles", label: "Савны нөөц", icon: FlaskConical },
+      // Туг `packaging_options` (0225) нээлттэй бол боолтын материал нэмэгдэж
+      // «Материалын нөөц» болно — нэг хуудас, нэр нь тугаар.
+      {
+        href: "/admin/bottles",
+        label: "Савны нөөц",
+        flagLabel: { flag: "packaging_options", label: "Материалын нөөц" },
+        icon: FlaskConical,
+      },
       // Бэлгийн хайрцаг, грамын сав, үлдэгдэлтэй шил г.м. (0145).
       {
         href: "/admin/extras",
@@ -468,7 +477,13 @@ export function AdminSidebar() {
     () =>
       GROUPS.map((g) => ({
         ...g,
-        links: g.links.filter((l) => !l.flag || flags.has(l.flag)),
+        links: g.links
+          .filter((l) => !l.flag || flags.has(l.flag))
+          .map((l) =>
+            l.flagLabel && flags.has(l.flagLabel.flag)
+              ? { ...l, label: l.flagLabel.label }
+              : l,
+          ),
       })),
     [flags],
   );

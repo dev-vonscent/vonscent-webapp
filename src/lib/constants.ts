@@ -1005,7 +1005,24 @@ export const FEATURE_FLAGS = {
     description:
       "Админы самбарт WeSend-ийн үлдэгдэл, ойр дуусах кредит, ойрын баярын ×2 үнэ (GET /v1/balance, /v1/pricing — 5 мин кэш) ба манай кодын илгээсэн SMS-ийн энэ сарын тоо, зардал (OTP, купон дуусах SMS). Илгээлт бүрийн кредитийг sms_log-д бичнэ (0216). WeSend-ийн самбараас (bulk) илгээсэн сурталчилгааг API харуулдаггүй тул админ картын «Нэмэх»-ээр гараар оруулна (/api/admin/sms-usage, 0217) — бүх зарлага нэг газар. Хаалттай үед карт харагдахгүй, sms_log-д юу ч бичигдэхгүй.",
   },
+  packaging_options: {
+    label: "Бэлгийн боолтын сонголт (материалын нөөц)",
+    description:
+      "Checkout-ийн бэлгийн боолт нь бараа биш, материалаас бүрдэх боолтын сонголт. Админ → «Материалын нөөц» (/admin/bottles): сав + хайрцаг, боолтын нэмэлт материал, баярын гадуур боолтын нөөц, нэгж өртөг, нэмэгдэх үнэ, нөөц нэмэх/хасах, хөдөлгөөний түүх (/api/admin/packaging/*, 0225). Хаалттай үед хуудас «Савны нөөц» хэвээр, route 404, захиалгын урсгал материалыг уншихгүй.",
+  },
 } as const satisfies Record<string, FeatureFlagMeta>;
+
+/** Боолтын материалын төрөл (0225 `packaging_materials.kind` check-тэй ижил). */
+export const PACKAGING_MATERIAL_KINDS = ["box", "wrap", "seasonal"] as const;
+export type PackagingMaterialKind = (typeof PACKAGING_MATERIAL_KINDS)[number];
+export const PACKAGING_MATERIAL_KIND_LABEL: Record<
+  PackagingMaterialKind,
+  string
+> = {
+  box: "Хайрцаг",
+  wrap: "Боолтын нэмэлт материал",
+  seasonal: "Баярын гадуур боолт",
+};
 
 /**
  * Купон дуусах SMS-ийн нэг cron-д «авах» купоны дээд тоо (0215) — зардлын
