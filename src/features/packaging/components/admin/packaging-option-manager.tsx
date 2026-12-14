@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
+import { TipLabel } from "@/features/admin/components/tip-label";
 import { Input } from "@/components/ui/input";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import {
@@ -98,7 +99,7 @@ export function PackagingOptionManager({
   const sections = [
     {
       title: "Үндсэн боолт",
-      hint: "Жилийн турш санал болгох боолт (босоо цаасан хайрцаг, хатуу дөрвөлжин хайрцаг г.м.).",
+      hint: null,
       rows: options.filter((o) => !o.isSeasonal),
     },
     {
@@ -120,8 +121,9 @@ export function PackagingOptionManager({
       {sections.map((s) => (
         <section key={s.title} className="space-y-2">
           <div>
-            <h2 className="font-medium">{s.title}</h2>
-            <p className="text-muted-foreground text-xs">{s.hint}</p>
+            <h2 className="font-medium">
+              <TipLabel tip={s.hint}>{s.title}</TipLabel>
+            </h2>
           </div>
           <Card>
             <CardContent className="p-0">
@@ -421,15 +423,7 @@ function OptionDialog({
           </div>
         )}
 
-        <Field
-          label="Нэр"
-          hint={
-            isSeasonal
-              ? "Ж: Christmas боолт 2026"
-              : "Ж: Хатуу дөрвөлжин хайрцаг"
-          }
-          error={errors.name}
-        >
+        <Field label="Нэр" error={errors.name}>
           <Input
             value={name}
             maxLength={60}
@@ -444,14 +438,16 @@ function OptionDialog({
             disabled={locked}
             onCheckedChange={(c) => setIsSeasonal(c === true)}
           />
-          Баярын боолт (захиалгад орсны дараа түгжигдэнэ)
+          <TipLabel tip="Захиалгад орсны дараа нэр, үнэ, материал нь түгжигдэнэ. Дараагийн баярт «Хуулбарлах»-аар шинэ хувилбар үүсгэнэ.">
+            Баярын боолт
+          </TipLabel>
         </label>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">Материал</p>
-          <p className="text-muted-foreground text-xs">
-            Сонгогдоход материал бүрийн нөөцөөс заасан тоогоор хасагдана. Ж:
-            Christmas боолт = Хатуу дөрвөлжин хайрцаг ×1 + Christmas уут ×1.
+          <p className="text-sm font-medium">
+            <TipLabel tip="Захиалгад сонгогдоход материал бүрийн нөөцөөс заасан тоогоор хасагдана.">
+              Материал
+            </TipLabel>
           </p>
           <ul className="space-y-2">
             {rows.map((r) => (
@@ -525,8 +521,11 @@ function OptionDialog({
         </div>
 
         <Field
-          label="Зарах үнэ (₮)"
-          hint="Хэрэглэгч энэ боолтыг сонгоход захиалгын дүн дээр нэмэгдэнэ"
+          label={
+            <TipLabel tip="Хэрэглэгч энэ боолтыг сонгоход захиалгын дүн дээр нэмэгдэнэ.">
+              Зарах үнэ (₮)
+            </TipLabel>
+          }
           error={errors.price}
         >
           <Input
@@ -563,7 +562,7 @@ function OptionDialog({
           </div>
         </dl>
 
-        <Field label="Тайлбар" hint="Checkout-д нэрийн доор харагдана">
+        <Field label="Тайлбар">
           <Input
             value={description}
             maxLength={300}
@@ -585,14 +584,10 @@ function OptionDialog({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Харагдах эхлэх өдөр" hint="Хоосон = одооноос">
+          <Field label="Харагдах эхлэх өдөр">
             <DatePicker value={visibleFrom} onChange={setVisibleFrom} />
           </Field>
-          <Field
-            label="Дуусах өдөр"
-            hint="Тэр өдрийн 23:59 хүртэл"
-            error={errors.visibleTo}
-          >
+          <Field label="Дуусах өдөр" error={errors.visibleTo}>
             <DatePicker value={visibleTo} onChange={setVisibleTo} />
           </Field>
         </div>

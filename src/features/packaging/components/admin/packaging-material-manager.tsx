@@ -25,18 +25,12 @@ import {
   type PackagingMaterialKind,
 } from "@/lib/constants";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { TipLabel } from "@/features/admin/components/tip-label";
 import { ubToday } from "@/lib/time";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { purchaseDateBounds, purchaseDateError } from "@/lib/validators/extras";
 import { packagingMaterialStatus, type PackagingMaterial } from "../../types";
-
-const KIND_HINT: Record<PackagingMaterialKind, string> = {
-  box: "Үндсэн хайрцаг — боолтын сонголт бүрийн суурь (босоо цаасан, хатуу дөрвөлжин г.м.).",
-  wrap: "Хайрцгийг чимэх нэмэлт материал (тууз, карт, цаас г.м.).",
-  seasonal:
-    "Баярын үеийн гадуур боолт (Christmas уут, Валентины цаас г.м.). Баяр дуусахад идэвхгүй болгоно.",
-};
 
 const MOVE_LABEL: Record<string, string> = {
   purchase: "Худалдан авсан",
@@ -89,9 +83,6 @@ export function PackagingMaterialManager({
                 <h2 className="font-medium">
                   {PACKAGING_MATERIAL_KIND_LABEL[kind]}
                 </h2>
-                <p className="text-muted-foreground text-xs">
-                  {KIND_HINT[kind]}
-                </p>
               </div>
               <Button
                 type="button"
@@ -281,11 +272,7 @@ function CreateDialog({
         }}
         className="space-y-3"
       >
-        <Field
-          label="Нэр"
-          hint="Ж: Хатуу дөрвөлжин хайрцаг"
-          error={errors.name}
-        >
+        <Field label="Нэр" error={errors.name}>
           <Input
             value={name}
             maxLength={60}
@@ -299,11 +286,7 @@ function CreateDialog({
           <Field label="Нэгж өртөг (₮)" error={errors.unitCost}>
             <MoneyInput value={unitCost} onChange={setUnitCost} />
           </Field>
-          <Field
-            label="Эхний нөөц"
-            hint="Өртөгтэй худалдан авалт болж бичигдэнэ"
-            error={errors.qty}
-          >
+          <Field label="Эхний нөөц" error={errors.qty}>
             <MoneyInput value={qty} onChange={setQty} />
           </Field>
           <Field label="Цөөхөн гэж анхааруулах" error={errors.low}>
@@ -548,8 +531,11 @@ function StockForm({
         </Field>
         {mode === "add" && (
           <Field
-            label="Нэгж авсан үнэ (₮)"
-            hint="Хоосон = өртөггүй нэмэлт"
+            label={
+              <TipLabel tip="Хоосон бол өртөггүй нэмэлт (олдсон, буцаалт) — дундаж өртөг өөрчлөгдөхгүй.">
+                Нэгж авсан үнэ (₮)
+              </TipLabel>
+            }
             error={errors.unitCost}
           >
             <MoneyInput value={unitCost} onChange={setUnitCost} />
@@ -557,11 +543,7 @@ function StockForm({
         )}
       </div>
       {mode === "add" && hasCost && (
-        <Field
-          label="Авсан өдөр"
-          hint="Өмнөх сарын тайлан хаагдсан тул сонгох боломжгүй."
-          error={errors.day}
-        >
+        <Field label="Авсан өдөр" error={errors.day}>
           <DatePicker
             value={day}
             onChange={setDay}
@@ -572,11 +554,6 @@ function StockForm({
       )}
       <Field
         label={mode === "add" ? "Тэмдэглэл" : "Шалтгаан"}
-        hint={
-          mode === "add"
-            ? "Ж: Нийлүүлэгч, ачаа"
-            : "Ж: Гэмтсэн, тооллогоор дутсан"
-        }
         error={errors.note}
       >
         <Input
@@ -587,8 +564,7 @@ function StockForm({
       </Field>
       {mode === "add" && qtyOk && hasCost && isCount(unitCost) && (
         <p className="text-muted-foreground text-xs">
-          Нийт авсан үнэ {formatPrice(q * digits(unitCost))} · нэгж өртөг
-          дунджаар шинэчлэгдэнэ.
+          Нийт авсан үнэ {formatPrice(q * digits(unitCost))}
         </p>
       )}
       {errors.form && (
@@ -674,8 +650,11 @@ function SettingsForm({
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field
-          label="Нэгж өртөг"
-          hint="Худалдан авалтаар дундажлагдана"
+          label={
+            <TipLabel tip="Нөөц нэмэхэд авсан үнээр автоматаар дундажлагдана. Гараар засахаа зөвхөн алдаа гарсан үед.">
+              Нэгж өртөг
+            </TipLabel>
+          }
           error={errors.unitCost}
         >
           <MoneyInput value={unitCost} onChange={setUnitCost} />
