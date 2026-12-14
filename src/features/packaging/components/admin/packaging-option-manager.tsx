@@ -445,7 +445,7 @@ function OptionDialog({
 
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            <TipLabel tip="Захиалгад сонгогдоход материал бүрийн нөөцөөс заасан тоогоор хасагдана.">
+            <TipLabel tip="Нэг боолтод орох материал ба тоо (ширхэг). Захиалгад сонгогдоход нөөцөөс энэ тоогоор хасагдана.">
               Материал
             </TipLabel>
           </p>
@@ -467,21 +467,29 @@ function OptionDialog({
                     )
                   }
                 />
-                <Input
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label="Тоо"
-                  value={r.qty}
-                  disabled={locked}
-                  className="tabular-nums"
-                  onChange={(e) =>
-                    setRows((rs) =>
-                      rs.map((x) =>
-                        x.key === r.key ? { ...x, qty: e.target.value } : x,
-                      ),
-                    )
-                  }
-                />
+                <div className="relative">
+                  <Input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-label="Нэг боолтод орох тоо (ширхэг)"
+                    value={r.qty}
+                    disabled={locked}
+                    className="pr-7 tabular-nums"
+                    onChange={(e) =>
+                      setRows((rs) =>
+                        rs.map((x) =>
+                          x.key === r.key ? { ...x, qty: e.target.value } : x,
+                        ),
+                      )
+                    }
+                  />
+                  <span
+                    aria-hidden
+                    className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm"
+                  >
+                    ш
+                  </span>
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
