@@ -119,7 +119,7 @@ export function PackagingMaterialManager({
                       <span>Нэр</span>
                       <span className="text-right">Боломжтой</span>
                       <span className="text-right">Нэгж өртөг</span>
-                      <span className="text-right">Нэмэгдэх үнэ</span>
+                      <span className="text-right">Санал зарах үнэ</span>
                     </li>
                     {rows.map((m) => (
                       <li key={m.id}>
@@ -308,8 +308,8 @@ function CreateDialog({
             <MoneyInput value={unitCost} onChange={setUnitCost} />
           </Field>
           <Field
-            label="Нэмэгдэх үнэ (₮)"
-            hint="Боолтын сонголтын үнийн санал"
+            label="Санал болгох зарах үнэ (₮)"
+            hint="Боолтын үнийг автоматаар бөглөхөд л хэрэглэгдэнэ"
             error={errors.price}
           >
             <MoneyInput value={price} onChange={setPrice} />
@@ -698,7 +698,7 @@ function SettingsForm({
         >
           <MoneyInput value={unitCost} onChange={setUnitCost} />
         </Field>
-        <Field label="Нэмэгдэх үнэ" error={errors.price}>
+        <Field label="Санал зарах үнэ" error={errors.price}>
           <MoneyInput value={price} onChange={setPrice} />
         </Field>
         <Field label="Анхааруулах" error={errors.low}>

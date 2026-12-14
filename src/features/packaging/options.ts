@@ -41,7 +41,7 @@ export function optionMaterialCost(
   return materials.reduce((s, m) => s + Math.round(m.qty * m.unitCost), 0);
 }
 
-/** Үнийн санал = материалын нэмэгдэх үнэ × тоо. */
+/** Үнийн санал = материалын санал зарах үнэ × тоо. */
 export function optionSuggestedPrice(
   materials: readonly Pick<PackagingOptionMaterial, "qty" | "price">[],
 ): number {

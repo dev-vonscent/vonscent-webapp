@@ -526,8 +526,8 @@ function OptionDialog({
         </div>
 
         <Field
-          label="Нэмэгдэх үнэ (₮)"
-          hint={`Хоосон бол материалын үнийн нийлбэр: ${formatPrice(suggested)}`}
+          label="Зарах үнэ (₮)"
+          hint={`Хэрэглэгч энэ боолтыг сонгоход төлөх үнэ. Хоосон бол материалын санал үнийн нийлбэр: ${formatPrice(suggested)}`}
           error={errors.price}
         >
           <Input
