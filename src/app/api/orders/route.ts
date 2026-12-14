@@ -192,6 +192,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "EXTRAS_DISABLED" }, { status: 409 });
   }
 
+  // Бэлгийн боолт (0227) — туг хаалттай бол SQL ч татгалзана
+  // (PACKAGING_DISABLED), энэ нь route-ийн давхар шалгалт.
+  if (input.packaging && !(await isFeatureEnabled("packaging_options"))) {
+    return NextResponse.json({ error: "PACKAGING_DISABLED" }, { status: 409 });
+  }
+
   const supabase = createAdminClient();
 
   // Resolve the signed-in user (if any) so the order attaches to their account
@@ -271,6 +277,14 @@ export async function POST(req: Request) {
         reserve_minutes: RESERVE_TIMEOUT_MINUTES,
         gift_product_ids: input.giftProductIds,
         used_goods_consent: input.usedGoodsConsent,
+        // Бэлгийн боолт (0227): үнэ нь `total`-д SQL дотор нэмэгдэнэ;
+        // `expected` нь боолтгүй барааны дүн хэвээр.
+        ...(input.packaging
+          ? {
+              packaging_option_id: input.packaging.optionId,
+              expected_packaging_price: input.packaging.expectedPrice,
+            }
+          : {}),
         // Хэрэглэгчийн баталсан дүн (§6.2 №5) — SQL дахин бодсон дүн
         // зөрвөл захиалга үүсэхгүй, шинэ дүнг буцаана.
         ...(input.expected

@@ -20,7 +20,8 @@ const GIFT_BOX_CATEGORY = "gift-box";
  *  - `items` — усны шошгонд үнэртний мөрүүд, сав бүрт нэг шошго тул `qty`.
  *    Нэмэлт бараа, бэлгийн карт (ml-гүй), бэлгийн ус ба сарын 1ml бэлгийн
  *    sample орохгүй (клиент, 2026-11); багцын гишүүн орно.
- *  - `giftWrapOrderIds` — төлбөртэй бэлгийн боодол (gift-box ангиллын
+ *  - `giftWrapOrderIds` — бэлгийн боолтын сонголттой (0227,
+ *    `packaging_fee` > 0) эсвэл төлбөртэй бэлгийн боодол (gift-box ангиллын
  *    нэмэлт бараа) авсан захиалгууд, хаягийн шошгон дээр 🎁. Үнэгүй
  *    «Бэлгийн боолт хийлгэх» chip нь тэмдэглэлд тул клиент тал өөрөө уншина.
  *  - `remoteOrderIds` — орон нутгийн хүргэлт (checkout-ийн `isRemoteAddress`
@@ -144,13 +145,24 @@ async function giftWrapOrderIds(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
   orderIds: string[],
 ): Promise<{ ids: string[]; error: { message: string } | null }> {
+  // Бэлгийн боолтын сонголт (0227) — бараа биш, `orders.packaging_fee`.
+  const { data: packaged, error: pkgError } = await supabase
+    .from("orders")
+    .select("id")
+    .in("id", orderIds)
+    .gt("packaging_fee", 0);
+  if (pkgError) return { ids: [], error: pkgError };
+  const packagedIds = ((packaged as { id: string }[] | null) ?? []).map(
+    (o) => o.id,
+  );
+
   const { data: cat, error: catError } = await supabase
     .from("extra_categories")
     .select("id")
     .eq("slug", GIFT_BOX_CATEGORY)
     .maybeSingle();
   if (catError) return { ids: [], error: catError };
-  if (!cat) return { ids: [], error: null };
+  if (!cat) return { ids: packagedIds, error: null };
   const { data: products, error: prodError } = await supabase
     .from("extra_products")
     .select("id")
@@ -159,7 +171,7 @@ async function giftWrapOrderIds(
   const productIds = ((products as { id: string }[] | null) ?? []).map(
     (p) => p.id,
   );
-  if (productIds.length === 0) return { ids: [], error: null };
+  if (productIds.length === 0) return { ids: packagedIds, error: null };
   const { data: rows, error } = await supabase
     .from("order_items")
     .select("order_id")
@@ -168,9 +180,12 @@ async function giftWrapOrderIds(
   if (error) return { ids: [], error };
   return {
     ids: [
-      ...new Set(
-        ((rows as { order_id: string }[] | null) ?? []).map((r) => r.order_id),
-      ),
+      ...new Set([
+        ...packagedIds,
+        ...((rows as { order_id: string }[] | null) ?? []).map(
+          (r) => r.order_id,
+        ),
+      ]),
     ],
     error: null,
   };

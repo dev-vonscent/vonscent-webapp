@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bundleSavingsOf, orderSummaryRows } from "./summary";
+import { bundleSavingsOf, orderSummaryRows, summarySource } from "./summary";
 import { formatPrice } from "@/lib/format";
 
 const base = {
@@ -294,5 +294,42 @@ describe("§5 жишээ — арга хэмжээнд орсон багц (16.7
       "Хүргэлт",
     ]);
     expect(rows[2].value).toBe(formatPrice(95000));
+  });
+});
+
+describe("orderSummaryRows — бэлгийн боолт (0227)", () => {
+  it("боолтын мөр хүргэлтийн өмнө", () => {
+    const rows = orderSummaryRows({
+      ...base,
+      packagingFee: 9500,
+      packagingName: "Christmas боолт 2026",
+    });
+    expect(rows.map((r) => r.label)).toEqual([
+      "Барааны дүн",
+      "Бэлгийн боолт · Christmas боолт 2026",
+      "Хүргэлт",
+    ]);
+    expect(rows[1].value).toBe(`+${formatPrice(9500)}`);
+  });
+  it("боолтгүй бол мөр гарахгүй", () => {
+    expect(orderSummaryRows(base).map((r) => r.label)).toEqual([
+      "Барааны дүн",
+      "Хүргэлт",
+    ]);
+  });
+  it("summarySource боолтын баганыг уншина", () => {
+    const s = summarySource({
+      subtotal: 1,
+      gross_subtotal: null,
+      discount: 0,
+      loyalty_used: 0,
+      shipping_fee: 0,
+      packaging_fee: 3000,
+      packaging_name: "Хатуу хайрцаг",
+    });
+    expect(s).toMatchObject({
+      packagingFee: 3000,
+      packagingName: "Хатуу хайрцаг",
+    });
   });
 });

@@ -134,3 +134,26 @@ describe("placeOrderError — хэрэглэсэн барааны зөвшөөр
     });
   });
 });
+
+describe("placeOrderError — бэлгийн боолт (0227)", () => {
+  it("үнэ өөрчлөгдсөн → шинэ үнэтэй", () => {
+    expect(
+      placeOrderError(
+        'PACKAGING_PRICE_CHANGED:{"price": 9500, "option_id": "o1"}',
+      ),
+    ).toEqual({
+      status: 409,
+      body: { error: "PACKAGING_PRICE_CHANGED", optionId: "o1", price: 9500 },
+    });
+  });
+  it("материал дууссан / хаалттай", () => {
+    expect(
+      placeOrderError(
+        'PACKAGING_UNAVAILABLE:{"option_id": "o1", "material_id": "m1"}',
+      )?.body,
+    ).toEqual({ error: "PACKAGING_UNAVAILABLE", optionId: "o1" });
+    expect(placeOrderError("PACKAGING_DISABLED")?.body).toEqual({
+      error: "PACKAGING_DISABLED",
+    });
+  });
+});

@@ -14,6 +14,9 @@ export interface OrderSummaryRow {
   discount: number;
   loyalty_used: number;
   shipping_fee: number;
+  /** 0227 — хуучин сан (migration-ээс өмнө) буцаахгүй. */
+  packaging_fee?: number;
+  packaging_name?: string | null;
   total: number;
   omitted_gifts: OmittedGift[];
   lines: {
@@ -42,6 +45,9 @@ export interface PlacedSummary {
   discount: number;
   loyaltyUsed: number;
   shippingFee: number;
+  /** Бэлгийн боолтын үнэ (0227), боолтгүй бол 0. */
+  packagingFee: number;
+  packagingName: string | null;
   total: number;
   omittedGifts: OmittedGift[];
   lines: {
@@ -65,6 +71,8 @@ export function toPlacedSummary(r: OrderSummaryRow): PlacedSummary {
     discount: r.discount,
     loyaltyUsed: r.loyalty_used,
     shippingFee: r.shipping_fee,
+    packagingFee: r.packaging_fee ?? 0,
+    packagingName: r.packaging_name ?? null,
     total: r.total,
     omittedGifts: r.omitted_gifts ?? [],
     lines: (r.lines ?? []).map((l) => ({
@@ -118,7 +126,10 @@ export type PlaceOrderError =
       extraVariantId: string;
     }
   | { error: "EXTRAS_DISABLED" | "ORDER_TOO_LARGE" }
-  | { error: "USED_GOODS_CONSENT_REQUIRED" };
+  | { error: "USED_GOODS_CONSENT_REQUIRED" }
+  | { error: "PACKAGING_PRICE_CHANGED"; optionId: string; price: number }
+  | { error: "PACKAGING_UNAVAILABLE"; optionId: string | null }
+  | { error: "PACKAGING_DISABLED" };
 
 /** `CODE:{json}` хэлбэрийн мессежийн json хэсэг. */
 function jsonAfter(
@@ -219,6 +230,24 @@ export function placeOrderError(
       ml: vial.ml == null ? null : Number(vial.ml),
     });
   }
+  // Бэлгийн боолт (0227).
+  const pkgPrice = jsonAfter(m, "PACKAGING_PRICE_CHANGED");
+  if (pkgPrice) {
+    return conflict({
+      error: "PACKAGING_PRICE_CHANGED",
+      optionId: String(pkgPrice.option_id ?? ""),
+      price: Number(pkgPrice.price ?? 0),
+    });
+  }
+  const pkgOut = jsonAfter(m, "PACKAGING_UNAVAILABLE");
+  if (pkgOut || m.includes("PACKAGING_UNAVAILABLE")) {
+    return conflict({
+      error: "PACKAGING_UNAVAILABLE",
+      optionId: (pkgOut?.option_id as string | undefined) ?? null,
+    });
+  }
+  if (m.includes("PACKAGING_DISABLED"))
+    return conflict({ error: "PACKAGING_DISABLED" });
   // Азын хүрдний шагнал (0165/0170) — клиент шагналгүйгээр дахин илгээнэ.
   if (m.includes("PRIZE_UNAVAILABLE"))
     return conflict({ error: "PRIZE_UNAVAILABLE" });

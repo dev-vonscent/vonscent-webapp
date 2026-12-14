@@ -98,3 +98,46 @@ export async function getPackagingOptions(): Promise<PackagingOption[]> {
       ),
   }));
 }
+
+/** Захиалгын боолтын snapshot (0227) — админы дэлгэрэнгүйд. */
+export interface OrderPackagingDetail {
+  name: string;
+  price: number;
+  materialCost: number;
+  state: "reserved" | "committed" | "released";
+  materials: { name: string; kind: string; qty: number; cost: number }[];
+}
+
+export async function getOrderPackaging(
+  orderId: string,
+): Promise<OrderPackagingDetail | null> {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data } = await supabase
+    .from("order_packaging")
+    .select(
+      "name, price, material_cost, state, order_packaging_materials(name, kind, qty, cost)",
+    )
+    .eq("order_id", orderId)
+    .maybeSingle();
+  const r = data as {
+    name: string;
+    price: number;
+    material_cost: number;
+    state: OrderPackagingDetail["state"];
+    order_packaging_materials: {
+      name: string;
+      kind: string;
+      qty: number;
+      cost: number;
+    }[];
+  } | null;
+  if (!r) return null;
+  return {
+    name: r.name,
+    price: r.price,
+    materialCost: r.material_cost,
+    state: r.state,
+    materials: r.order_packaging_materials,
+  };
+}

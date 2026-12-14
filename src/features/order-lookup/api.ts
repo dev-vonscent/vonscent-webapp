@@ -36,6 +36,9 @@ interface OrderRow {
   coupon_code: string | null;
   coupon_pct?: number | null;
   shipping_fee: number;
+  /** 0227 — бэлгийн боолт. */
+  packaging_fee?: number | null;
+  packaging_name?: string | null;
   discount: number;
   loyalty_used: number;
   total: number;
@@ -43,7 +46,7 @@ interface OrderRow {
 }
 
 const SELECT =
-  "id, order_no, status, payment_status, created_at, deliver_on, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, pay_token";
+  "id, order_no, status, payment_status, created_at, deliver_on, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, packaging_fee, packaging_name, discount, loyalty_used, total, pay_token";
 
 export async function getOrderStatusByToken(
   token: string,
@@ -99,6 +102,8 @@ export async function getOrderStatusByToken(
     couponCode: order.coupon_code,
     couponPct: order.coupon_pct ?? null,
     shippingFee: order.shipping_fee,
+    packagingFee: order.packaging_fee ?? 0,
+    packagingName: order.packaging_name ?? null,
     discount: order.discount,
     loyaltyUsed: order.loyalty_used,
     total: order.total,

@@ -248,3 +248,30 @@ export async function getUnitCosts(): Promise<UnitCostRow[]> {
       .sort((a, b) => a.label.localeCompare(b.label, "mn")),
   ];
 }
+
+/** Бэлгийн боолтын сарын тайлан (0227 `admin_packaging_report`). */
+export interface PackagingReport {
+  options: {
+    name: string;
+    isSeasonal: boolean;
+    orders: number;
+    revenue: number;
+    cost: number;
+  }[];
+  kinds: { kind: "box" | "wrap" | "seasonal"; qty: number; cost: number }[];
+}
+
+export async function getPackagingReport(
+  month: MonthKey,
+): Promise<PackagingReport | null> {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { from, to } = monthRange(month);
+  const { data, error } = await callRpc<PackagingReport>(
+    supabase,
+    "admin_packaging_report",
+    { p_from: from, p_to: to },
+  );
+  if (error) Sentry.captureException(new Error(error.message));
+  return data ?? null;
+}

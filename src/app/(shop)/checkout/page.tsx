@@ -51,6 +51,10 @@ import { CheckoutPrize } from "@/features/lucky-wheel/components/checkout-prize"
 import { GRAND_PRIZES_KEY } from "@/features/lucky-wheel/use-wheel";
 import { useFeatureFlag } from "@/components/feature-flags";
 import { CheckoutGiftWrap } from "@/features/extras/components/checkout-gift-wrap";
+import {
+  CheckoutPackaging,
+  type SelectedPackaging,
+} from "@/features/packaging/components/checkout-packaging";
 import { useGiftPool } from "@/features/gifts/use-gift-pool";
 import { MAX_PREORDER_DAYS, formatDeliveryDay, ubDayFromNow } from "@/lib/time";
 import { isRemoteAddress, resolveZone, zoneKey } from "@/lib/geo/zone";
@@ -458,6 +462,17 @@ export default function CheckoutPage() {
   // Боодлын бараа бодитоор санал болгогдож байгаа эсэх — байхгүй бол хуучин
   // chip буцаж гарна (CheckoutGiftWrap `fallback`).
   const [giftWrapOffered, setGiftWrapOffered] = React.useState(false);
+  // Бэлгийн боолтын сонголт (0227, туг `packaging_options`) — бараа биш,
+  // нэмэлт барааны «Бэлгийн боодол»-ын оронд. Үнэ нь дүн дээр нэмэгдэнэ.
+  const packagingOn = useFeatureFlag("packaging_options");
+  const [packaging, setPackaging] = React.useState<SelectedPackaging | null>(
+    null,
+  );
+  const [packagingReload, setPackagingReload] = React.useState(0);
+  // Нэмэлт барааны «Захиалах» (жишээ нь шил) — боох үнэртэн байхгүй.
+  const buyNowExtra = useCart((s) => s.buyNow?.kind === "extra");
+  const packagingFee =
+    packagingOn && !buyNowExtra ? (packaging?.price ?? 0) : 0;
   const [prizeSpinIds, setPrizeSpinIds] = React.useState<string[]>([]);
   // Khoroo lives outside the form: it is folded into shipDetail on submit,
   // since orders has no dedicated column for it.
@@ -1130,15 +1145,16 @@ export default function CheckoutPage() {
     setServerQuote(null);
   }, [items, collections, extras, coupon, loyaltyApplied, shippingFee]);
   /** Тоймын эцсийн дүн — сервер шинэ дүн хэлсэн бол түүгээр. */
-  const shownTotal = serverQuote?.totals.total ?? total;
+  // Боолтын үнэ `expected`-д ороогүй (SQL тусад нь шалгана) тул энд нэмнэ.
+  const shownTotal = (serverQuote?.totals.total ?? total) + packagingFee;
   /**
    * Энэ захиалгаас хуримтлагдах оноо. Суурь нь QPay-ээр төлөх дүн (`total`:
    * хүргэлттэй, купон ба V point хассан) — сан (`mark_order_paid`, 0189)-тай
    * ижил. Хаяг оруулаагүй үед хүргэлт 0 тул тоо хаяг орсны дараа өсч болно.
    */
   const pointsEarned = myTier
-    ? pointsAtTierRate(total, tierByKey(myTier.tier).rate)
-    : pointsEarnedFor(total, loyaltyRules);
+    ? pointsAtTierRate(total + packagingFee, tierByKey(myTier.tier).rate)
+    : pointsEarnedFor(total + packagingFee, loyaltyRules);
 
   const contactName = watch("contactName") ?? "";
   const contactPhone = watch("contactPhone") ?? "";
@@ -1408,7 +1424,9 @@ export default function CheckoutPage() {
     setServerError(null);
     // Fold the quick-pick delivery options into the free-text note.
     const note = [
-      (extrasOn && giftWrapOffered ? [] : noteTags).join(" · "),
+      ((extrasOn || packagingOn) && giftWrapOffered ? [] : noteTags).join(
+        " · ",
+      ),
       values.note?.trim(),
     ]
       .filter(Boolean)
@@ -1427,6 +1445,10 @@ export default function CheckoutPage() {
       saveAddress: authed && addressChoice === NEW_ADDRESS && draft != null,
       giftProductIds: giftIds,
       usedGoodsConsent: needsConsent && usedConsent,
+      packaging:
+        packagingFee > 0 && packaging
+          ? { optionId: packaging.id, expectedPrice: packaging.price }
+          : undefined,
       prizeSpinIds:
         authed && wheelOn && prizeSpinIds.length > 0 ? prizeSpinIds : undefined,
       items: items.map((i) => ({
@@ -1628,6 +1650,29 @@ export default function CheckoutPage() {
         }
         // Нэмэлт барааны үнэ шинэчлэгдсэн — сагсны үнийг шинэчилж дахин
         // батлуулна (сервер чимээгүй солихгүй).
+        // Бэлгийн боолт (0227): үнэ шинэчлэгдсэн бол сонголтын үнийг
+        // солиод дахин батлуулна; дууссан / хаагдсан бол сонголтыг болиулна.
+        if (data.error === "PACKAGING_PRICE_CHANGED") {
+          if (packaging && typeof data.price === "number") {
+            setPackaging({ ...packaging, price: data.price });
+          }
+          setPackagingReload((n) => n + 1);
+          setServerError(
+            "Бэлгийн боолтын үнэ шинэчлэгдсэн байна. Шинэ дүнг шалгаад дахин батална уу.",
+          );
+          return;
+        }
+        if (
+          data.error === "PACKAGING_UNAVAILABLE" ||
+          data.error === "PACKAGING_DISABLED"
+        ) {
+          setPackaging(null);
+          setPackagingReload((n) => n + 1);
+          setServerError(
+            "Сонгосон бэлгийн боолт дууссан тул хаслаа. Өөр боолт сонгох эсвэл боолтгүйгээр дахин батална уу.",
+          );
+          return;
+        }
         if (data.error === "EXTRA_PRICE_CHANGED") {
           useCart.getState().setExtraPrices(data.prices ?? {});
           setServerError(
@@ -2076,7 +2121,17 @@ export default function CheckoutPage() {
               />
             </Field>
 
-            {extrasOn ? (
+            {packagingOn ? (
+              buyNowExtra ? null : (
+                <CheckoutPackaging
+                  value={packaging}
+                  onChange={setPackaging}
+                  fallback={freeWrapChip}
+                  onOfferedChange={setGiftWrapOffered}
+                  reloadKey={packagingReload}
+                />
+              )
+            ) : extrasOn ? (
               <CheckoutGiftWrap
                 fallback={freeWrapChip}
                 onOfferedChange={setGiftWrapOffered}
@@ -2286,6 +2341,8 @@ export default function CheckoutPage() {
                     couponPct: coupon?.pct ?? null,
                     loyaltyUsed: loyaltyApplied,
                     shippingFee,
+                    packagingFee,
+                    packagingName: packaging?.name ?? null,
                   },
                   { shipping: false },
                 ).map((row) => (
@@ -2402,13 +2459,16 @@ export default function CheckoutPage() {
                       value={-serverQuote.totals.loyaltyUsed}
                     />
                   )}
+                  {packagingFee > 0 && (
+                    <QuoteRow label="Бэлгийн боолт" value={packagingFee} />
+                  )}
                   <QuoteRow
                     label="Хүргэлт"
                     value={serverQuote.totals.shippingFee}
                   />
                   <QuoteRow
                     label="Нийт"
-                    value={serverQuote.totals.total}
+                    value={serverQuote.totals.total + packagingFee}
                     strong
                   />
                 </dl>
