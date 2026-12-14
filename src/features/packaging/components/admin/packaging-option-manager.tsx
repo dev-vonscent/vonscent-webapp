@@ -37,7 +37,6 @@ import {
   optionAvailability,
   optionLocked,
   optionMaterialCost,
-  optionSuggestedPrice,
   type PackagingOption,
 } from "../../options";
 import type { PackagingMaterial } from "../../types";
@@ -321,12 +320,11 @@ function OptionDialog({
     const m = byId.get(r.materialId);
     const q = digits(r.qty);
     return m && Number.isInteger(q) && q >= 1
-      ? [{ qty: q, unitCost: m.unitCost, price: m.price }]
+      ? [{ qty: q, unitCost: m.unitCost }]
       : [];
   });
-  const suggested = optionSuggestedPrice(recipe);
   const cost = optionMaterialCost(recipe);
-  const p = price.trim() === "" ? suggested : digits(price);
+  const p = price.trim() === "" ? NaN : digits(price);
 
   async function submit() {
     const found: Record<string, string> = {};
@@ -345,7 +343,8 @@ function OptionDialog({
       found.recipe = "Тоо 1–20 байна";
     else if (new Set(rows.map((r) => r.materialId)).size !== rows.length)
       found.recipe = "Нэг материал хоёр удаа орсон байна";
-    if (!Number.isInteger(p) || p < 0) found.price = "Үнэ оруулна уу";
+    if (!Number.isInteger(p) || p < 0)
+      found.price = "Зарах үнээ оруулна уу (үнэгүй бол 0)";
     if (visibleFrom && visibleTo && visibleTo < visibleFrom)
       found.visibleTo = "Дуусах өдөр эхлэхээс өмнө байна";
     setErrors(found);
@@ -527,14 +526,14 @@ function OptionDialog({
 
         <Field
           label="Зарах үнэ (₮)"
-          hint={`Хэрэглэгч энэ боолтыг сонгоход төлөх үнэ. Хоосон бол материалын санал үнийн нийлбэр: ${formatPrice(suggested)}`}
+          hint="Хэрэглэгч энэ боолтыг сонгоход захиалгын дүн дээр нэмэгдэнэ"
           error={errors.price}
         >
           <Input
             inputMode="numeric"
             autoComplete="off"
             value={price}
-            placeholder={String(suggested)}
+            placeholder="5000"
             disabled={locked}
             className="tabular-nums"
             onChange={(e) => setPrice(e.target.value)}

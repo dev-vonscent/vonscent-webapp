@@ -114,12 +114,11 @@ export function PackagingMaterialManager({
                   <ul className="divide-border divide-y">
                     <li
                       aria-hidden
-                      className="text-muted-foreground hidden grid-cols-[1fr_7rem_7rem_7rem] gap-3 px-4 py-2 text-xs md:grid"
+                      className="text-muted-foreground hidden grid-cols-[1fr_7rem_7rem] gap-3 px-4 py-2 text-xs md:grid"
                     >
                       <span>Нэр</span>
                       <span className="text-right">Боломжтой</span>
                       <span className="text-right">Нэгж өртөг</span>
-                      <span className="text-right">Санал зарах үнэ</span>
                     </li>
                     {rows.map((m) => (
                       <li key={m.id}>
@@ -154,7 +153,7 @@ function MaterialRow({
     <button
       type="button"
       onClick={onOpen}
-      className="hover:bg-accent grid min-h-11 w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left text-sm transition-colors md:grid-cols-[1fr_7rem_7rem_7rem]"
+      className="hover:bg-accent grid min-h-11 w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left text-sm transition-colors md:grid-cols-[1fr_7rem_7rem]"
     >
       <span className="min-w-0 font-medium">
         <span className="block truncate">{m.name}</span>
@@ -167,13 +166,9 @@ function MaterialRow({
       <span className={cn("text-right font-medium tabular-nums", TONE[s.tone])}>
         {s.text}
       </span>
-      <span className="text-muted-foreground text-xs tabular-nums md:text-right md:text-sm">
-        <span className="md:hidden">Өртөг </span>
+      <span className="text-muted-foreground col-span-2 text-xs tabular-nums md:col-span-1 md:text-right md:text-sm">
+        <span className="md:hidden">Нэгж өртөг </span>
         {formatPrice(m.unitCost)}
-      </span>
-      <span className="text-muted-foreground text-right text-xs tabular-nums md:text-sm">
-        <span className="md:hidden">Үнэ </span>
-        {formatPrice(m.price)}
       </span>
     </button>
   );
@@ -236,7 +231,6 @@ function CreateDialog({
   const [name, setName] = React.useState("");
   const [kind, setKind] = React.useState(initialKind);
   const [unitCost, setUnitCost] = React.useState("");
-  const [price, setPrice] = React.useState("0");
   const [qty, setQty] = React.useState("0");
   const [low, setLow] = React.useState("5");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -246,7 +240,6 @@ function CreateDialog({
     const found: Record<string, string> = {};
     if (!name.trim()) found.name = "Нэр оруулна уу";
     if (!isCount(unitCost)) found.unitCost = "Нэгж өртөг оруулна уу (₮)";
-    if (!isCount(price)) found.price = "Үнэ оруулна уу (үнэгүй бол 0)";
     if (!isCount(qty)) found.qty = "Тоо оруулна уу (0 байж болно)";
     if (!isCount(low)) found.low = "Тоо оруулна уу";
     setErrors(found);
@@ -260,7 +253,6 @@ function CreateDialog({
         name: name.trim(),
         kind,
         unitCost: digits(unitCost),
-        price: digits(price),
         initialQty: digits(qty),
         lowThreshold: digits(low),
       }),
@@ -306,13 +298,6 @@ function CreateDialog({
         <div className="grid grid-cols-2 gap-3">
           <Field label="Нэгж өртөг (₮)" error={errors.unitCost}>
             <MoneyInput value={unitCost} onChange={setUnitCost} />
-          </Field>
-          <Field
-            label="Санал болгох зарах үнэ (₮)"
-            hint="Боолтын үнийг автоматаар бөглөхөд л хэрэглэгдэнэ"
-            error={errors.price}
-          >
-            <MoneyInput value={price} onChange={setPrice} />
           </Field>
           <Field
             label="Эхний нөөц"
@@ -630,7 +615,6 @@ function SettingsForm({
   const [unitCost, setUnitCost] = React.useState(
     String(Math.round(m.unitCost)),
   );
-  const [price, setPrice] = React.useState(String(m.price));
   const [low, setLow] = React.useState(String(m.lowThreshold));
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
@@ -654,7 +638,6 @@ function SettingsForm({
     const found: Record<string, string> = {};
     if (!name.trim()) found.name = "Нэр оруулна уу";
     if (!isCount(unitCost)) found.unitCost = "Бүхэл тоо оруулна уу";
-    if (!isCount(price)) found.price = "Бүхэл тоо оруулна уу";
     if (!isCount(low)) found.low = "Бүхэл тоо оруулна уу";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -664,7 +647,6 @@ function SettingsForm({
     // Дундаж бутархай байж болно — бүхэлчилсэн утгаа өөрчлөөгүй бол бүү илгээ.
     if (digits(unitCost) !== Math.round(m.unitCost))
       body.unitCost = digits(unitCost);
-    if (digits(price) !== m.price) body.price = digits(price);
     if (digits(low) !== m.lowThreshold) body.lowThreshold = digits(low);
     if (Object.keys(body).length === 0) return;
     void save(body, "Хадгалагдлаа");
@@ -690,16 +672,13 @@ function SettingsForm({
       <Field label="Төрөл">
         <KindSelect value={kind} onChange={setKind} />
       </Field>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <Field
           label="Нэгж өртөг"
           hint="Худалдан авалтаар дундажлагдана"
           error={errors.unitCost}
         >
           <MoneyInput value={unitCost} onChange={setUnitCost} />
-        </Field>
-        <Field label="Санал зарах үнэ" error={errors.price}>
-          <MoneyInput value={price} onChange={setPrice} />
         </Field>
         <Field label="Анхааруулах" error={errors.low}>
           <MoneyInput value={low} onChange={setLow} />

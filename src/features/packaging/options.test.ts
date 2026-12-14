@@ -3,7 +3,6 @@ import {
   optionAvailability,
   optionLocked,
   optionMaterialCost,
-  optionSuggestedPrice,
   type PackagingOptionMaterial,
 } from "./options";
 
@@ -13,7 +12,6 @@ const box: PackagingOptionMaterial = {
   kind: "box",
   qty: 1,
   unitCost: 1250.5,
-  price: 5000,
   isActive: true,
   available: 3,
 };
@@ -23,14 +21,12 @@ const bag: PackagingOptionMaterial = {
   name: "Christmas уут",
   kind: "seasonal",
   unitCost: 400,
-  price: 2000,
   qty: 2,
 };
 
-describe("option cost and price", () => {
+describe("optionMaterialCost", () => {
   it("sums materials × qty", () => {
     expect(optionMaterialCost([box, bag])).toBe(1251 + 800);
-    expect(optionSuggestedPrice([box, bag])).toBe(5000 + 4000);
   });
 });
 

@@ -8,8 +8,6 @@ export interface PackagingOptionMaterial {
   qty: number;
   /** Нэгж өртөг, ₮ (дундаж). */
   unitCost: number;
-  /** Материалын нэмэгдэх үнийн санал, ₮. */
-  price: number;
   isActive: boolean;
   /** on_hand − reserved. */
   available: number;
@@ -39,13 +37,6 @@ export function optionMaterialCost(
   materials: readonly Pick<PackagingOptionMaterial, "qty" | "unitCost">[],
 ): number {
   return materials.reduce((s, m) => s + Math.round(m.qty * m.unitCost), 0);
-}
-
-/** Үнийн санал = материалын санал зарах үнэ × тоо. */
-export function optionSuggestedPrice(
-  materials: readonly Pick<PackagingOptionMaterial, "qty" | "price">[],
-): number {
-  return materials.reduce((s, m) => s + m.qty * m.price, 0);
 }
 
 /** Баярын сонголт захиалгад орсон бол нэр, үнэ, жор засагдахгүй (0226). */

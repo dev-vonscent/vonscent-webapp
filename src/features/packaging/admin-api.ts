@@ -86,7 +86,6 @@ export async function getPackagingOptions(): Promise<PackagingOption[]> {
           kind: m.kind,
           qty: pm.qty,
           unitCost: m.unitCost,
-          price: m.price,
           isActive: m.isActive,
           available: m.available,
         };

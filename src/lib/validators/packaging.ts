@@ -13,8 +13,11 @@ export const packagingMaterialCreateSchema = z
     kind: z.enum(PACKAGING_MATERIAL_KINDS),
     /** Нэгж өртөг — эхний нөөцтэй хамт бол худалдан авалт болж бичигдэнэ. */
     unitCost: money,
-    /** Сонголтод нэмэгдэх үнийн санал. */
-    price: money,
+    /**
+     * Хуучин «санал үнэ» (0225 `price`) — UI-аас хасагдсан, үнэ нь зөвхөн
+     * боолтын сонголт дээр (0226). Багана expand-only тул 0 хэвээр.
+     */
+    price: money.default(0),
     lowThreshold: z.number().int().min(0).max(1_000_000).default(5),
     /** Эхний нөөц; 0 = дараа нь нэмнэ. */
     initialQty: z.number().int().min(0).max(1_000_000).default(0),
