@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { SegmentedTabs } from "@/components/shared/segmented-tabs";
 
 export type StockMode = "purchase" | "adjust";
 
@@ -19,23 +19,14 @@ export function StockModeToggle({
   onChange: (mode: StockMode) => void;
 }) {
   return (
-    <div className="bg-secondary grid grid-cols-2 gap-1 rounded-lg p-1">
-      {(Object.keys(LABEL) as StockMode[]).map((m) => (
-        <button
-          key={m}
-          type="button"
-          aria-pressed={value === m}
-          onClick={() => onChange(m)}
-          className={cn(
-            "min-h-11 rounded-md text-sm font-medium transition-colors",
-            value === m
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {LABEL[m]}
-        </button>
-      ))}
-    </div>
+    <SegmentedTabs
+      label="Нөөцийн үйлдэл"
+      tabs={(Object.keys(LABEL) as StockMode[]).map((m) => ({
+        value: m,
+        label: LABEL[m],
+      }))}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

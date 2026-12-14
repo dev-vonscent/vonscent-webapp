@@ -2,13 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  ChevronLeft,
-  ChevronRight,
-  History,
-  Plus,
-  Settings2,
-} from "lucide-react";
+import { History, Plus, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,6 +18,13 @@ import {
 } from "@/components/ui/select";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { SegmentedTabs } from "@/components/shared/segmented-tabs";
+import { UnitInput } from "@/features/admin/components/unit-input";
+import {
+  BackButton,
+  NavRow,
+  StockStats,
+  deltaClass,
+} from "@/features/admin/components/stock-dialog-parts";
 import { DatePicker } from "@/features/admin/components/date-picker";
 import { adminFetch, mutateJson } from "@/features/admin/lib/mutate";
 import {
@@ -102,7 +103,7 @@ export function PackagingMaterialManager({
                 Нэмэх
               </Button>
             </div>
-            <Card>
+            <Card className="overflow-hidden">
               <CardContent className="p-0">
                 {rows.length === 0 ? (
                   <p className="text-muted-foreground px-4 py-3 text-sm">
@@ -200,39 +201,7 @@ function KindSelect({
   );
 }
 
-/** Тоон нүд — баруун талд нэгж (₮ / ш) харуулна. */
-function MoneyInput({
-  value,
-  onChange,
-  unit,
-  placeholder,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  unit?: "₮" | "ш";
-  placeholder?: string;
-}) {
-  return (
-    <div className="relative">
-      <Input
-        inputMode="numeric"
-        autoComplete="off"
-        value={value}
-        placeholder={placeholder}
-        className={cn("tabular-nums", unit && "pr-8")}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {unit && (
-        <span
-          aria-hidden
-          className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm"
-        >
-          {unit}
-        </span>
-      )}
-    </div>
-  );
-}
+const MoneyInput = UnitInput;
 
 const LOW_TIP =
   "Боломжтой тоо үүнээс буурвал жагсаалтад «Цөөхөн» гэж анхааруулна.";
@@ -436,7 +405,12 @@ function MaterialDialog({
               «Тохиргоо»-оос идэвхжүүлнэ.
             </p>
           )}
-          <StockSummary m={m} />
+          <StockStats
+            available={m.available}
+            reserved={m.reserved}
+            onHand={m.onHand}
+            toneClass={TONE[packagingMaterialStatus(m).tone]}
+          />
 
           <StockForm m={m} onSaved={() => router.refresh()} />
 
@@ -456,76 +430,6 @@ function MaterialDialog({
         </div>
       )}
     </ResponsiveDialog>
-  );
-}
-
-/** Нийт / захиалгад / боломжтой — боломжтой нь төлөвийн өнгөөр томоор. */
-function StockSummary({ m }: { m: PackagingMaterial }) {
-  const s = packagingMaterialStatus(m);
-  return (
-    <dl className="bg-muted/40 grid grid-cols-3 items-end gap-2 rounded-lg px-4 py-3">
-      <div>
-        <dt className="text-muted-foreground text-xs">Боломжтой</dt>
-        <dd
-          className={cn(
-            "text-2xl font-semibold tabular-nums",
-            TONE[s.tone === "muted" ? "ok" : s.tone],
-          )}
-        >
-          {m.available}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground text-xs">Захиалгад орсон</dt>
-        <dd className="text-sm tabular-nums">{m.reserved}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground text-xs">Нийт</dt>
-        <dd className="text-sm tabular-nums">{m.onHand}</dd>
-      </div>
-    </dl>
-  );
-}
-
-function NavRow({
-  icon: Icon,
-  label,
-  hint,
-  onClick,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  hint?: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="bg-secondary hover:bg-accent flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors"
-    >
-      <Icon className="text-muted-foreground size-4 shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium">{label}</span>
-        {hint && (
-          <span className="text-muted-foreground block text-xs">{hint}</span>
-        )}
-      </span>
-      <ChevronRight className="text-muted-foreground size-4 shrink-0" />
-    </button>
-  );
-}
-
-function BackButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-muted-foreground hover:text-foreground -ml-1 flex min-h-11 items-center gap-1 text-sm font-medium transition-colors"
-    >
-      <ChevronLeft className="size-4" aria-hidden />
-      Буцах
-    </button>
   );
 }
 
@@ -886,13 +790,7 @@ function MoveHistory({
                   {formatDateTime(mv.at)}
                 </span>
               </span>
-              <span
-                className={cn(
-                  "shrink-0 text-right font-medium tabular-nums",
-                  mv.deltaOnHand < 0 && "text-destructive",
-                  mv.deltaOnHand === 0 && "text-muted-foreground font-normal",
-                )}
-              >
+              <span className={deltaClass(mv.deltaOnHand)}>
                 {mv.deltaOnHand !== 0 &&
                   `${mv.deltaOnHand > 0 ? "+" : ""}${mv.deltaOnHand}`}
                 {mv.deltaOnHand === 0 &&

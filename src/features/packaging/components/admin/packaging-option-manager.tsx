@@ -125,7 +125,7 @@ export function PackagingOptionManager({
               <TipLabel tip={s.hint}>{s.title}</TipLabel>
             </h2>
           </div>
-          <Card>
+          <Card className="overflow-hidden">
             <CardContent className="p-0">
               {s.rows.length === 0 ? (
                 <p className="text-muted-foreground px-4 py-3 text-sm">
