@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getBottleStock } from "@/features/admin/api";
 import { BottleStockManager } from "@/features/admin/components/bottle-stock-manager";
 import { PageHeader } from "@/components/shared/page-header";
+import { TipLabel } from "@/features/admin/components/tip-label";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getVialOptions } from "@/features/extras/admin-api";
 import { VialStockManager } from "@/features/extras/components/admin/vial-stock-manager";
@@ -46,15 +47,12 @@ export default async function AdminBottlesPage() {
     <div className="space-y-8">
       <PageHeader
         title="Материалын нөөц"
-        description="Декант сав ба бэлгийн боолтын материал. Checkout-ийн боолтын сонголт эдгээр материалаас бүрдэж, сонгогдоход нөөцөөс нь хасагдана."
+        tip="Декант сав болон бэлгийн боолтын материалын нөөц. Хэрэглэгч боолт сонгоход тухайн боолтод орох материалууд энэ нөөцөөс хасагдана."
       />
       <section className="space-y-3">
-        <div>
-          <h2 className="font-medium">Сав</h2>
-          <p className="text-muted-foreground text-xs">
-            {vialSection.description}
-          </p>
-        </div>
+        <h2 className="font-medium">
+          <TipLabel tip={vialSection.tip}>Сав</TipLabel>
+        </h2>
         {vialSection.body}
       </section>
       <PackagingMaterialManager materials={materials} />
@@ -69,6 +67,7 @@ async function renderVials(vialsOn: boolean) {
     return {
       description:
         "Нүдэнд зарах боломжтой тоо. Дарж нийт тоо, хязгаар, хөдөлгөөнийг харна. Тоо оруулаагүй сав хязгааргүй зарагдана.",
+      tip: "Нүд бүрт одоо зарах боломжтой савны тоо харагдана. Нүдэн дээр дарж нийт тоо, анхааруулах хязгаар, орлого зарлагын түүхийг харна. Тоо оруулаагүй сав хязгааргүй зарагдана.",
       body: <VialStockManager vials={vials} />,
     };
   }
@@ -76,6 +75,7 @@ async function renderVials(vialsOn: boolean) {
   return {
     description:
       "Хоосон савны өнгө (хүйс) × хэмжээ. Хаасан хослол дэлгүүр дээр шууд идэвхгүй болно.",
+    tip: "Савны өнгө (хүйс) болон хэмжээ бүрээр харагдана. Хаасан хослол дэлгүүрт шууд зарагдахаа болино.",
     body: (
       <BottleStockManager
         cells={cells}

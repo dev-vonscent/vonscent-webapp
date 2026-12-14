@@ -26,7 +26,7 @@ export default async function AdminPackagingPage() {
     <div className="space-y-6">
       <PageHeader
         title="Бэлгийн боолт"
-        description="Checkout-д сонгох боолт. Бараа биш — сонгогдоход үнэ нь захиалгын дүн дээр нэмэгдэж, материалууд нь нөөцөөс хасагдана."
+        tip="Хэрэглэгч захиалга хийхдээ сонгох бэлгийн боолт. Сонгоход боолтын үнэ захиалгын дүн дээр нэмэгдэж, орох материалууд нь нөөцөөс хасагдана."
       />
       {materials.length === 0 && (
         <p className="bg-muted/60 rounded-md px-3 py-2 text-sm">
