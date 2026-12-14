@@ -3,17 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Lock,
-  Package,
-  Pencil,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Copy, Lock, Package, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,23 +76,6 @@ export function PackagingOptionManager({
     router.refresh();
   }
 
-  /** Хэсэг дотор нэг алхам зөөнө — бүх мөрийн `sort`-ийг 0..n болгож хадгална. */
-  async function move(rows: PackagingOption[], index: number, delta: number) {
-    const next = index + delta;
-    if (next < 0 || next >= rows.length) return;
-    const ids = rows.map((r) => r.id);
-    [ids[index], ids[next]] = [ids[next], ids[index]];
-    if (
-      await mutate(
-        "/api/admin/packaging/options/reorder",
-        { method: "POST", body: JSON.stringify({ ids }) },
-        "Дараалал хадгалагдсангүй",
-      )
-    ) {
-      router.refresh();
-    }
-  }
-
   async function remove(o: PackagingOption) {
     const ok = await confirm({
       title: `«${o.name}»-г устгах уу?`,
@@ -160,19 +133,11 @@ export function PackagingOptionManager({
                 </p>
               ) : (
                 <ul className="divide-border divide-y">
-                  {s.rows.map((o, i) => (
+                  {s.rows.map((o) => (
                     <li key={o.id}>
                       <OptionRow
                         o={o}
                         today={today}
-                        onUp={
-                          i > 0 ? () => void move(s.rows, i, -1) : undefined
-                        }
-                        onDown={
-                          i < s.rows.length - 1
-                            ? () => void move(s.rows, i, 1)
-                            : undefined
-                        }
                         onEdit={() => setEditing(o)}
                         onDuplicate={() => void duplicate(o)}
                         onDelete={() => void remove(o)}
@@ -209,16 +174,12 @@ export function PackagingOptionManager({
 function OptionRow({
   o,
   today,
-  onUp,
-  onDown,
   onEdit,
   onDuplicate,
   onDelete,
 }: {
   o: PackagingOption;
   today: string;
-  onUp?: () => void;
-  onDown?: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -227,30 +188,6 @@ function OptionRow({
   const cost = optionMaterialCost(o.materials);
   return (
     <div className="flex items-start gap-3 px-4 py-3">
-      <div className="-my-1 flex shrink-0 flex-col">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          disabled={!onUp}
-          onClick={onUp}
-          aria-label={`${o.name} дээш`}
-        >
-          <ChevronUp className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          disabled={!onDown}
-          onClick={onDown}
-          aria-label={`${o.name} доош`}
-        >
-          <ChevronDown className="size-4" />
-        </Button>
-      </div>
       <span className="bg-secondary relative block size-12 shrink-0 overflow-hidden rounded-lg">
         {o.imageUrl ? (
           <Image
