@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, History, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  History,
+  Plus,
+  Settings2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LoadingButton } from "@/components/shared/loading-button";
+import { SegmentedTabs } from "@/components/shared/segmented-tabs";
 import { DatePicker } from "@/features/admin/components/date-picker";
 import { adminFetch, mutateJson } from "@/features/admin/lib/mutate";
 import {
@@ -193,23 +200,42 @@ function KindSelect({
   );
 }
 
+/** Тоон нүд — баруун талд нэгж (₮ / ш) харуулна. */
 function MoneyInput({
   value,
   onChange,
+  unit,
+  placeholder,
 }: {
   value: string;
   onChange: (v: string) => void;
+  unit?: "₮" | "ш";
+  placeholder?: string;
 }) {
   return (
-    <Input
-      inputMode="numeric"
-      autoComplete="off"
-      value={value}
-      className="tabular-nums"
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <div className="relative">
+      <Input
+        inputMode="numeric"
+        autoComplete="off"
+        value={value}
+        placeholder={placeholder}
+        className={cn("tabular-nums", unit && "pr-8")}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {unit && (
+        <span
+          aria-hidden
+          className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm"
+        >
+          {unit}
+        </span>
+      )}
+    </div>
   );
 }
+
+const LOW_TIP =
+  "Боломжтой тоо үүнээс буурвал жагсаалтад «Цөөхөн» гэж анхааруулна.";
 
 function CreateDialog({
   kind: initialKind,
@@ -282,17 +308,32 @@ function CreateDialog({
         <Field label="Төрөл">
           <KindSelect value={kind} onChange={setKind} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Нэгж өртөг (₮)" error={errors.unitCost}>
-            <MoneyInput value={unitCost} onChange={setUnitCost} />
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Нэгж өртөг" error={errors.unitCost}>
+            <MoneyInput value={unitCost} onChange={setUnitCost} unit="₮" />
           </Field>
           <Field label="Эхний нөөц" error={errors.qty}>
-            <MoneyInput value={qty} onChange={setQty} />
+            <MoneyInput value={qty} onChange={setQty} unit="ш" />
           </Field>
-          <Field label="Цөөхөн гэж анхааруулах" error={errors.low}>
-            <MoneyInput value={low} onChange={setLow} />
+          <Field
+            label={
+              <TipLabel tip={LOW_TIP} align="end">
+                Доод хэмжээ
+              </TipLabel>
+            }
+            error={errors.low}
+          >
+            <MoneyInput value={low} onChange={setLow} unit="ш" />
           </Field>
         </div>
+        {isCount(unitCost) && isCount(qty, 1) && (
+          <p className="bg-muted/40 flex justify-between rounded-md px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Нийт авсан үнэ</span>
+            <span className="font-medium tabular-nums">
+              {formatPrice(digits(unitCost) * digits(qty))}
+            </span>
+          </p>
+        )}
         {errors.form && (
           <p role="alert" className="text-destructive text-sm">
             {errors.form}
@@ -327,7 +368,9 @@ function MaterialDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [view, setView] = React.useState<"main" | "history" | "back">("main");
+  const [view, setView] = React.useState<
+    "main" | "history" | "settings" | "back"
+  >("main");
   const [moves, setMoves] = React.useState<Move[] | null>(null);
   const viewRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
@@ -352,6 +395,7 @@ function MaterialDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title={m.name}
+      description={`${PACKAGING_MATERIAL_KIND_LABEL[m.kind]} · нэгж өртөг ${formatPrice(Math.round(m.unitCost))}`}
       footer={
         <Button
           type="button"
@@ -369,6 +413,14 @@ function MaterialDialog({
           moves={moves}
           onBack={() => setView("back")}
         />
+      ) : view === "settings" ? (
+        <div
+          ref={viewRef}
+          className="animate-in fade-in-0 slide-in-from-right-8 space-y-3 duration-200"
+        >
+          <BackButton onClick={() => setView("back")} />
+          <SettingsForm m={m} onSaved={() => router.refresh()} />
+        </div>
       ) : (
         <div
           ref={viewRef}
@@ -378,40 +430,102 @@ function MaterialDialog({
               "animate-in fade-in-0 slide-in-from-left-8 duration-200",
           )}
         >
-          <dl className="bg-muted/40 grid grid-cols-3 gap-2 rounded-md px-3 py-2 text-sm">
-            <div>
-              <dt className="text-muted-foreground text-xs">Нийт</dt>
-              <dd className="tabular-nums">{m.onHand}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">Захиалгад орсон</dt>
-              <dd className="tabular-nums">{m.reserved}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">Боломжтой</dt>
-              <dd className="font-medium tabular-nums">{m.available}</dd>
-            </div>
-          </dl>
+          {!m.isActive && (
+            <p className="bg-muted/60 rounded-md px-3 py-2 text-sm">
+              Идэвхгүй — энэ материалтай боолт checkout-д харагдахгүй.
+              «Тохиргоо»-оос идэвхжүүлнэ.
+            </p>
+          )}
+          <StockSummary m={m} />
 
           <StockForm m={m} onSaved={() => router.refresh()} />
 
-          <SettingsForm m={m} onSaved={() => router.refresh()} />
-
-          <button
-            type="button"
-            onClick={() => setView("history")}
-            className="bg-secondary hover:bg-accent flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors"
-          >
-            <History className="text-muted-foreground size-4" aria-hidden />
-            <span className="flex-1 text-left">Хөдөлгөөний түүх</span>
-            <ChevronRight
-              className="text-muted-foreground size-4"
-              aria-hidden
+          <div className="space-y-2">
+            <NavRow
+              icon={Settings2}
+              label="Тохиргоо"
+              hint="Нэр, төрөл, өртөг, доод хэмжээ"
+              onClick={() => setView("settings")}
             />
-          </button>
+            <NavRow
+              icon={History}
+              label="Хөдөлгөөний түүх"
+              onClick={() => setView("history")}
+            />
+          </div>
         </div>
       )}
     </ResponsiveDialog>
+  );
+}
+
+/** Нийт / захиалгад / боломжтой — боломжтой нь төлөвийн өнгөөр томоор. */
+function StockSummary({ m }: { m: PackagingMaterial }) {
+  const s = packagingMaterialStatus(m);
+  return (
+    <dl className="bg-muted/40 grid grid-cols-3 items-end gap-2 rounded-lg px-4 py-3">
+      <div>
+        <dt className="text-muted-foreground text-xs">Боломжтой</dt>
+        <dd
+          className={cn(
+            "text-2xl font-semibold tabular-nums",
+            TONE[s.tone === "muted" ? "ok" : s.tone],
+          )}
+        >
+          {m.available}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Захиалгад орсон</dt>
+        <dd className="text-sm tabular-nums">{m.reserved}</dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground text-xs">Нийт</dt>
+        <dd className="text-sm tabular-nums">{m.onHand}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function NavRow({
+  icon: Icon,
+  label,
+  hint,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  hint?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="bg-secondary hover:bg-accent flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors"
+    >
+      <Icon className="text-muted-foreground size-4 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{label}</span>
+        {hint && (
+          <span className="text-muted-foreground block text-xs">{hint}</span>
+        )}
+      </span>
+      <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+    </button>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-muted-foreground hover:text-foreground -ml-1 flex min-h-11 items-center gap-1 text-sm font-medium transition-colors"
+    >
+      <ChevronLeft className="size-4" aria-hidden />
+      Буцах
+    </button>
   );
 }
 
@@ -501,33 +615,24 @@ function StockForm({
       }}
       className="space-y-3"
     >
-      <div className="bg-secondary grid grid-cols-2 gap-1 rounded-lg p-1">
-        {(["add", "remove"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={mode === k}
-            onClick={() => {
-              setMode(k);
-              setErrors({});
-            }}
-            className={cn(
-              "min-h-11 rounded-md text-sm font-medium transition-colors",
-              mode === k
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {k === "add" ? "Нөөц нэмэх" : "Нөөц хасах"}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        label="Нөөцийн үйлдэл"
+        tabs={[
+          { value: "add", label: "Нэмэх" },
+          { value: "remove", label: "Хасах" },
+        ]}
+        value={mode}
+        onChange={(k) => {
+          setMode(k);
+          setErrors({});
+        }}
+      />
       <div className={mode === "add" ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
         <Field
-          label={mode === "add" ? "Нэмэх ширхэг" : "Хасах ширхэг"}
+          label={mode === "add" ? "Нэмэх тоо" : "Хасах тоо"}
           error={errors.qty}
         >
-          <MoneyInput value={qty} onChange={setQty} />
+          <MoneyInput value={qty} onChange={setQty} unit="ш" />
         </Field>
         {mode === "add" && (
           <Field
@@ -536,12 +641,17 @@ function StockForm({
                 align="end"
                 tip="Хоосон бол өртөггүй нэмэлт (олдсон, буцаалт) — дундаж өртөг өөрчлөгдөхгүй."
               >
-                Нэгж авсан үнэ (₮)
+                Нэгж авсан үнэ
               </TipLabel>
             }
             error={errors.unitCost}
           >
-            <MoneyInput value={unitCost} onChange={setUnitCost} />
+            <MoneyInput
+              value={unitCost}
+              onChange={setUnitCost}
+              unit="₮"
+              placeholder="Өртөггүй"
+            />
           </Field>
         )}
       </div>
@@ -562,21 +672,51 @@ function StockForm({
         <Input
           value={note}
           maxLength={200}
+          placeholder={
+            mode === "add" ? "Заавал биш" : "Ж: гэмтсэн, тооллогоор дутсан"
+          }
           onChange={(e) => setNote(e.target.value)}
         />
       </Field>
       {mode === "add" && qtyOk && hasCost && isCount(unitCost) && (
-        <p className="text-muted-foreground text-xs">
-          Нийт авсан үнэ {formatPrice(q * digits(unitCost))}
-        </p>
+        <dl className="bg-muted/40 space-y-1 rounded-md px-3 py-2 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">Нийт авсан үнэ</dt>
+            <dd className="font-medium tabular-nums">
+              {formatPrice(q * digits(unitCost))}
+            </dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">Шинэ нэгж өртөг</dt>
+            <dd className="tabular-nums">
+              {formatPrice(
+                Math.round(
+                  (m.unitCost * m.onHand + digits(unitCost) * q) /
+                    (m.onHand + q),
+                ),
+              )}
+            </dd>
+          </div>
+        </dl>
       )}
       {errors.form && (
         <p role="alert" className="text-destructive text-sm">
           {errors.form}
         </p>
       )}
-      <LoadingButton type="submit" loading={busy} className="w-full">
-        {mode === "add" ? "Нөөц нэмэх" : "Нөөц хасах"}
+      <LoadingButton
+        type="submit"
+        loading={busy}
+        variant={mode === "remove" ? "destructive" : "default"}
+        className="w-full"
+      >
+        {mode === "add"
+          ? qtyOk
+            ? `${q} ширхэг нэмэх`
+            : "Нөөц нэмэх"
+          : qtyOk
+            ? `${q} ширхэг хасах`
+            : "Нөөц хасах"}
       </LoadingButton>
     </form>
   );
@@ -613,6 +753,13 @@ function SettingsForm({
     }
   }
 
+  // Өөрчлөгдөөгүй бол «Хадгалах» идэвхгүй (submit нь ч хоосон бол юу ч илгээхгүй).
+  const dirty =
+    name.trim() !== m.name ||
+    kind !== m.kind ||
+    unitCost !== String(Math.round(m.unitCost)) ||
+    low !== String(m.lowThreshold);
+
   function submit() {
     const found: Record<string, string> = {};
     if (!name.trim()) found.name = "Нэр оруулна уу";
@@ -638,9 +785,29 @@ function SettingsForm({
         e.preventDefault();
         submit();
       }}
-      className="border-border space-y-3 border-t pt-4"
+      className="space-y-4"
     >
       <h3 className="text-sm font-medium">Тохиргоо</h3>
+      <label className="bg-muted/40 flex min-h-11 items-start gap-3 rounded-lg px-3 py-2.5 text-sm">
+        <Checkbox
+          className="mt-0.5"
+          checked={m.isActive}
+          disabled={busy}
+          onCheckedChange={(c) =>
+            void save(
+              { isActive: c === true },
+              c === true ? "Идэвхтэй боллоо" : "Идэвхгүй боллоо",
+            )
+          }
+        />
+        <span>
+          <span className="block font-medium">Идэвхтэй</span>
+          <span className="text-muted-foreground block text-xs">
+            Дармагц шууд хадгалагдана. Идэвхгүй бол энэ материалтай боолт
+            checkout-д харагдахгүй.
+          </span>
+        </span>
+      </label>
       <Field label="Нэр" error={errors.name}>
         <Input
           value={name}
@@ -654,41 +821,33 @@ function SettingsForm({
       <div className="grid grid-cols-2 gap-3">
         <Field
           label={
-            <TipLabel tip="Нөөц нэмэхэд авсан үнээр автоматаар дундажлагдана. Гараар засахаа зөвхөн алдаа гарсан үед.">
+            <TipLabel tip="Нөөц нэмэхэд авсан үнээр автоматаар дундажлагдана. Гараар зөвхөн алдаа засахад өөрчилнө.">
               Нэгж өртөг
             </TipLabel>
           }
           error={errors.unitCost}
         >
-          <MoneyInput value={unitCost} onChange={setUnitCost} />
+          <MoneyInput value={unitCost} onChange={setUnitCost} unit="₮" />
         </Field>
-        <Field label="Анхааруулах" error={errors.low}>
-          <MoneyInput value={low} onChange={setLow} />
+        <Field
+          label={
+            <TipLabel tip={LOW_TIP} align="end">
+              Доод хэмжээ
+            </TipLabel>
+          }
+          error={errors.low}
+        >
+          <MoneyInput value={low} onChange={setLow} unit="ш" />
         </Field>
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <Checkbox
-            checked={m.isActive}
-            disabled={busy}
-            onCheckedChange={(c) =>
-              void save(
-                { isActive: c === true },
-                c === true ? "Идэвхтэй боллоо" : "Идэвхгүй боллоо",
-              )
-            }
-          />
-          Идэвхтэй
-        </label>
-        <LoadingButton type="submit" loading={busy} variant="secondary">
-          Хадгалах
-        </LoadingButton>
-      </div>
-      {!m.isActive && (
-        <p className="text-muted-foreground -mt-2 text-xs">
-          Идэвхгүй материалтай боолтын сонголт checkout-д харагдахгүй.
-        </p>
-      )}
+      <LoadingButton
+        type="submit"
+        loading={busy}
+        disabled={!dirty}
+        className="w-full"
+      >
+        Хадгалах
+      </LoadingButton>
     </form>
   );
 }
@@ -707,14 +866,7 @@ function MoveHistory({
       ref={ref}
       className="animate-in fade-in-0 slide-in-from-right-8 space-y-3 duration-200"
     >
-      <button
-        type="button"
-        onClick={onBack}
-        className="text-muted-foreground hover:text-foreground -ml-1 flex min-h-11 items-center gap-1 text-sm font-medium transition-colors"
-      >
-        <ChevronLeft className="size-4" aria-hidden />
-        Буцах
-      </button>
+      <BackButton onClick={onBack} />
       <h3 className="text-sm font-medium">Сүүлийн 20 хөдөлгөөн</h3>
       {moves == null ? (
         <p className="text-muted-foreground text-xs">Уншиж байна…</p>
@@ -734,14 +886,20 @@ function MoveHistory({
                   {formatDateTime(mv.at)}
                 </span>
               </span>
-              <span className="shrink-0 text-right tabular-nums">
+              <span
+                className={cn(
+                  "shrink-0 text-right font-medium tabular-nums",
+                  mv.deltaOnHand < 0 && "text-destructive",
+                  mv.deltaOnHand === 0 && "text-muted-foreground font-normal",
+                )}
+              >
                 {mv.deltaOnHand !== 0 &&
                   `${mv.deltaOnHand > 0 ? "+" : ""}${mv.deltaOnHand}`}
                 {mv.deltaOnHand === 0 &&
                   mv.deltaReserved !== 0 &&
                   `${mv.deltaReserved > 0 ? "+" : ""}${mv.deltaReserved} түгжээ`}
                 {mv.cost != null && (
-                  <span className="text-muted-foreground block">
+                  <span className="text-muted-foreground block font-normal">
                     {formatPrice(mv.cost)}
                   </span>
                 )}
