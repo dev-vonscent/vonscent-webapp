@@ -1008,19 +1008,22 @@ export const FEATURE_FLAGS = {
   packaging_options: {
     label: "Бэлгийн боолтын сонголт (материалын нөөц)",
     description:
-      "Checkout-ийн бэлгийн боолт нь бараа биш, материалаас бүрдэх боолтын сонголт. Админ → «Материалын нөөц» (/admin/bottles): сав + хайрцаг, боолтын нэмэлт материал, баярын гадуур боолтын нөөц, нэгж өртөг, санал зарах үнэ, нөөц нэмэх/хасах, хөдөлгөөний түүх (0225). Админ → «Бэлгийн боолт» (/admin/packaging): сонголт, материалын жор, зарах үнэ, харагдах хугацаа, хуулбарлах; захиалгад орсон баярын сонголт түгжигдэнэ (0226). Checkout: нэмэлт барааны «Бэлгийн боодол»-ын оронд боолтын сонголт (/api/packaging-options) — place_order материалыг reserve хийж snapshot бичнэ, үнэ нь orders.packaging_fee-ээр total-д; хүргэгдэхэд commit, цуцлагдахад release; санхүүд орлого, материалын өртөг, «Бэлгийн боолт» задаргаа (0227). Хаалттай үед хуудас «Савны нөөц» хэвээр, /admin/packaging ба API 404, place_order боолттой хүсэлтийг татгалзана — юу ч хуримтлагдахгүй.",
+      "Checkout-ийн бэлгийн боолт нь бараа биш, материалаас бүрдэх боолтын сонголт. Админ → «Материалын нөөц» (/admin/bottles): сав, хайрцаг (тууз, наалттайгаа), баярын гадуур боолтын нөөц, нэгж өртөг, нөөц нэмэх/хасах, хөдөлгөөний түүх (0225). Админ → «Бэлгийн боолт» (/admin/packaging): сонголт, материалын жор, зарах үнэ, харагдах хугацаа, хуулбарлах; захиалгад орсон баярын сонголт түгжигдэнэ (0226). Checkout: нэмэлт барааны «Бэлгийн боодол»-ын оронд боолтын сонголт (/api/packaging-options) — place_order материалыг reserve хийж snapshot бичнэ, үнэ нь orders.packaging_fee-ээр total-д; хүргэгдэхэд commit, цуцлагдахад release; санхүүд орлого, материалын өртөг, «Бэлгийн боолт» задаргаа (0227). Хаалттай үед хуудас «Савны нөөц» хэвээр, /admin/packaging ба API 404, place_order боолттой хүсэлтийг татгалзана — юу ч хуримтлагдахгүй.",
   },
 } as const satisfies Record<string, FeatureFlagMeta>;
 
-/** Боолтын материалын төрөл (0225 `packaging_materials.kind` check-тэй ижил). */
-export const PACKAGING_MATERIAL_KINDS = ["box", "wrap", "seasonal"] as const;
+/**
+ * Боолтын материалын төрөл. Хайрцгийг тууз, наалттай нь нэг материал болгож
+ * оруулдаг тул «нэмэлт материал» (`wrap`) хэрэглэхгүй — 0225-ийн check-д
+ * үлдсэн ч (expand-only) UI/API зөвхөн эдгээрийг зөвшөөрнө.
+ */
+export const PACKAGING_MATERIAL_KINDS = ["box", "seasonal"] as const;
 export type PackagingMaterialKind = (typeof PACKAGING_MATERIAL_KINDS)[number];
 export const PACKAGING_MATERIAL_KIND_LABEL: Record<
   PackagingMaterialKind,
   string
 > = {
   box: "Хайрцаг",
-  wrap: "Боолтын нэмэлт материал",
   seasonal: "Баярын гадуур боолт",
 };
 

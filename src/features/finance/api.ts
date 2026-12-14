@@ -1,4 +1,5 @@
 import "server-only";
+import type { PackagingMaterialKind } from "@/lib/constants";
 import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/lib/supabase/server";
 import { callRpc } from "@/lib/supabase/rpc";
@@ -258,7 +259,7 @@ export interface PackagingReport {
     revenue: number;
     cost: number;
   }[];
-  kinds: { kind: "box" | "wrap" | "seasonal"; qty: number; cost: number }[];
+  kinds: { kind: PackagingMaterialKind; qty: number; cost: number }[];
 }
 
 export async function getPackagingReport(
