@@ -156,6 +156,13 @@ const GROUPS: NavGroup[] = [
         flagLabel: { flag: "packaging_options", label: "Материалын нөөц" },
         icon: FlaskConical,
       },
+      // Checkout-ийн бэлгийн боолтын сонголт — бараа биш (0226).
+      {
+        href: "/admin/packaging",
+        label: "Бэлгийн боолт",
+        icon: Gift,
+        flag: "packaging_options",
+      },
       // Бэлгийн хайрцаг, грамын сав, үлдэгдэлтэй шил г.м. (0145).
       {
         href: "/admin/extras",

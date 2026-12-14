@@ -68,3 +68,42 @@ export const packagingStockSchema = z.discriminatedUnion("mode", [
 ]);
 
 export type PackagingStockInput = z.infer<typeof packagingStockSchema>;
+
+/**
+ * Боолтын сонголт (0226). Үнэ заавал — маягт хоосон үед материалынхаа
+ * нэмэгдэх үнийн нийлбэрээр бөглөнө (клиент талд).
+ */
+export const packagingOptionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(300).default(""),
+    imageUrl: z.string().url().max(500).nullable().default(null),
+    price: money,
+    isSeasonal: z.boolean().default(false),
+    visibleFrom: day.nullable().default(null),
+    visibleTo: day.nullable().default(null),
+    isActive: z.boolean().default(true),
+    sort: z.number().int().min(-1000).max(1000).default(0),
+    materials: z
+      .array(
+        z
+          .object({
+            materialId: z.string().uuid(),
+            qty: z.number().int().min(1).max(20),
+          })
+          .strict(),
+      )
+      .min(1, "Ядаж нэг материал сонгоно уу")
+      .max(10)
+      .refine(
+        (rows) => new Set(rows.map((r) => r.materialId)).size === rows.length,
+        "Нэг материал хоёр удаа орсон байна",
+      ),
+  })
+  .strict()
+  .refine(
+    (v) => !v.visibleFrom || !v.visibleTo || v.visibleTo >= v.visibleFrom,
+    { message: "Дуусах өдөр эхлэхээс өмнө байна", path: ["visibleTo"] },
+  );
+
+export type PackagingOptionInput = z.infer<typeof packagingOptionSchema>;
