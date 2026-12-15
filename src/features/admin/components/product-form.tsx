@@ -31,6 +31,7 @@ import {
 } from "./variant-price-table";
 import { MultiCheck, useToggleList } from "./multi-check";
 import { CustomTagField } from "./custom-tag-field";
+import { FormActionBar } from "./form-action-bar";
 import { productErrorMessage } from "@/features/admin/lib/product-errors";
 import { DescriptionFields } from "./description-fields";
 import { type GalleryImage } from "./product-images";
@@ -569,38 +570,25 @@ export function ProductForm({
         </CardContent>
       </Card>
 
-      {/* Үргэлж харагдах footer: ~30 талбарын доор байсан тул хадгалах гэж
-          бүтэн формыг доош гүйлгэдэг байв. Алдааг товчны яг дээр нь харуулна —
-          формын дунд гарвал админ анзаардаггүй. */}
-      <div className="bg-background/90 sticky bottom-0 z-10 -mx-4 space-y-3 border-t px-4 py-3 backdrop-blur max-md:-mb-8 max-md:pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:-mx-8 lg:px-8">
-        {result && (
-          // role="alert" so a save failure is announced, not just painted.
-          <p
-            role="alert"
-            className="bg-destructive/10 text-destructive rounded-md px-4 py-3 text-sm"
-          >
-            {result}
-          </p>
-        )}
-        <div className="flex gap-3">
-          <LoadingButton
-            loading={pending}
-            type="submit"
-            size="lg"
-            className="flex-1 md:flex-none"
-          >
-            Бараа хадгалах
-          </LoadingButton>
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            onClick={() => router.push("/admin/products")}
-          >
-            Болих
-          </Button>
-        </div>
-      </div>
+      {/* Үргэлж харагдах footer — form-action-bar.tsx. */}
+      <FormActionBar error={result} className="max-md:-mb-8">
+        <LoadingButton
+          loading={pending}
+          type="submit"
+          size="lg"
+          className="flex-1 md:flex-none"
+        >
+          Бараа хадгалах
+        </LoadingButton>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          onClick={() => router.push("/admin/products")}
+        >
+          Болих
+        </Button>
+      </FormActionBar>
     </form>
   );
 }

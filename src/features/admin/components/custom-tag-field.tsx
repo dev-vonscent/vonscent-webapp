@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { MultiCheck } from "./multi-check";
-import { AddCustomTag } from "./add-custom-tag";
 import { CustomTagActions } from "./custom-tag-actions";
 import { BulkTagSelect } from "./bulk-tag-select";
 import type { CustomTagOption } from "@/features/taxonomy/api";
@@ -50,7 +49,7 @@ export function CustomTagField({
         options={pool.map((t) => ({ value: t.slug, label: t.name }))}
         selected={selected}
         onToggle={onToggle}
-        empty="Одоогоор таг алга — доороос нэмнэ үү."
+        empty="Одоогоор таг алга — «Жагсаалтаар нэмэх»-ээр нэмнэ үү."
         renderAction={(o) => {
           const tag = pool.find((t) => t.slug === o.value);
           if (!tag) return null;
@@ -83,7 +82,6 @@ export function CustomTagField({
         onToggle={onToggle}
         onCreated={addCreated}
       />
-      <AddCustomTag pool={pool} onCreated={addCreated} />
     </div>
   );
 }

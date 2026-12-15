@@ -52,6 +52,7 @@ import {
 } from "./variant-price-table";
 import { MultiCheck, useToggleList } from "./multi-check";
 import { CustomTagField } from "./custom-tag-field";
+import { FormActionBar } from "./form-action-bar";
 import { productErrorMessage } from "@/features/admin/lib/product-errors";
 import { DescriptionFields } from "./description-fields";
 import { ProductImageStudio } from "./product-image-studio";
@@ -709,38 +710,28 @@ export function ProductEditForm({
         </CardContent>
       </Card>
 
-      {/* Үргэлж харагдах footer — product-form.tsx-ийг үз. Алдаа товчны яг
-          дээр гарна. */}
-      <div className="bg-background/90 sticky bottom-0 z-10 -mx-4 space-y-3 border-t px-4 py-3 backdrop-blur max-md:pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:-mx-8 lg:px-8">
-        {msg && (
-          // role="alert" so a save failure is announced, not just painted.
-          <p
-            ref={errorRef}
-            role="alert"
-            tabIndex={-1}
-            className="bg-destructive/10 text-destructive rounded-md px-4 py-3 text-sm"
-          >
-            {msg}
-          </p>
-        )}
-        <div className="flex gap-3">
-          <LoadingButton
-            loading={pending}
-            type="submit"
-            size="lg"
-            className="flex-1 md:flex-none"
-          >
-            Хадгалах
-          </LoadingButton>
-          <Button type="button" variant="secondary" size="lg" onClick={cancel}>
-            Болих
-          </Button>
-        </div>
-      </div>
+      {/* Үргэлж харагдах footer — form-action-bar.tsx. */}
+      <FormActionBar
+        error={msg}
+        errorRef={errorRef}
+        hint={dirty ? "Хадгалаагүй өөрчлөлт байна" : null}
+      >
+        <LoadingButton
+          loading={pending}
+          type="submit"
+          size="lg"
+          className="flex-1 md:flex-none"
+        >
+          Хадгалах
+        </LoadingButton>
+        <Button type="button" variant="secondary" size="lg" onClick={cancel}>
+          Болих
+        </Button>
+      </FormActionBar>
 
       {/* Устгах нь буцаагдахгүй үйлдэл тул хадгалах товчноос тусад нь,
           формын хамгийн доор. */}
-      <div className="flex justify-end pb-safe">
+      <div className="pb-safe flex justify-end">
         <Button
           type="button"
           variant="ghost"
