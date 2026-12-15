@@ -79,7 +79,7 @@ describe("CustomTagField", () => {
     expect(screen.queryByText("Ваниль")).toBeNull();
   });
 
-  it("ticks a tag added from the input", async () => {
+  it("ticks existing tags and creates + ticks missing ones from a pasted list", async () => {
     const user = userEvent.setup();
     adminFetch.mockResolvedValue({
       ok: true,
@@ -87,11 +87,22 @@ describe("CustomTagField", () => {
     });
 
     render(<Harness initial={[]} />);
-    await user.type(screen.getByLabelText("Шинэ нэмэлт таг"), "Уд");
-    await user.click(screen.getByRole("button", { name: "Таг нэмэх" }));
+    await user.click(screen.getByRole("button", { name: "Жагсаалтаар нэмэх" }));
+    await user.type(
+      await screen.findByLabelText("Тагуудын нэрс"),
+      "оффис, Ваниль, Уд",
+    );
+    await user.click(screen.getByRole("button", { name: "3 таг сонгох" }));
 
     await waitFor(() =>
-      expect(screen.getByTestId("selected")).toHaveTextContent("ud"),
+      expect(screen.getByTestId("selected")).toHaveTextContent(
+        "office,vanil,ud",
+      ),
     );
+    // Зөвхөн байхгүй нэр л шинээр үүснэ.
+    expect(adminFetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(adminFetch.mock.calls[0][1].body)).toEqual({
+      name: "Уд",
+    });
   });
 });
