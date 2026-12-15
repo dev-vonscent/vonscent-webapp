@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 /**
  * Барааны формын доод талд үргэлж харагдах үйлдлийн мөр.
  *
- * - Тунгалаг биш дэвсгэр + тод хил: доор гүйж буй агуулга нэвт харагдаж,
- *   товч хуудастайгаа уусдаг байв.
- * - Алдаа desktop дээр товчны хажууд нэг мөрөнд (мөр өндөрсдөггүй), утсан
- *   дээр товчны дээр. Icon-той тул зөвхөн өнгөөр ялгагдахгүй.
- * - `hint` — алдаагүй үеийн чимээгүй төлөв (ж: хадгалаагүй өөрчлөлт).
+ * Desktop: картуудтай ижил өргөнтэй, доороосоо зайтай хөвөгч карт
+ * (`shadow-lift`) — хуудастай уусдаггүй, grid-ээсээ гарахгүй. Зүүн талд
+ * төлөв (алдаа / хадгалаагүй өөрчлөлт), баруун талд үйлдэл — үндсэн нь
+ * хамгийн баруун талд.
+ * Утас: дэлгэцийн доод ирмэгт наалдсан бүтэн өргөнтэй мөр (safe area).
  */
 export function FormActionBar({
   error,
@@ -22,34 +22,41 @@ export function FormActionBar({
 }: {
   error?: string | null;
   errorRef?: React.Ref<HTMLParagraphElement>;
+  /** Алдаагүй үеийн намуухан төлөв (ж: «Хадгалаагүй өөрчлөлт байна»). */
   hint?: React.ReactNode;
   className?: string;
-  /** Товчнууд — эхнийх нь үндсэн үйлдэл. */
+  /** Товчнууд — хоёрдогч нь эхэнд, үндсэн нь сүүлд (баруун талд). */
   children: React.ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "bg-background border-border sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t px-4 py-3 max-md:pb-[max(env(safe-area-inset-bottom),0.75rem)] md:flex-row md:items-center lg:-mx-8 lg:px-8",
+        "sticky bottom-0 z-10",
+        "bg-card border-border -mx-4 border-t px-4 py-3 max-md:pb-[max(env(safe-area-inset-bottom),0.75rem)]",
+        "md:shadow-lift md:bottom-4 md:mx-0 md:rounded-xl md:border md:py-3 md:pr-3 md:pl-5",
         className,
       )}
     >
-      <div className="flex gap-3 max-md:order-last">{children}</div>
-      {error ? (
-        <p
-          ref={errorRef}
-          role="alert"
-          tabIndex={-1}
-          className="bg-destructive/10 text-destructive flex min-w-0 flex-1 items-start gap-2 rounded-md px-3 py-2 text-sm outline-none"
-        >
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>{error}</span>
-        </p>
-      ) : (
-        hint && (
-          <p className="text-muted-foreground text-sm max-md:hidden">{hint}</p>
-        )
-      )}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+        {error ? (
+          <p
+            ref={errorRef}
+            role="alert"
+            tabIndex={-1}
+            className="text-destructive flex min-w-0 items-start gap-2 text-sm outline-none"
+          >
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>{error}</span>
+          </p>
+        ) : (
+          <p className="text-muted-foreground min-w-0 truncate text-sm max-md:hidden">
+            {hint}
+          </p>
+        )}
+        <div className="flex shrink-0 gap-2 max-md:[&>*:last-child]:flex-1">
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

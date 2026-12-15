@@ -714,19 +714,14 @@ export function ProductEditForm({
       <FormActionBar
         error={msg}
         errorRef={errorRef}
-        hint={dirty ? "Хадгалаагүй өөрчлөлт байна" : null}
+        hint={dirty ? "Хадгалаагүй өөрчлөлт байна" : "Өөрчлөлт алга"}
       >
-        <LoadingButton
-          loading={pending}
-          type="submit"
-          size="lg"
-          className="flex-1 md:flex-none"
-        >
-          Хадгалах
-        </LoadingButton>
-        <Button type="button" variant="secondary" size="lg" onClick={cancel}>
+        <Button type="button" variant="ghost" onClick={cancel}>
           Болих
         </Button>
+        <LoadingButton loading={pending} type="submit">
+          Хадгалах
+        </LoadingButton>
       </FormActionBar>
 
       {/* Устгах нь буцаагдахгүй үйлдэл тул хадгалах товчноос тусад нь,

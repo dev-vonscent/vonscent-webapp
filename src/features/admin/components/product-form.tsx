@@ -571,23 +571,21 @@ export function ProductForm({
       </Card>
 
       {/* Үргэлж харагдах footer — form-action-bar.tsx. */}
-      <FormActionBar error={result} className="max-md:-mb-8">
-        <LoadingButton
-          loading={pending}
-          type="submit"
-          size="lg"
-          className="flex-1 md:flex-none"
-        >
-          Бараа хадгалах
-        </LoadingButton>
+      <FormActionBar
+        error={result}
+        hint={"Шинэ бараа — хадгалмагц жагсаалтад нэмэгдэнэ"}
+        className="max-md:-mb-8"
+      >
         <Button
           type="button"
-          variant="secondary"
-          size="lg"
+          variant="ghost"
           onClick={() => router.push("/admin/products")}
         >
           Болих
         </Button>
+        <LoadingButton loading={pending} type="submit">
+          Бараа хадгалах
+        </LoadingButton>
       </FormActionBar>
     </form>
   );
