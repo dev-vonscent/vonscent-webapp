@@ -4,6 +4,7 @@ import * as React from "react";
 import { MultiCheck } from "./multi-check";
 import { AddCustomTag } from "./add-custom-tag";
 import { CustomTagActions } from "./custom-tag-actions";
+import { BulkTagSelect } from "./bulk-tag-select";
 import type { CustomTagOption } from "@/features/taxonomy/api";
 
 /**
@@ -65,6 +66,7 @@ export function CustomTagField({
           );
         }}
       />
+      <BulkTagSelect pool={pool} selected={selected} onToggle={onToggle} />
       <AddCustomTag
         pool={pool}
         onCreated={(tag) => {
