@@ -32,6 +32,17 @@ export function CustomTagField({
   const [pool, setPool] = React.useState(initialPool);
   React.useEffect(() => setPool(initialPool), [initialPool]);
 
+  function addCreated(tag: CustomTagOption) {
+    setPool((prev) =>
+      prev.some((t) => t.id === tag.id)
+        ? prev
+        : [...prev, tag].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+    // Coining a tag while editing a product means you want it on that
+    // product; ticking it is the point of doing it here.
+    if (!selected.includes(tag.slug)) onToggle(tag.slug);
+  }
+
   return (
     <div className="space-y-3">
       <MultiCheck
@@ -66,20 +77,13 @@ export function CustomTagField({
           );
         }}
       />
-      <BulkTagSelect pool={pool} selected={selected} onToggle={onToggle} />
-      <AddCustomTag
+      <BulkTagSelect
         pool={pool}
-        onCreated={(tag) => {
-          setPool((prev) =>
-            prev.some((t) => t.id === tag.id)
-              ? prev
-              : [...prev, tag].sort((a, b) => a.name.localeCompare(b.name)),
-          );
-          // Coining a tag while editing a product means you want it on that
-          // product; ticking it is the point of doing it here.
-          if (!selected.includes(tag.slug)) onToggle(tag.slug);
-        }}
+        selected={selected}
+        onToggle={onToggle}
+        onCreated={addCreated}
       />
+      <AddCustomTag pool={pool} onCreated={addCreated} />
     </div>
   );
 }
