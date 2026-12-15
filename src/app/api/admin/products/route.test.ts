@@ -17,6 +17,9 @@ const deletedIds: string[] = [];
 /** Харагдах зургийн тоо (`hasVisibleImage`) — нийтлэх эсэхийг шийднэ. */
 let imageCount = 1;
 const statusUpdates: unknown[] = [];
+/** Санд аль хэдийн байгаа slug-ууд (freeSlug-ийн `like` хайлт). */
+let takenSlugs: string[] = [];
+const insertedSlugs: string[] = [];
 /** `getUntranslatedNotes`-ийн хариу — англи нэргүй нот. */
 let untranslated: string[] = [];
 
@@ -52,11 +55,20 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (table: string) => {
       if (table === "products") {
         return {
-          insert: () => ({
-            select: () => ({
-              single: async () => ({ data: { id: "p1" }, error: null }),
+          select: () => ({
+            like: async () => ({
+              data: takenSlugs.map((slug) => ({ slug })),
+              error: null,
             }),
           }),
+          insert: (row: { slug: string }) => {
+            insertedSlugs.push(row.slug);
+            return {
+              select: () => ({
+                single: async () => ({ data: { id: "p1" }, error: null }),
+              }),
+            };
+          },
           update: (row: unknown) => {
             statusUpdates.push(row);
             return { eq: async () => ok };
@@ -135,6 +147,8 @@ beforeEach(() => {
   imageCount = 1;
   statusUpdates.length = 0;
   untranslated = [];
+  takenSlugs = [];
+  insertedSlugs.length = 0;
 });
 
 describe("POST /api/admin/products — tags бүтэлгүйтвэл", () => {
@@ -228,5 +242,28 @@ describe("POST /api/admin/products — англи нэргүй нот", () => {
     untranslated = ["Юзу"];
     const res = await create({ notesTop: ["Юзу"] });
     expect(res.status).toBe(200);
+  });
+});
+
+describe("POST /api/admin/products — slug давхцал", () => {
+  it("чөлөөтэй бол brand-name slug хэвээр", async () => {
+    await create({});
+    expect(insertedSlugs).toEqual(["brand-test"]);
+  });
+
+  it("ижил нэртэй бараа байвал төрлийг залгана", async () => {
+    takenSlugs = ["brand-test"];
+    await create({});
+    expect(insertedSlugs[0]).toMatch(/^brand-test-[a-z]+$/);
+  });
+
+  it("төрөлтэй нь ч давхцвал дугаар залгана", async () => {
+    takenSlugs = ["brand-test"];
+    await create({});
+    const withConc = insertedSlugs[0];
+    takenSlugs = ["brand-test", withConc];
+    insertedSlugs.length = 0;
+    await create({});
+    expect(insertedSlugs).toEqual([`${withConc}-2`]);
   });
 });
