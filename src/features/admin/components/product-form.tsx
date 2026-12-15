@@ -31,6 +31,8 @@ import {
 } from "./variant-price-table";
 import { MultiCheck, useToggleList } from "./multi-check";
 import { CustomTagField } from "./custom-tag-field";
+import { FormActionBar } from "./form-action-bar";
+import { productErrorMessage } from "@/features/admin/lib/product-errors";
 import { DescriptionFields } from "./description-fields";
 import { type GalleryImage } from "./product-images";
 import { ProductImageStudio } from "./product-image-studio";
@@ -274,7 +276,7 @@ export function ProductForm({
       } else {
         // "Алдаа гарлаа." after thirty filled fields tells the operator
         // nothing — pass the server's own reason through.
-        setResult(`Хадгалж чадсангүй: ${res.error}`);
+        setResult(productErrorMessage(res.error));
       }
     } finally {
       setSubmitting(false);
@@ -568,34 +570,23 @@ export function ProductForm({
         </CardContent>
       </Card>
 
-      {result && (
-        // role="alert" so a save failure is announced, not just painted.
-        <p role="alert" className="bg-secondary rounded-md px-4 py-3 text-sm">
-          {result}
-        </p>
-      )}
-
-      {/* Sticky on a phone: the submit used to sit below ~30 fields, so saving
-          meant scrolling the whole form back down. `pb-safe` keeps it clear of
-          the iOS home indicator. */}
-      <div className="bg-background/85 sticky bottom-0 -mx-4 flex gap-3 px-4 py-3 backdrop-blur max-md:-mb-8 max-md:pb-[max(env(safe-area-inset-bottom),0.75rem)] md:static md:mx-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-        <LoadingButton
-          loading={pending}
-          type="submit"
-          size="lg"
-          className="flex-1 md:flex-none"
-        >
-          Бараа хадгалах
-        </LoadingButton>
+      {/* Үргэлж харагдах footer — form-action-bar.tsx. */}
+      <FormActionBar
+        error={result}
+        hint={"Шинэ бараа — хадгалмагц жагсаалтад нэмэгдэнэ"}
+        className="max-md:-mb-8"
+      >
         <Button
           type="button"
-          variant="secondary"
-          size="lg"
+          variant="ghost"
           onClick={() => router.push("/admin/products")}
         >
           Болих
         </Button>
-      </div>
+        <LoadingButton loading={pending} type="submit">
+          Бараа хадгалах
+        </LoadingButton>
+      </FormActionBar>
     </form>
   );
 }

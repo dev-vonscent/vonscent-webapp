@@ -28,6 +28,30 @@ function slugify(name: string, brand: string) {
     .replace(/\s+/g, "-");
 }
 
+/**
+ * `base` чөлөөтэй бол түүнийг, үгүй бол `base-<концентраци>`, дараа нь
+ * `-2`, `-3`… Хоосон slug (кирилл нэр) ч мөн адил.
+ */
+async function freeSlug(
+  supabase: NonNullable<ReturnType<typeof createAdminClient>>,
+  base: string,
+  concentration: string,
+) {
+  const root = base || "product";
+  const { data } = await supabase
+    .from("products")
+    .select("slug")
+    .like("slug", `${root.replace(/[%_]/g, "\\$&")}%`);
+  const taken = new Set((data ?? []).map((r: { slug: string }) => r.slug));
+  const conc = slugify(concentration, "").replace(/^-/, "");
+  const candidates = [base, conc ? `${root}-${conc}` : ""].filter(Boolean);
+  for (const c of candidates) if (!taken.has(c)) return c;
+  for (let i = 2; ; i++) {
+    const c = `${candidates.at(-1) ?? root}-${i}`;
+    if (!taken.has(c)) return c;
+  }
+}
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = productInputSchema.safeParse(body);
@@ -55,7 +79,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "NO_DB" }, { status: 500 });
   }
 
-  const slug = slugify(input.name, input.brand);
   const families = await sanitizeFamilies(input.scentFamilies);
   // `brand` stays the display text every reader uses; `brand_id` is what a
   // later rename in the brand list follows (0050). A name that isn't in the
@@ -70,6 +93,14 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+
+  // Ижил брэнд + нэртэй өөр концентраци (Extrait ба EDP г.м.) ижил slug
+  // үүсгэж `products_slug_key`-д унадаг байв — сул slug-ийг олно.
+  const slug = await freeSlug(
+    supabase,
+    slugify(input.name, input.brand),
+    concentration,
+  );
 
   const base = {
     slug,
@@ -169,6 +200,7 @@ export async function POST(req: Request) {
     .single();
 
   if (pErr || !product) {
+    console.error("product insert failed", { slug, error: pErr });
     return NextResponse.json({ error: "INSERT_FAILED" }, { status: 500 });
   }
   const productId = (product as { id: string }).id;

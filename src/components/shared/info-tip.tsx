@@ -14,10 +14,13 @@ import { cn } from "@/lib/utils";
 export function InfoTip({
   children,
   label = "Тайлбар",
+  align = "start",
   className,
 }: {
   children: ReactNode;
   label?: string;
+  /** `end` — баруун ирмэгт ойр (маягтын баруун багана) үед зүүн тийш дэлгэнэ. */
+  align?: "start" | "end";
   className?: string;
 }) {
   const id = useId();
@@ -34,7 +37,12 @@ export function InfoTip({
       <span
         id={id}
         role="tooltip"
-        className="bg-popover text-popover-foreground shadow-lift invisible absolute top-full left-0 z-50 mt-2 w-64 max-w-[80vw] rounded-md border px-3 py-2 font-sans text-xs/relaxed font-normal opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+        // Хаалттай үед display:none — нууц 16rem самбар dialog-ийн өргөнийг
+        // тэлж хажуу тийш scroll үүсгэдэг байсан.
+        className={cn(
+          "bg-popover text-popover-foreground shadow-lift absolute top-full z-50 mt-2 hidden w-64 max-w-[70vw] rounded-md border px-3 py-2 font-sans text-xs/relaxed font-normal group-focus-within:block group-hover:block",
+          align === "end" ? "right-0" : "left-0",
+        )}
       >
         {children}
       </span>
