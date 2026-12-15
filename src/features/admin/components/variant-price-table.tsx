@@ -127,7 +127,10 @@ export function VariantPriceTable({
 
   return (
     <div className="space-y-2">
-      <div className="bg-muted/20 overflow-x-auto rounded-lg">
+      {/* `relative`: Radix Checkbox-ийн нууц <input> (absolute) энэ scroll
+          хүрээнээс гарч утсан дээр хуудсыг хажуу тийш тэлдэг байв — тэгэхэд
+          browser хуудсыг жижигрүүлж, доорх sticky товчны мөр дэлгэцээс гардаг. */}
+      <div className="bg-muted/20 relative overflow-x-auto rounded-lg">
         <table className="w-full min-w-[320px] text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
             <tr>

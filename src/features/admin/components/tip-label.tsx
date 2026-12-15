@@ -11,15 +11,19 @@ import { InfoTip } from "@/components/shared/info-tip";
 export function TipLabel({
   children,
   tip,
+  align,
 }: {
   children: ReactNode;
   tip?: ReactNode;
+  align?: "start" | "end";
 }) {
   if (!tip) return <>{children}</>;
   return (
     <span className="inline-flex items-center gap-1">
       {children}
-      <InfoTip label="Тайлбар">{tip}</InfoTip>
+      <InfoTip label="Тайлбар" align={align}>
+        {tip}
+      </InfoTip>
     </span>
   );
 }
