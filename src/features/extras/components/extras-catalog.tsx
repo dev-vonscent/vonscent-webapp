@@ -121,7 +121,7 @@ export function ExtrasCatalog({
           }))}
           value={tab}
           onChange={selectTab}
-          className="md:max-w-xl"
+          className="md:max-w-md"
         />
       </div>
 

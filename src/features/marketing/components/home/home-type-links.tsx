@@ -32,19 +32,15 @@ const COLS: Record<number, string> = {
  * байхгүй тул «Бүтэн шил», «Нэмэлт бараа»-г хэрэглэгч эндээс олно
  * (extras-shop-plan §19.1; Baymard: үндсэн ангиллын 30–40%-ийг нүүрэнд).
  *
- * Дүрс дээр, нэр доор (ангиллын мөр) — 4–5 нүд болсон ч багтана. Хоёроос
+ * Дүрс дээр, нэр доор (ангиллын мөр). Хоёроос
  * цөөн нүдтэй (туг хаалттай) бол мөр гарахгүй.
  * Намхан: «Эрэлттэй» эхний дэлгэцэд багтах ёстой (e2e home.spec.ts).
  */
 export function HomeTypeLinks() {
   const extrasOn = useFeatureFlag("extras_shop");
   const giftCardsOn = useFeatureFlag("gift_cards");
+  // «Бэлэн багц» энд байхгүй — утасны доод цэсэнд байнга харагддаг (2026-12).
   const links: TypeLink[] = [
-    {
-      href: "/collections",
-      title: "Бэлэн багц",
-      image: "/type-collections.webp",
-    },
     ...(extrasOn
       ? [
           {
@@ -71,7 +67,7 @@ export function HomeTypeLinks() {
   ];
 
   // Туг хаалттай үед мөр бүхэлдээ нуугдана — prod өмнөхтэйгээ яг ижил
-  // (main дээр энэ мөр байгаагүй). Ганц «Бэлэн багц» нүд үлдээхгүй.
+  // (main дээр энэ мөр байгаагүй). Ганц нүд үлдээхгүй.
   // Шинэ төрөл (бэлгийн карт г.м.) өөрийн тугтай нэмэгдэхэд нүд нэмэгдэнэ.
   if (links.length < 2) return null;
 
@@ -85,17 +81,18 @@ export function HomeTypeLinks() {
             // картуудаас ялгарна). Дарах талбай нь padding-аар ≥44px.
             className="flex h-full flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-center transition-opacity select-none [-webkit-touch-callout:none] active:opacity-60"
           >
-            <span className="relative size-12 shrink-0">
+            {/* 3 нүд — дээрх хүйсний 3 карттай нэг баганад; дүрс томоор. */}
+            <span className="relative size-16 shrink-0">
               <Image
                 src={l.image}
                 alt=""
                 fill
-                sizes="48px"
+                sizes="64px"
                 draggable={false}
                 className="object-contain"
               />
             </span>
-            <span className="min-w-0 text-xs/tight font-semibold text-balance">
+            <span className="min-w-0 text-sm/tight font-semibold text-balance">
               {l.title}
             </span>
           </Link>
