@@ -48,7 +48,7 @@ export interface OrderSummarySource {
   loyaltyUsed: number;
   shippingFee: number;
   /**
-   * Бэлгийн боолтын үнэ (0227 `orders.packaging_fee`) — хөнгөлөлтөд
+   * Бэлгийн боолтын үнэ (0226 `orders.packaging_fee`) — хөнгөлөлтөд
    * хамаарахгүй, хүргэлтийн өмнө «+». 0 / байхгүй бол мөр гарахгүй.
    */
   packagingFee?: number;
@@ -148,9 +148,9 @@ export function orderSummaryRows(
 
   if ((o.packagingFee ?? 0) > 0) {
     rows.push({
-      label: o.packagingName
-        ? `Бэлгийн боолт · ${o.packagingName}`
-        : "Бэлгийн боолт",
+      // Боолтын нэр өөрөө хангалттай («Бэлгийн боолт · Бэлгийн боолт»
+      // гэж давхардаж байв). Нэргүй хуучин мөрөнд л ерөнхий нэр.
+      label: o.packagingName?.trim() || "Бэлгийн боолт",
       value: `+${formatPrice(o.packagingFee!)}`,
     });
   }
@@ -211,7 +211,7 @@ export function summarySource(o: {
   coupon_pct?: number | null;
   loyalty_used: number;
   shipping_fee: number;
-  /** 0227 — query уншаагүй / хуучин бол байхгүй. */
+  /** 0226 — query уншаагүй / хуучин бол байхгүй. */
   packaging_fee?: number | null;
   packaging_name?: string | null;
 }): OrderSummarySource {

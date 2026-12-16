@@ -1,5 +1,4 @@
 import "server-only";
-import type { PackagingMaterialKind } from "@/lib/constants";
 import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/lib/supabase/server";
 import { callRpc } from "@/lib/supabase/rpc";
@@ -250,16 +249,19 @@ export async function getUnitCosts(): Promise<UnitCostRow[]> {
   ];
 }
 
-/** Бэлгийн боолтын сарын тайлан (0227 `admin_packaging_report`). */
+/** Бэлгийн боолтын сарын тайлан (0226 `admin_packaging_report`). */
 export interface PackagingReport {
   options: {
+    /** Боолт устгагдсан бол null (snapshot нь хэвээр). */
+    optionId: string | null;
     name: string;
+    /** Тухайн үеийн зарах үнэ — ижил нэртэй боолтыг ялгана. */
+    price: number;
     isSeasonal: boolean;
     orders: number;
     revenue: number;
     cost: number;
   }[];
-  kinds: { kind: PackagingMaterialKind; qty: number; cost: number }[];
 }
 
 export async function getPackagingReport(

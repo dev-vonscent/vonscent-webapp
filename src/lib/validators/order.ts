@@ -111,7 +111,7 @@ export const checkoutSchema = z.object({
    */
   usedGoodsConsent: z.boolean().default(false),
   /**
-   * Бэлгийн боолтын сонголт (0227, туг `packaging_options`) — бараа биш.
+   * Бэлгийн боолтын сонголт (0226, туг `packaging_options`) — бараа биш.
    * `expectedPrice` нь хэрэглэгчийн харсан үнэ; зөрвөл SQL
    * `PACKAGING_PRICE_CHANGED`. `expected` (доор) нь боолтгүй барааны дүн.
    */

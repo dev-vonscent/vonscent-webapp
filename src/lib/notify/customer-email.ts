@@ -84,7 +84,7 @@ export async function buildOrderCustomerEmail(
     coupon_code: string | null;
     coupon_pct?: number | null;
     shipping_fee: number;
-    /** 0227 — бэлгийн боолт. */
+    /** 0226 — бэлгийн боолт. */
     packaging_fee?: number | null;
     packaging_name?: string | null;
     discount: number;
@@ -352,7 +352,7 @@ function summaryLines(
     coupon_code?: string | null;
     coupon_pct?: number | null;
     shipping_fee: number;
-    /** 0227 — бэлгийн боолт. */
+    /** 0226 — бэлгийн боолт. */
     packaging_fee?: number | null;
     packaging_name?: string | null;
     discount: number;

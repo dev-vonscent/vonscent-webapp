@@ -1,77 +1,85 @@
 import { describe, expect, it } from "vitest";
 import {
   optionAvailability,
-  optionLocked,
-  optionMaterialCost,
-  type PackagingOptionMaterial,
+  packagingStockStatus,
+  toPackagingOption,
 } from "./options";
 
-const box: PackagingOptionMaterial = {
-  materialId: "a",
-  name: "Хатуу дөрвөлжин хайрцаг",
-  kind: "box",
-  qty: 1,
-  unitCost: 1250.5,
+const base = {
   isActive: true,
+  visibleFrom: null,
+  visibleTo: null,
   available: 3,
 };
-const bag: PackagingOptionMaterial = {
-  ...box,
-  materialId: "b",
-  name: "Christmas уут",
-  kind: "seasonal",
-  unitCost: 400,
-  qty: 2,
-};
-
-describe("optionMaterialCost", () => {
-  it("sums materials × qty", () => {
-    expect(optionMaterialCost([box, bag])).toBe(1251 + 800);
-  });
-});
-
-describe("optionLocked", () => {
-  it("locks used seasonal options only", () => {
-    expect(optionLocked({ isSeasonal: true, orderCount: 1 })).toBe(true);
-    expect(optionLocked({ isSeasonal: true, orderCount: 0 })).toBe(false);
-    expect(optionLocked({ isSeasonal: false, orderCount: 5 })).toBe(false);
-  });
-});
 
 describe("optionAvailability", () => {
-  const base = {
-    isActive: true,
-    visibleFrom: "2026-12-01",
-    visibleTo: "2026-12-31",
-    materials: [box, bag],
-  };
-  it("is available inside the window with stock", () => {
-    expect(optionAvailability(base, "2026-12-01")).toEqual({ ok: true });
-    expect(optionAvailability(base, "2026-12-31")).toEqual({ ok: true });
+  const today = "2026-12-16";
+  it("ok when active, in range and in stock", () => {
+    expect(optionAvailability(base, today)).toEqual({ ok: true });
   });
-  it("respects the window and status", () => {
-    expect(optionAvailability(base, "2026-11-30")).toMatchObject({
-      reason: "not_yet",
+  it("hides inactive", () => {
+    expect(optionAvailability({ ...base, isActive: false }, today)).toEqual({
+      ok: false,
+      reason: "inactive",
     });
-    expect(optionAvailability(base, "2027-01-01")).toMatchObject({
-      reason: "ended",
-    });
+  });
+  it("respects UB date range (inclusive)", () => {
     expect(
-      optionAvailability({ ...base, isActive: false }, "2026-12-10"),
-    ).toMatchObject({ reason: "inactive" });
-  });
-  it("needs every material active and in stock", () => {
+      optionAvailability({ ...base, visibleFrom: "2026-12-17" }, today),
+    ).toEqual({ ok: false, reason: "not_yet" });
+    expect(
+      optionAvailability({ ...base, visibleTo: "2026-12-15" }, today),
+    ).toEqual({ ok: false, reason: "ended" });
     expect(
       optionAvailability(
-        { ...base, materials: [box, { ...bag, isActive: false }] },
-        "2026-12-10",
+        { ...base, visibleFrom: today, visibleTo: today },
+        today,
       ),
-    ).toMatchObject({ reason: "material_off" });
-    expect(
-      optionAvailability(
-        { ...base, materials: [box, { ...bag, available: 1 }] },
-        "2026-12-10",
-      ),
-    ).toMatchObject({ reason: "sold_out" });
+    ).toEqual({ ok: true });
+  });
+  it("hides sold out", () => {
+    expect(optionAvailability({ ...base, available: 0 }, today)).toEqual({
+      ok: false,
+      reason: "sold_out",
+    });
+  });
+});
+
+describe("toPackagingOption", () => {
+  it("clamps available at 0", () => {
+    const o = toPackagingOption({
+      id: "a",
+      name: "Шинэ жилийн боолт",
+      image_url: null,
+      price: 7900,
+      unit_cost: 3200,
+      on_hand: 2,
+      reserved: 2,
+      low_threshold: 5,
+      is_seasonal: true,
+      visible_from: null,
+      visible_to: null,
+      is_active: true,
+      sort: 0,
+      updated_at: "2026-12-16T00:00:00Z",
+    });
+    expect(o.available).toBe(0);
+    expect(o.unitCost).toBe(3200);
+  });
+});
+
+describe("packagingStockStatus", () => {
+  it("labels out / low / ok", () => {
+    expect(packagingStockStatus({ available: 0, lowThreshold: 5 }).tone).toBe(
+      "out",
+    );
+    expect(packagingStockStatus({ available: 5, lowThreshold: 5 })).toEqual({
+      text: "Цөөхөн · 5",
+      tone: "low",
+    });
+    expect(packagingStockStatus({ available: 60, lowThreshold: 5 })).toEqual({
+      text: "60",
+      tone: "ok",
+    });
   });
 });

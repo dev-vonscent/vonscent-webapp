@@ -5,7 +5,7 @@ import { getShopPackagingOptions } from "@/features/packaging/shop-api";
 export const dynamic = "force-dynamic";
 
 /**
- * Checkout-ийн бэлгийн боолтын сонголтууд (0226/0227). Туг хаалттай бол
+ * Checkout-ийн бэлгийн боолтын сонголтууд (0226/0226). Туг хаалттай бол
  * 404 — клиент хуучин үнэгүй «Бэлгийн боолт» chip-ээ харуулна. Нөөц
  * хөдөлдөг тул кэшгүй; зөвхөн checkout нээгдэхэд нэг удаа дуудагдана.
  */

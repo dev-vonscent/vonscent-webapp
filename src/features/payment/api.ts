@@ -39,7 +39,7 @@ interface OrderRow {
   /** 0199 — хувийн купоны хувь. */
   coupon_pct?: number | null;
   shipping_fee: number;
-  /** 0227 — бэлгийн боолт. */
+  /** 0226 — бэлгийн боолт. */
   packaging_fee?: number | null;
   packaging_name?: string | null;
   discount: number;

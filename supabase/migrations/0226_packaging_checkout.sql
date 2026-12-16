@@ -1,11 +1,11 @@
--- Бэлгийн боолтын сонголт checkout-д (packaging options, PR3/3).
+-- Бэлгийн боолтын сонголт checkout-д (packaging options, 2/2).
 -- Туг: `packaging_options`.
 --
 -- Захиалгад нэг боолт: `p_order.packaging_option_id` +
 -- `expected_packaging_price`. place_order:
---   · сонголт идэвхтэй, харагдах хугацаанд, үнэ зөрөөгүйг шалгана;
---   · материал бүрийг түгжиж нөөц хүрэлцэхийг шалгаад RESERVE хийнэ;
---   · snapshot (нэр, нэмэгдсэн үнэ, материал × тоо × нэгж өртөг) бичнэ;
+--   · боолт идэвхтэй, харагдах хугацаанд, үнэ зөрөөгүйг шалгана;
+--   · боолтыг түгжиж нөөц хүрэлцэхийг шалгаад 1 ширхэг RESERVE хийнэ;
+--   · snapshot (нэр, нэмэгдсэн үнэ, нэгж өртөг) бичнэ;
 --   · `orders.packaging_fee` ба `total`-д үнийг нэмнэ.
 -- Хүргэгдэхэд COMMIT, цуцлагдах / хугацаа дуусахад RELEASE, сэргээхэд
 -- дахин RESERVE — савныхтай ижил `order_stock_*` мөчлөгөөр.
@@ -29,7 +29,7 @@ alter table orders
   add column if not exists packaging_name text;
 
 comment on column orders.packaging_fee is
-  'Бэлгийн боолтын нэмэгдэх үнэ (0227) — total-д багтана. Задаргаа: order_packaging.';
+  'Бэлгийн боолтын нэмэгдэх үнэ (0226) — total-д багтана. Задаргаа: order_packaging.';
 
 do $$
 begin
@@ -53,16 +53,17 @@ create or replace function order_attach_packaging(
 declare
   v_opt packaging_options;
   v_today date := (now() at time zone 'Asia/Ulaanbaatar')::date;
-  v_mat record;
-  v_cost int := 0;
 begin
   if not feature_enabled('packaging_options') then
     raise exception 'PACKAGING_DISABLED' using errcode = 'check_violation';
   end if;
-  select * into v_opt from packaging_options where id = p_option for share;
+  -- Нөөц хөдөлгөх тул мөрийг түгжинэ (order_lock_stock-тэй ижил дараалал:
+  -- сав → боолт).
+  select * into v_opt from packaging_options where id = p_option for update;
   if not found or not v_opt.is_active
      or (v_opt.visible_from is not null and v_today < v_opt.visible_from)
-     or (v_opt.visible_to is not null and v_today > v_opt.visible_to) then
+     or (v_opt.visible_to is not null and v_today > v_opt.visible_to)
+     or v_opt.on_hand - v_opt.reserved < 1 then
     raise exception 'PACKAGING_UNAVAILABLE:%', jsonb_build_object('option_id', p_option)
       using errcode = 'check_violation';
   end if;
@@ -72,51 +73,12 @@ begin
       using errcode = 'check_violation';
   end if;
 
-  -- Материалыг id-ийн дарааллаар түгжинэ (order_lock_stock-тэй ижил).
-  perform 1 from packaging_materials
-   where id in (select material_id from packaging_option_materials
-                 where option_id = p_option)
-   order by id for update;
-
-  if not exists (select 1 from packaging_option_materials where option_id = p_option) then
-    raise exception 'PACKAGING_UNAVAILABLE:%', jsonb_build_object('option_id', p_option)
-      using errcode = 'check_violation';
-  end if;
-
-  for v_mat in
-    select m.*, pm.qty as need
-      from packaging_option_materials pm
-      join packaging_materials m on m.id = pm.material_id
-     where pm.option_id = p_option
-     order by m.id
-  loop
-    if not v_mat.is_active or v_mat.on_hand - v_mat.reserved < v_mat.need then
-      raise exception 'PACKAGING_UNAVAILABLE:%', jsonb_build_object(
-        'option_id', p_option, 'material_id', v_mat.id)
-        using errcode = 'check_violation';
-    end if;
-    v_cost := v_cost + round(v_mat.need * v_mat.unit_cost)::int;
-  end loop;
-
   insert into order_packaging (order_id, option_id, name, is_seasonal, price,
-    material_cost, state)
+    unit_cost, state)
   values (p_order, p_option, v_opt.name, v_opt.is_seasonal, v_opt.price,
-    v_cost, 'reserved');
-
-  for v_mat in
-    select m.*, pm.qty as need
-      from packaging_option_materials pm
-      join packaging_materials m on m.id = pm.material_id
-     where pm.option_id = p_option
-     order by m.id
-  loop
-    insert into order_packaging_materials (order_id, material_id, name, kind,
-      qty, unit_cost, cost)
-    values (p_order, v_mat.id, v_mat.name, v_mat.kind, v_mat.need,
-      v_mat.unit_cost, round(v_mat.need * v_mat.unit_cost)::int);
-    perform packaging_material_move(v_mat.id, 'reserve', 0, v_mat.need,
-      p_order || ':pkg:' || v_mat.id || ':reserve:0', p_order, 'Захиалга');
-  end loop;
+    v_opt.unit_cost, 'reserved');
+  perform packaging_option_move(p_option, 'reserve', 0, 1,
+    p_order || ':pkg:reserve:0', p_order, 'Захиалга');
 
   update orders
      set packaging_fee = v_opt.price,
@@ -163,7 +125,7 @@ begin
      where id = v_order;
   end if;
 
-  -- 0227: бэлгийн боолт — нөөц, snapshot, packaging_fee.
+  -- 0226: бэлгийн боолт — нөөц, snapshot, packaging_fee.
   if v_pkg is not null then
     perform order_attach_packaging(v_order, v_pkg,
       nullif(p_order->>'expected_packaging_price', '')::int);
@@ -178,7 +140,7 @@ begin
 end $$;
 
 comment on function place_order(jsonb, jsonb) is
-  'Захиалга үүсгэх (0155 wrapper, 0189, 0199, 0227): хэрэглэсэн барааны '
+  'Захиалга үүсгэх (0155 wrapper, 0189, 0199, 0226): хэрэглэсэн барааны '
   'зөвшөөрлийг шалгаад place_order_core (0149)-г дуудаж, бэлгийн боолт, үнийн '
   'задаргаа ба купоны хувийг бичнэ. Хариу = order_summary().';
 
@@ -190,10 +152,9 @@ grant execute on function place_order(jsonb, jsonb) to service_role;
 -- 3. Нөөцийн мөчлөг — 0149-ийн функцуудыг өргөтгөнө
 --
 -- Хуучин биеийг `*_0149` нэрээр хадгалж, шинэ функц түүнийг дуудаад
--- боолтын материалыг нэмж хөдөлгөнө. Бүх дуудагч (update_order_status,
+-- боолтыг нэмж хөдөлгөнө. Бүх дуудагч (update_order_status,
 -- auto_deliver_orders, reserve timeout г.м.) нэрээр дууддаг тул өөрчлөлтгүй.
--- Боолтын хөдөлгөөн `<order>:pkg:<material>:<kind>:<cycle>` — давтан дуудалт
--- аюулгүй. Тугаас үл хамаарна: эхэлсэн мөчлөгийг үргэлж дуусгана.
+-- Боолтын хөдөлгөөн `<order>:pkg:<kind>:<cycle>` — давтан дуудалт аюулгүй. Тугаас үл хамаарна: эхэлсэн мөчлөгийг үргэлж дуусгана.
 ------------------------------------------------------------------------------
 
 do $$
@@ -217,84 +178,68 @@ returns void language plpgsql as $$
 begin
   perform order_lock_stock_0149(p_order);
   -- Сав (vials)-ны дараа — place_order-ийн түгжих дараалалтай ижил.
-  perform 1 from packaging_materials
-   where id in (select material_id from order_packaging_materials
-                 where order_id = p_order and material_id is not null)
-   order by id for update;
+  perform 1 from packaging_options
+   where id = (select option_id from order_packaging where order_id = p_order)
+   for update;
 end $$;
 
 create or replace function order_stock_release(p_order uuid, p_cycle int)
 returns void language plpgsql as $$
 declare
-  v record;
+  v order_packaging;
 begin
   perform order_stock_release_0149(p_order, p_cycle);
-  if exists (select 1 from order_packaging
-              where order_id = p_order and state = 'reserved') then
-    for v in
-      select * from order_packaging_materials
-       where order_id = p_order and material_id is not null
-       order by material_id
-    loop
-      perform packaging_material_move(v.material_id, 'release', 0, -v.qty,
-        p_order || ':pkg:' || v.material_id || ':release:' || p_cycle, p_order,
-        'Захиалга цуцлагдсан');
-    end loop;
-    update order_packaging set state = 'released'
-     where order_id = p_order and state = 'reserved';
+  select * into v from order_packaging
+   where order_id = p_order and state = 'reserved';
+  if found then
+    if v.option_id is not null then
+      perform packaging_option_move(v.option_id, 'release', 0, -1,
+        p_order || ':pkg:release:' || p_cycle, p_order, 'Захиалга цуцлагдсан');
+    end if;
+    update order_packaging set state = 'released' where order_id = p_order;
   end if;
 end $$;
 
 create or replace function order_stock_commit(p_order uuid, p_cycle int)
 returns void language plpgsql as $$
 declare
-  v record;
+  v order_packaging;
 begin
   perform order_stock_commit_0149(p_order, p_cycle);
-  if exists (select 1 from order_packaging
-              where order_id = p_order and state = 'reserved') then
-    for v in
-      select * from order_packaging_materials
-       where order_id = p_order and material_id is not null
-       order by material_id
-    loop
-      perform packaging_material_move(v.material_id, 'commit', -v.qty, -v.qty,
-        p_order || ':pkg:' || v.material_id || ':commit:' || p_cycle, p_order,
-        'Хүргэгдсэн');
-    end loop;
-    update order_packaging set state = 'committed'
-     where order_id = p_order and state = 'reserved';
+  select * into v from order_packaging
+   where order_id = p_order and state = 'reserved';
+  if found then
+    if v.option_id is not null then
+      perform packaging_option_move(v.option_id, 'commit', -1, -1,
+        p_order || ':pkg:commit:' || p_cycle, p_order, 'Хүргэгдсэн');
+    end if;
+    update order_packaging set state = 'committed' where order_id = p_order;
   end if;
 end $$;
 
--- Цуцлагдсаныг сэргээх: released → reserved. Материал хүрэхгүй бол бүхэлдээ
--- татгалзана (0149-ийн нэмэлт бараа, савтай ижил).
+-- Цуцлагдсаныг сэргээх: released → reserved. Боолт дууссан / идэвхгүй бол
+-- бүхэлдээ татгалзана (0149-ийн нэмэлт бараа, савтай ижил).
 create or replace function order_stock_reserve(p_order uuid, p_cycle int)
 returns void language plpgsql as $$
 declare
-  v record;
+  v order_packaging;
+  v_opt packaging_options;
 begin
   perform order_stock_reserve_0149(p_order, p_cycle);
-  if exists (select 1 from order_packaging
-              where order_id = p_order and state = 'released') then
-    for v in
-      select pm.*, m.on_hand, m.reserved, m.is_active
-        from order_packaging_materials pm
-        join packaging_materials m on m.id = pm.material_id
-       where pm.order_id = p_order
-       order by pm.material_id
-    loop
-      if not v.is_active or v.on_hand - v.reserved < v.qty then
+  select * into v from order_packaging
+   where order_id = p_order and state = 'released';
+  if found then
+    if v.option_id is not null then
+      select * into v_opt from packaging_options where id = v.option_id;
+      if not v_opt.is_active or v_opt.on_hand - v_opt.reserved < 1 then
         raise exception 'PACKAGING_UNAVAILABLE:%', jsonb_build_object(
-          'order_id', p_order, 'material_id', v.material_id)
+          'order_id', p_order, 'option_id', v.option_id)
           using errcode = 'check_violation';
       end if;
-      perform packaging_material_move(v.material_id, 'reserve', 0, v.qty,
-        p_order || ':pkg:' || v.material_id || ':reserve:' || p_cycle, p_order,
-        'Захиалга сэргэсэн');
-    end loop;
-    update order_packaging set state = 'reserved'
-     where order_id = p_order and state = 'released';
+      perform packaging_option_move(v.option_id, 'reserve', 0, 1,
+        p_order || ':pkg:reserve:' || p_cycle, p_order, 'Захиалга сэргэсэн');
+    end if;
+    update order_packaging set state = 'reserved' where order_id = p_order;
   end if;
 end $$;
 
@@ -348,10 +293,10 @@ as $$
 $$;
 
 ------------------------------------------------------------------------------
--- 5. Санхүү (0218): боолтын орлого борлуулалтад, материалын өртөг материалд
+-- 5. Санхүү (0218): боолтын орлого борлуулалтад, өртөг нь материалд
 ------------------------------------------------------------------------------
 
--- Материалын зардал = материал + үнэртний сав + боолтын материал (snapshot).
+-- Материалын зардал = материал + үнэртний сав + боолтын өртөг (snapshot).
 create or replace function order_material_cost(p_order uuid)
 returns int language sql stable security definer set search_path = public as $$
   select (
@@ -362,7 +307,7 @@ returns int language sql stable security definer set search_path = public as $$
           join orders o on o.id = i.order_id and o.order_type = 'goods'
          where i.order_id = p_order and i.line_kind = 'perfume'
            and i.spin_id is null), 0)
-    + coalesce((select material_cost from order_packaging
+    + coalesce((select unit_cost from order_packaging
                  where order_id = p_order), 0)
   )::int;
 $$;
@@ -398,8 +343,9 @@ $$;
 revoke all on function finance_events(timestamptz, timestamptz, numeric, int)
   from public, anon, authenticated;
 
--- Боолтын тайлан: сонголт бүрийн тоо, орлого, өртөг; материалын төрлөөр
--- өртөг (үндсэн хайрцаг ба гадуур боолт тусдаа). Борлуулалт +, буцаалт −;
+-- Боолтын тайлан: боолт бүрийн тоо, орлого, өртөг. Борлуулалт +, буцаалт −;
+-- Боолт (option_id) ба тухайн үеийн үнээр бүлэглэнэ — ижил нэртэй хоёр
+-- боолт (3,900₮ / 5,900₮) нэг мөрөнд нийлэхгүй.
 -- өртөг нь хүргэгдээгүй (цуцлагдсан) захиалгын буцаалтад л хасагдана.
 create or replace function admin_packaging_report(p_from timestamptz, p_to timestamptz)
 returns jsonb
@@ -410,7 +356,6 @@ set search_path = public
 as $$
 declare
   v_options jsonb;
-  v_kinds jsonb;
 begin
   if not is_staff() then
     raise exception 'FORBIDDEN' using errcode = 'insufficient_privilege';
@@ -424,36 +369,25 @@ begin
      where f.order_type = 'goods'
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-           'name', name, 'isSeasonal', is_seasonal, 'orders', orders,
-           'revenue', revenue, 'cost', cost) order by revenue desc, name), '[]')
+           'optionId', option_id, 'name', name, 'price', price,
+           'isSeasonal', is_seasonal, 'orders', orders,
+           'revenue', revenue, 'cost', cost)
+           order by revenue desc, name, price), '[]')
     into v_options
     from (
-      select op.name, op.is_seasonal,
+      select op.option_id, op.price,
+             -- Нэр нь snapshot — сүүлд солигдсон бол хамгийн сүүлийнхийг.
+             (array_agg(op.name order by o.created_at desc))[1] as name,
+             bool_or(op.is_seasonal) as is_seasonal,
              sum(ev.rev_sign)::int as orders,
              sum(ev.rev_sign * op.price)::bigint as revenue,
-             sum(ev.cost_sign * op.material_cost)::bigint as cost
+             sum(ev.cost_sign * op.unit_cost)::bigint as cost
         from ev join order_packaging op on op.order_id = ev.order_id
-       group by op.name, op.is_seasonal
+        join orders o on o.id = ev.order_id
+       group by op.option_id, op.price
     ) x;
 
-  with ev as (
-    select f.order_id,
-           case when f.kind = 'sale' then 1 when f.reversed then -1 else 0 end as cost_sign
-      from finance_events(p_from, p_to, 0, 0) f
-     where f.order_type = 'goods'
-  )
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'kind', kind, 'qty', qty, 'cost', cost) order by kind), '[]')
-    into v_kinds
-    from (
-      select pm.kind,
-             sum(ev.cost_sign * pm.qty)::int as qty,
-             sum(ev.cost_sign * pm.cost)::bigint as cost
-        from ev join order_packaging_materials pm on pm.order_id = ev.order_id
-       group by pm.kind
-    ) k;
-
-  return jsonb_build_object('options', v_options, 'kinds', v_kinds);
+  return jsonb_build_object('options', v_options);
 end $$;
 
 revoke all on function admin_packaging_report(timestamptz, timestamptz)

@@ -16,9 +16,9 @@ export interface SelectedPackaging {
 }
 
 /**
- * Төлбөрийн хуудасны «Бэлгийн боолт» (0227, туг `packaging_options`). Бараа
+ * Төлбөрийн хуудасны «Бэлгийн боолт» (0226, туг `packaging_options`). Бараа
  * биш — захиалгын боолтын сонголт: үнэ нь захиалгын дүн дээр нэмэгдэж,
- * материалууд нь нөөцөөс хасагдана. Нэг л боолт (дахин дарвал болино).
+ * боолтын нөөцөөс 1 ширхэг хасагдана. Нэг л боолт (дахин дарвал болино).
  *
  * Сонголт нэг ч байхгүй эсвэл уншиж чадаагүй бол `fallback` (хуучин үнэгүй
  * «Бэлгийн боолт хийлгэх» chip). `reloadKey` өөрчлөгдөхөд дахин уншина
@@ -77,8 +77,14 @@ export function CheckoutPackaging({
 
   return (
     <div className="space-y-2">
-      <Label>Бэлгийн боолт хийлгэх эсэх</Label>
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+      <Label>
+        Бэлгийн боолт{" "}
+        <span className="text-muted-foreground font-normal">(заавал биш)</span>
+      </Label>
+      {/* Утсан дээр 3 багана (гүйдэг мөр гүйлгэхэд хэсгийн ирмэг дээр
+          тасардаг байсан). Нарийн картад нэр 3 мөр хүртэл — «…» болж
+          тасрахгүй. sm-ээс дээш auto-fill нь картыг ~140px-ээс томруулахгүй. */}
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
         {options.map((o) => {
           const selected = value?.id === o.id;
           return (
@@ -106,7 +112,9 @@ export function CheckoutPackaging({
                       alt=""
                       fill
                       draggable={false}
-                      sizes="120px"
+                      // Карт: утсанд 3 багана (~33vw), sm-ээс дээш ~160px хүртэл.
+                      // 120px байхад 2x дэлгэцэнд 256px татаж бүдгэрдэг байв.
+                      sizes="(min-width: 640px) 160px, 33vw"
                       className="object-cover"
                     />
                   ) : (
@@ -123,7 +131,10 @@ export function CheckoutPackaging({
                       "absolute top-1 right-1 flex size-6 items-center justify-center rounded-full",
                       selected
                         ? "bg-cta text-cta-foreground"
-                        : "bg-background/85 text-foreground backdrop-blur-sm",
+                        : // Зургийн дэвсгэр цагаан ч, бараан ч байж болох
+                          // тул хүрээ + сүүдэр — light горимд цагаан дугуй
+                          // цагаан зураг дээр уусдаг байсан.
+                          "bg-background/85 text-foreground ring-foreground/25 shadow-sm ring-1 backdrop-blur-sm",
                     )}
                   >
                     {selected ? (
@@ -134,14 +145,9 @@ export function CheckoutPackaging({
                   </span>
                 </span>
                 <span className="px-0.5 pb-0.5">
-                  <span className="line-clamp-2 text-xs/tight font-medium">
+                  <span className="line-clamp-3 text-xs/tight font-medium wrap-break-word">
                     {o.name}
                   </span>
-                  {o.description && (
-                    <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-[11px]/tight">
-                      {o.description}
-                    </span>
-                  )}
                   <span className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
                     +{formatPrice(o.price)}
                   </span>

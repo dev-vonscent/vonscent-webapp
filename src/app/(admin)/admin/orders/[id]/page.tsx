@@ -60,7 +60,7 @@ export default async function AdminOrderDetail({
     getStaffUser(),
     isFeatureEnabled("label_print"),
     isFeatureEnabled("finance_report"),
-    // Бэлгийн боолтын snapshot (0227) — тугаас үл хамааран (түүх).
+    // Бэлгийн боолтын snapshot (0226) — тугаас үл хамааран (түүх).
     getOrderPackaging(id),
   ]);
   if (!detail) notFound();
@@ -234,26 +234,10 @@ export default async function AdminOrderDetail({
                 ),
               )}
               {packaging && (
-                // Бараа биш — захиалгын боолт. Материал нь захиалгын үеийн
-                // snapshot (нэр, тоо, өртөг) тул дараа өөрчлөгдсөн ч хэвээр.
+                // Бараа биш — захиалгын боолт: зөвхөн нэр, үнэ (захиалгын үеийн
+                // snapshot). Өртөг, нөөцийн төлөв санхүү/боолтын хуудсанд.
                 <div className="flex justify-between gap-3 p-4 text-sm">
-                  <span className="min-w-0">
-                    🎁 {packaging.name}
-                    <Badge variant="secondary" className="ml-2">
-                      Боолт ·{" "}
-                      {packaging.state === "committed"
-                        ? "нөөцөөс хасагдсан"
-                        : packaging.state === "released"
-                          ? "нөөцөд буцсан"
-                          : "нөөц түгжсэн"}
-                    </Badge>
-                    <span className="text-muted-foreground block text-xs">
-                      {packaging.materials
-                        .map((m) => `${m.name} ×${m.qty}`)
-                        .join(" + ")}
-                      {` · материалын өртөг ${formatPrice(packaging.materialCost)}`}
-                    </span>
-                  </span>
+                  <span className="min-w-0">🎁 {packaging.name}</span>
                   <span className="shrink-0 font-medium">
                     {formatPrice(packaging.price)}
                   </span>

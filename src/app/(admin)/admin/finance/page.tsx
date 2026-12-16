@@ -52,7 +52,7 @@ export default async function AdminFinancePage({
     getFinanceReport(month),
     getFinanceExpenses(),
     getStaffUser(),
-    // Бэлгийн боолт (0227) — орлого нь борлуулалтад, өртөг нь материалд
+    // Бэлгийн боолт (0226) — орлого нь борлуулалтад, өртөг нь материалд
     // аль хэдийн орсон; энэ нь задаргаа.
     packagingOn ? getPackagingReport(month) : Promise.resolve(null),
   ]);

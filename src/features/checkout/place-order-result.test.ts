@@ -135,7 +135,7 @@ describe("placeOrderError — хэрэглэсэн барааны зөвшөөр
   });
 });
 
-describe("placeOrderError — бэлгийн боолт (0227)", () => {
+describe("placeOrderError — бэлгийн боолт (0226)", () => {
   it("үнэ өөрчлөгдсөн → шинэ үнэтэй", () => {
     expect(
       placeOrderError(

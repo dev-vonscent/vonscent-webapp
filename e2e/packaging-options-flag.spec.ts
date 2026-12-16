@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Бэлгийн боолтын сонголт (0225–0227, туг `packaging_options`) prod дээр
+ * Бэлгийн боолтын сонголт (0225–0226, туг `packaging_options`) prod дээр
  * хаалттай орно — E2E нь prod-ын тугийн төлөвийг давтана
  * (playwright.config.ts `DEMO_FEATURE_FLAGS`). Хаалттай үед checkout-ийн
- * сонголтын API, админы хуудас, материалын API бүгд 404.
+ * сонголтын API, админы хуудас, админы API бүгд 404.
  */
 
 test("/api/packaging-options — туг хаалттай бол 404", async ({ request }) => {
@@ -12,8 +12,8 @@ test("/api/packaging-options — туг хаалттай бол 404", async ({ r
 });
 
 test("/api/admin/packaging/* — туг хаалттай бол 404", async ({ request }) => {
-  const res = await request.post("/api/admin/packaging/materials", {
-    data: { name: "x", kind: "box", unitCost: 0, price: 0 },
+  const res = await request.post("/api/admin/packaging/options", {
+    data: { name: "x", price: 0, unitCost: 0 },
   });
   expect(res.status()).toBe(404);
 });

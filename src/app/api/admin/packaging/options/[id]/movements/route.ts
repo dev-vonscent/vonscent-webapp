@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { packagingAdminGate } from "@/features/packaging/route";
 
-/** Боолтын материалын сүүлийн 20 хөдөлгөөн (0225). */
+/** Боолтын нөөцийн сүүлийн 20 хөдөлгөөн (0225). */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -14,11 +14,11 @@ export async function GET(
     return NextResponse.json({ error: "Буруу хүсэлт." }, { status: 400 });
   }
   const { data } = await gate.supabase
-    .from("packaging_material_movements")
+    .from("packaging_option_movements")
     .select(
-      "id, kind, delta_on_hand, delta_reserved, note, cost, created_at, orders(order_no)",
+      "id, kind, delta_on_hand, delta_reserved, note, created_at, orders(order_no)",
     )
-    .eq("material_id", id)
+    .eq("option_id", id)
     .order("created_at", { ascending: false })
     .limit(20);
   const items = (
@@ -29,7 +29,6 @@ export async function GET(
           delta_on_hand: number;
           delta_reserved: number;
           note: string;
-          cost: number | string | null;
           created_at: string;
           orders: { order_no: string } | null;
         }[]
@@ -42,8 +41,6 @@ export async function GET(
     note: r.note,
     at: r.created_at,
     orderNo: r.orders?.order_no ?? null,
-    // bigint — PostgREST тоо эсвэл мөр буцааж болно.
-    cost: r.cost == null ? null : Number(r.cost),
   }));
   return NextResponse.json({ items });
 }

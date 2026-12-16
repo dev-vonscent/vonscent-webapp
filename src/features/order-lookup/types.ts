@@ -28,7 +28,7 @@ export interface OrderStatusView {
   /** Хувийн купоны хувь (0199). */
   couponPct?: number | null;
   shippingFee: number;
-  /** Бэлгийн боолт (0227). */
+  /** Бэлгийн боолт (0226). */
   packagingFee?: number;
   packagingName?: string | null;
   discount: number;

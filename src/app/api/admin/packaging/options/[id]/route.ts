@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { callRpc } from "@/lib/supabase/rpc";
-import { packagingOptionSchema } from "@/lib/validators/packaging";
+import { packagingOptionUpdateSchema } from "@/lib/validators/packaging";
 import { packagingAdminGate } from "@/features/packaging/route";
 import {
-  optionPayload,
+  optionColumns,
   optionRpcError,
 } from "@/features/packaging/option-route";
 
@@ -16,8 +16,9 @@ async function idOf(ctx: Ctx) {
 }
 
 /**
- * Боолтын сонголт засах. Захиалгад орсон баярын сонголтын нэр, үнэ, жор
- * түгжээтэй (SQL `OPTION_LOCKED`) — идэвх, хугацаа, эрэмбэ л засагдана.
+ * Боолтын нэр, зураг, үнэ, нэгж өртөг, хугацаа, идэвх засах. Захиалгын
+ * түүх snapshot-оор (`order_packaging`) тул өөрчлөлт өмнөх захиалгад
+ * нөлөөлөхгүй. Нөөцийн тоо энд өөрчлөгдөхгүй — `/stock`-оор.
  */
 export async function PUT(req: Request, ctx: Ctx) {
   const gate = await packagingAdminGate();
@@ -25,7 +26,7 @@ export async function PUT(req: Request, ctx: Ctx) {
   const id = await idOf(ctx);
   if (!id)
     return NextResponse.json({ error: "Буруу хүсэлт." }, { status: 400 });
-  const parsed = packagingOptionSchema.safeParse(
+  const parsed = packagingOptionUpdateSchema.safeParse(
     await req.json().catch(() => null),
   );
   if (!parsed.success) {
@@ -34,16 +35,25 @@ export async function PUT(req: Request, ctx: Ctx) {
       { status: 400 },
     );
   }
-  const { error } = await callRpc<string>(
-    gate.supabase,
-    "packaging_option_save",
-    { p_id: id, p: optionPayload(parsed.data), p_by: gate.staff.id },
-  );
-  if (error) return optionRpcError(error.message);
+  const { data, error } = await gate.supabase
+    .from("packaging_options")
+    .update({
+      ...optionColumns(parsed.data),
+      updated_at: new Date().toISOString(),
+      updated_by: gate.staff.id,
+    })
+    .eq("id", id)
+    .select("id");
+  if (error) {
+    return NextResponse.json({ error: "Хадгалж чадсангүй." }, { status: 500 });
+  }
+  if (!data?.length) {
+    return NextResponse.json({ error: "Олдсонгүй." }, { status: 404 });
+  }
   return NextResponse.json({ ok: true });
 }
 
-/** Захиалгад ороогүй сонголтыг устгах (орсон бол идэвхгүй болгоно). */
+/** Захиалгад ороогүй боолтыг устгах (орсон бол идэвхгүй болгоно). */
 export async function DELETE(_req: Request, ctx: Ctx) {
   const gate = await packagingAdminGate();
   if ("error" in gate) return gate.error;

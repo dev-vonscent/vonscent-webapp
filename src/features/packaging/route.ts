@@ -26,22 +26,3 @@ export async function packagingAdminGate() {
   }
   return { staff, supabase } as const;
 }
-
-/** SQL-ийн алдааг монгол мессежтэй хариу болгоно. */
-export function packagingRpcError(message: string | undefined) {
-  const m = message ?? "";
-  const text = m.includes("PURCHASE_DATE_CLOSED")
-    ? "Өнгөрсөн сарын огноо оруулах боломжгүй — энэ сарынхыг сонгоно уу."
-    : m.includes("PURCHASE_DATE_FUTURE")
-      ? "Ирээдүйн огноо оруулах боломжгүй."
-      : m.includes("NOT_FOUND")
-        ? "Олдсонгүй."
-        : null;
-  if (!text) {
-    return NextResponse.json({ error: "Хадгалж чадсангүй." }, { status: 500 });
-  }
-  return NextResponse.json(
-    { error: text },
-    { status: m.includes("NOT_FOUND") ? 404 : 400 },
-  );
-}

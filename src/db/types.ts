@@ -239,9 +239,9 @@ export interface OrderRow {
   coupon_code: string | null;
   /** Хувийн купоны хувь, захиалга үүсэх үеийн (0199). fixed / купонгүй бол null. */
   coupon_pct?: number | null;
-  /** Бэлгийн боолтын үнэ (0227) — total-д багтана. Задаргаа: order_packaging. */
+  /** Бэлгийн боолтын үнэ (0226) — total-д багтана. Задаргаа: order_packaging. */
   packaging_fee?: number;
-  /** Сонгосон боолтын нэр, захиалгын үеийн (0227). Боолтгүй бол null. */
+  /** Сонгосон боолтын нэр, захиалгын үеийн (0226). Боолтгүй бол null. */
   packaging_name?: string | null;
   /** "yyyy-MM-dd" (UB) the customer picked at checkout — 0052_order_deliver_on. */
   deliver_on: string | null;

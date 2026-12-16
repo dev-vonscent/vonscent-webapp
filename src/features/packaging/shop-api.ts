@@ -2,13 +2,11 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ubToday } from "@/lib/time";
 import { optionAvailability } from "./options";
-import { toPackagingMaterial, type PackagingMaterialRow } from "./types";
 
-/** Checkout-д харагдах боолтын сонголт — өртөг, материалгүй. */
+/** Checkout-д харагдах боолт — өртөг, нөөцгүй. */
 export interface ShopPackagingOption {
   id: string;
   name: string;
-  description: string;
   imageUrl: string | null;
   price: number;
 }
@@ -16,23 +14,19 @@ export interface ShopPackagingOption {
 interface Row {
   id: string;
   name: string;
-  description: string;
   image_url: string | null;
   price: number;
   is_active: boolean;
   visible_from: string | null;
   visible_to: string | null;
-  sort: number;
-  packaging_option_materials: {
-    qty: number;
-    packaging_materials: PackagingMaterialRow | null;
-  }[];
+  on_hand: number;
+  reserved: number;
 }
 
 /**
- * Өнөөдөр (УБ) санал болгох боолтууд: идэвхтэй, хугацаандаа, бүх материал
- * идэвхтэй ба нөөц хүрэлцэнэ. Хүснэгтүүд ажилтанд л нээлттэй тул service
- * client — зөвхөн нийтийн талбарыг буцаана. Эцсийн шалгалт place_order-т.
+ * Өнөөдөр (УБ) санал болгох боолтууд: идэвхтэй, хугацаандаа, нөөцтэй.
+ * Хүснэгт ажилтанд л нээлттэй тул service client — зөвхөн нийтийн талбарыг
+ * буцаана. Эцсийн шалгалт place_order-т.
  */
 export async function getShopPackagingOptions(): Promise<
   ShopPackagingOption[]
@@ -42,38 +36,31 @@ export async function getShopPackagingOptions(): Promise<
   const { data } = await supabase
     .from("packaging_options")
     .select(
-      "id, name, description, image_url, price, is_active, visible_from, visible_to, sort, packaging_option_materials(qty, packaging_materials(*))",
+      "id, name, image_url, price, is_active, visible_from, visible_to, on_hand, reserved",
     )
     .eq("is_active", true)
     // Checkout-д хямдаас үнэтэй рүү.
     .order("price")
     .order("name");
   const today = ubToday();
-  return ((data as Row[] | null) ?? []).flatMap((r) => {
-    const materials = r.packaging_option_materials.flatMap((pm) => {
-      if (!pm.packaging_materials) return [];
-      const m = toPackagingMaterial(pm.packaging_materials);
-      return [{ ...m, materialId: m.id, qty: pm.qty }];
-    });
-    const a = optionAvailability(
+  return ((data as Row[] | null) ?? []).flatMap((r) =>
+    optionAvailability(
       {
         isActive: r.is_active,
         visibleFrom: r.visible_from,
         visibleTo: r.visible_to,
-        materials,
+        available: r.on_hand - r.reserved,
       },
       today,
-    );
-    return a.ok
+    ).ok
       ? [
           {
             id: r.id,
             name: r.name,
-            description: r.description,
             imageUrl: r.image_url,
             price: r.price,
           },
         ]
-      : [];
-  });
+      : [],
+  );
 }

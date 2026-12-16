@@ -297,7 +297,7 @@ describe("§5 жишээ — арга хэмжээнд орсон багц (16.7
   });
 });
 
-describe("orderSummaryRows — бэлгийн боолт (0227)", () => {
+describe("orderSummaryRows — бэлгийн боолт (0226)", () => {
   it("боолтын мөр хүргэлтийн өмнө", () => {
     const rows = orderSummaryRows({
       ...base,
@@ -306,7 +306,7 @@ describe("orderSummaryRows — бэлгийн боолт (0227)", () => {
     });
     expect(rows.map((r) => r.label)).toEqual([
       "Барааны дүн",
-      "Бэлгийн боолт · Christmas боолт 2026",
+      "Christmas боолт 2026",
       "Хүргэлт",
     ]);
     expect(rows[1].value).toBe(`+${formatPrice(9500)}`);

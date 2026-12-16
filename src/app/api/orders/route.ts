@@ -192,7 +192,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "EXTRAS_DISABLED" }, { status: 409 });
   }
 
-  // Бэлгийн боолт (0227) — туг хаалттай бол SQL ч татгалзана
+  // Бэлгийн боолт (0226) — туг хаалттай бол SQL ч татгалзана
   // (PACKAGING_DISABLED), энэ нь route-ийн давхар шалгалт.
   if (input.packaging && !(await isFeatureEnabled("packaging_options"))) {
     return NextResponse.json({ error: "PACKAGING_DISABLED" }, { status: 409 });
@@ -277,7 +277,7 @@ export async function POST(req: Request) {
         reserve_minutes: RESERVE_TIMEOUT_MINUTES,
         gift_product_ids: input.giftProductIds,
         used_goods_consent: input.usedGoodsConsent,
-        // Бэлгийн боолт (0227): үнэ нь `total`-д SQL дотор нэмэгдэнэ;
+        // Бэлгийн боолт (0226): үнэ нь `total`-д SQL дотор нэмэгдэнэ;
         // `expected` нь боолтгүй барааны дүн хэвээр.
         ...(input.packaging
           ? {

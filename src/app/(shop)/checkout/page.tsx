@@ -12,6 +12,7 @@ import {
   UserRound,
   Bookmark,
   Trash2,
+  ChevronDown,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -154,12 +155,12 @@ const NOTE_OPTIONS = ["Бэлгийн боолт хийлгэх"];
 const NoteInput = React.forwardRef<
   HTMLTextAreaElement,
   React.TextareaHTMLAttributes<HTMLTextAreaElement>
->(({ className, ...props }, ref) => {
+>(({ className, rows = 2, ...props }, ref) => {
   const field = useFieldProps(props);
   return (
     <textarea
       ref={ref}
-      rows={2}
+      rows={rows}
       className={cn(
         "bg-secondary placeholder:text-muted-foreground field-edge flex w-full resize-none rounded-md px-3 py-2 text-base placeholder:text-sm md:h-10 md:text-sm",
         className,
@@ -178,40 +179,64 @@ function localPhone(phone: string | null | undefined): string | null {
   return /^\d{8}$/u.test(local) ? local : null;
 }
 
-/** «Хүргүүлэх өдөр»-ийн доорх хүргэлтийн нөхцөл (клиентийн текст, 2026-12). */
+/**
+ * «Хүргүүлэх өдөр»-ийн доорх хүргэлтийн нөхцөл (клиентийн текст, 2026-12).
+ * Утсан дээр 4 мөр нь ~380px саарал текст болж боолт, тэмдэглэлийг эхний
+ * дэлгэцээс түлхдэг байсан тул гол хоёрыг (маргааш хүргэх, лавлах утас)
+ * харуулж, урьдчилсан / яаралтай хүргэлтийг «Дэлгэрэнгүй»-д нуув.
+ */
 function DeliveryNotes({ phone }: { phone: string }) {
   return (
-    <ul className="text-muted-foreground marker:text-muted-foreground list-disc space-y-1 pt-0.5 pl-4 text-xs/relaxed">
-      <li>
+    <div className="text-muted-foreground space-y-1 pt-0.5 text-xs/relaxed">
+      <p>
         Хамгийн эртдээ захиалга хийсэн өдрийн маргааш нь өдөртөө багтаж
-        хүргэгдэнэ.
-      </li>
-      <li>
-        {MAX_PREORDER_DAYS} хоногийн доторх хүссэн өдрөө сонгон урьдчилан
-        захиалах боломжтой бөгөөд сонгосон өдөр тань хүргэгдэнэ.
-      </li>
-      <li>
-        Яаралтай хүргүүлэх бол утсаар эсвэл чатаар холбогдож, шуурхай хүргэлтийн
-        боломжийг урьдчилан лавласны дараа захиалгаа өгнө үү.{" "}
-        <strong className="text-foreground font-medium">
-          (Нэмэлт төлбөртэй)
-        </strong>
-      </li>
-      <li>
-        <strong className="text-foreground font-medium">
-          Лавлах утас:{" "}
-          <a
-            href={`tel:${phone}`}
-            className="underline-offset-2 hover:underline"
-          >
-            {phone}
-          </a>{" "}
-          ({SUPPORT_HOURS} цаг)
-        </strong>
-      </li>
-    </ul>
+        хүргэгдэнэ. Лавлах утас:{" "}
+        <a
+          href={`tel:${phone}`}
+          className="text-foreground font-medium underline-offset-2 hover:underline"
+        >
+          {phone}
+        </a>{" "}
+        <span className="whitespace-nowrap">({SUPPORT_HOURS})</span>
+      </p>
+      <details className="group">
+        <summary className="text-foreground inline-flex min-h-8 cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
+          Урьдчилсан болон яаралтай хүргэлт
+          <ChevronDown
+            className="size-3.5 transition-transform group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <ul className="marker:text-muted-foreground list-disc space-y-1 pl-4">
+          <li>
+            {MAX_PREORDER_DAYS} хоногийн доторх хүссэн өдрөө сонгон урьдчилан
+            захиалах боломжтой бөгөөд сонгосон өдөр тань хүргэгдэнэ.
+          </li>
+          <li>
+            Яаралтай хүргүүлэх бол утсаар эсвэл чатаар холбогдож, шуурхай
+            хүргэлтийн боломжийг урьдчилан лавласны дараа захиалгаа өгнө үү.{" "}
+            <strong className="text-foreground font-medium">
+              (Нэмэлт төлбөртэй)
+            </strong>
+          </li>
+        </ul>
+      </details>
+    </div>
   );
 }
+
+/** Заавал биш талбарын шошго — «(заавал биш)» нь бүдэг, мөр таслахгүй. */
+function OptionalLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      {children}{" "}
+      <span className="text-muted-foreground font-normal">(заавал биш)</span>
+    </>
+  );
+}
+
+/** Утсан дээр 44px (WCAG 2.5.8), десктоп дээр UI-ийн 40px хэвээр. */
+const TOUCH_FIELD = "h-11 md:h-10";
 
 const formSchema = checkoutSchema
   .omit({
@@ -462,7 +487,7 @@ export default function CheckoutPage() {
   // Боодлын бараа бодитоор санал болгогдож байгаа эсэх — байхгүй бол хуучин
   // chip буцаж гарна (CheckoutGiftWrap `fallback`).
   const [giftWrapOffered, setGiftWrapOffered] = React.useState(false);
-  // Бэлгийн боолтын сонголт (0227, туг `packaging_options`) — бараа биш,
+  // Бэлгийн боолтын сонголт (0226, туг `packaging_options`) — бараа биш,
   // нэмэлт барааны «Бэлгийн боодол»-ын оронд. Үнэ нь дүн дээр нэмэгдэнэ.
   const packagingOn = useFeatureFlag("packaging_options");
   const [packaging, setPackaging] = React.useState<SelectedPackaging | null>(
@@ -1650,7 +1675,7 @@ export default function CheckoutPage() {
         }
         // Нэмэлт барааны үнэ шинэчлэгдсэн — сагсны үнийг шинэчилж дахин
         // батлуулна (сервер чимээгүй солихгүй).
-        // Бэлгийн боолт (0227): үнэ шинэчлэгдсэн бол сонголтын үнийг
+        // Бэлгийн боолт (0226): үнэ шинэчлэгдсэн бол сонголтын үнийг
         // солиод дахин батлуулна; дууссан / хаагдсан бол сонголтыг болиулна.
         if (data.error === "PACKAGING_PRICE_CHANGED") {
           if (packaging && typeof data.price === "number") {
@@ -1866,7 +1891,9 @@ export default function CheckoutPage() {
   // нээлттэй ч боодлын бараа байхгүй үед (CheckoutGiftWrap `fallback`).
   const freeWrapChip = (
     <div className="space-y-2">
-      <Label>Бэлгийн боолт хийлгэх эсэх</Label>
+      <Label>
+        <OptionalLabel>Бэлгийн боолт</OptionalLabel>
+      </Label>
       <div className="flex flex-wrap gap-2">
         {NOTE_OPTIONS.map((opt) => {
           const on = noteTags.includes(opt);
@@ -2040,7 +2067,7 @@ export default function CheckoutPage() {
                     clearErrors("deliverOn");
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className={TOUCH_FIELD}>
                     <SelectValue placeholder="Сонгох" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2100,9 +2127,11 @@ export default function CheckoutPage() {
                 үед энэ талбар нэр, шаардлагаа хоёуланг нь солино. */}
             <Field
               label={
-                remoteZone
-                  ? "Унаа явах газар"
-                  : "Нэмэлт мэдээлэл /заавал бөглөх шаардлагагүй/"
+                remoteZone ? (
+                  "Унаа явах газар"
+                ) : (
+                  <OptionalLabel>Нэмэлт мэдээлэл</OptionalLabel>
+                )
               }
               error={errors.note?.message}
               hint={
@@ -2113,6 +2142,10 @@ export default function CheckoutPage() {
             >
               <NoteInput
                 {...register("note")}
+                // «Унаа явах газар»-ын жишээ утсан дээр 3 мөр — 2 мөрт
+                // тасарч дутуу харагддаг байв. md-ээс дээш 2 мөр хангалттай
+                // (энгийн тэмдэглэлийн md:h-10 нэг мөр).
+                {...(remoteZone && { rows: 3, className: "md:h-16" })}
                 placeholder={
                   remoteZone
                     ? "Тэнгэр плаза, Хэнтий Бор-Өндөрийн таксинд тавих, орой 18:00 хүртэл унаа явдаг гэх мэт"
@@ -2182,6 +2215,7 @@ export default function CheckoutPage() {
                       авагч нь захиалагч өөрөө байх албагүй (бэлэг). */}
                   <Field label="Нэр" error={errors.contactName?.message}>
                     <Input
+                      className={TOUCH_FIELD}
                       {...register("contactName")}
                       placeholder="Хүлээн авах хүний нэр"
                       autoComplete="shipping name"
@@ -2189,6 +2223,7 @@ export default function CheckoutPage() {
                   </Field>
                   <Field label="Утас" error={errors.contactPhone?.message}>
                     <Input
+                      className={TOUCH_FIELD}
                       {...register("contactPhone")}
                       placeholder="99112233"
                       type="tel"
@@ -2205,11 +2240,12 @@ export default function CheckoutPage() {
                   шууд зам нь энэ хаяг руу ирэх линк — эс тэгвээс зөвхөн
                   захиалгын дугаар + утсаараа /order/find-ээс хайна. */}
               <Field
-                label="Имэйл /заавал бөглөх шаардлагагүй/"
+                label={<OptionalLabel>Имэйл</OptionalLabel>}
                 error={errors.contactEmail?.message}
                 hint="Бөглөсөн тохиолдолд захиалгын мэдээлэл болон хүргэлтийн төлөв хянах холбоос илгээгдэнэ."
               >
                 <Input
+                  className={TOUCH_FIELD}
                   {...register("contactEmail")}
                   placeholder="name@example.com"
                   type="email"
@@ -2460,7 +2496,10 @@ export default function CheckoutPage() {
                     />
                   )}
                   {packagingFee > 0 && (
-                    <QuoteRow label="Бэлгийн боолт" value={packagingFee} />
+                    <QuoteRow
+                      label={packaging?.name || "Бэлгийн боолт"}
+                      value={packagingFee}
+                    />
                   )}
                   <QuoteRow
                     label="Хүргэлт"
@@ -2573,7 +2612,10 @@ export default function CheckoutPage() {
             давхарлахгүй, түүний оронд суух тул (`useClaimBottomBar`) хэлбэрээ ч
             түүнээс авна: хөвөгч капсул + Glass Trio. */}
         {showPayBar && (
-          <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 lg:hidden">
+          <div
+            data-pay-bar
+            className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 lg:hidden"
+          >
             <div className="bg-secondary/85 shadow-lift pointer-events-auto mb-3 flex w-full items-center gap-3 rounded-full py-2 pr-2 pl-4 backdrop-blur">
               <div className="min-w-0 flex-1">
                 <p className="text-muted-foreground truncate text-[11px]">

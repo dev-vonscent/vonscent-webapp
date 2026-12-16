@@ -3,17 +3,14 @@ import { z } from "zod";
 import { numAblative } from "@/lib/mn-grammar";
 import { callRpc } from "@/lib/supabase/rpc";
 import { packagingStockSchema } from "@/lib/validators/packaging";
-import {
-  packagingAdminGate,
-  packagingRpcError,
-} from "@/features/packaging/route";
+import { packagingAdminGate } from "@/features/packaging/route";
+import { optionRpcError } from "@/features/packaging/option-route";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * Нөөц нэмэх / хасах (0225 `packaging_material_adjust`). Нэгж өртөгтэй
- * нэмэлт = худалдан авалт (дундаж өртөг шинэчлэгдэнэ). Хасалт захиалгад
- * түгжигдсэнээс доош буулгахгүй.
+ * Боолтын нөөц нэмэх / хасах (0225 `packaging_option_adjust`). Хасалт
+ * захиалгад түгжигдсэнээс доош буулгахгүй.
  */
 export async function POST(req: Request, ctx: Ctx) {
   const gate = await packagingAdminGate();
@@ -32,21 +29,18 @@ export async function POST(req: Request, ctx: Ctx) {
     );
   }
   const d = parsed.data;
-  const add = d.mode === "add";
   const { data, error } = await callRpc<{
     ok: boolean;
     reason?: "BELOW_RESERVED";
     on_hand: number;
     reserved: number;
-  }>(gate.supabase, "packaging_material_adjust", {
-    p_material: id,
-    p_delta: add ? d.qty : -d.qty,
-    p_unit_cost: add ? d.unitCost : null,
-    p_purchased_on: add ? d.purchasedOn : null,
+  }>(gate.supabase, "packaging_option_adjust", {
+    p_option: id,
+    p_delta: d.mode === "add" ? d.qty : -d.qty,
     p_note: d.note,
     p_by: gate.staff.id,
   });
-  if (error || !data) return packagingRpcError(error?.message);
+  if (error || !data) return optionRpcError(error?.message);
   if (!data.ok) {
     return NextResponse.json(
       {

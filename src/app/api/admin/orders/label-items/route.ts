@@ -20,7 +20,7 @@ const GIFT_BOX_CATEGORY = "gift-box";
  *  - `items` — усны шошгонд үнэртний мөрүүд, сав бүрт нэг шошго тул `qty`.
  *    Нэмэлт бараа, бэлгийн карт (ml-гүй), бэлгийн ус ба сарын 1ml бэлгийн
  *    sample орохгүй (клиент, 2026-11); багцын гишүүн орно.
- *  - `giftWrapOrderIds` — бэлгийн боолтын сонголттой (0227,
+ *  - `giftWrapOrderIds` — бэлгийн боолтын сонголттой (0226,
  *    `packaging_fee` > 0) эсвэл төлбөртэй бэлгийн боодол (gift-box ангиллын
  *    нэмэлт бараа) авсан захиалгууд, хаягийн шошгон дээр 🎁. Үнэгүй
  *    «Бэлгийн боолт хийлгэх» chip нь тэмдэглэлд тул клиент тал өөрөө уншина.
@@ -145,7 +145,7 @@ async function giftWrapOrderIds(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
   orderIds: string[],
 ): Promise<{ ids: string[]; error: { message: string } | null }> {
-  // Бэлгийн боолтын сонголт (0227) — бараа биш, `orders.packaging_fee`.
+  // Бэлгийн боолтын сонголт (0226) — бараа биш, `orders.packaging_fee`.
   const { data: packaged, error: pkgError } = await supabase
     .from("orders")
     .select("id")

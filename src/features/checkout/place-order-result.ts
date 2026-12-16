@@ -14,7 +14,7 @@ export interface OrderSummaryRow {
   discount: number;
   loyalty_used: number;
   shipping_fee: number;
-  /** 0227 — хуучин сан (migration-ээс өмнө) буцаахгүй. */
+  /** 0226 — хуучин сан (migration-ээс өмнө) буцаахгүй. */
   packaging_fee?: number;
   packaging_name?: string | null;
   total: number;
@@ -45,7 +45,7 @@ export interface PlacedSummary {
   discount: number;
   loyaltyUsed: number;
   shippingFee: number;
-  /** Бэлгийн боолтын үнэ (0227), боолтгүй бол 0. */
+  /** Бэлгийн боолтын үнэ (0226), боолтгүй бол 0. */
   packagingFee: number;
   packagingName: string | null;
   total: number;
@@ -230,7 +230,7 @@ export function placeOrderError(
       ml: vial.ml == null ? null : Number(vial.ml),
     });
   }
-  // Бэлгийн боолт (0227).
+  // Бэлгийн боолт (0226).
   const pkgPrice = jsonAfter(m, "PACKAGING_PRICE_CHANGED");
   if (pkgPrice) {
     return conflict({
