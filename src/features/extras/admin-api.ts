@@ -1,4 +1,5 @@
 import "server-only";
+import { conditionFromAttrs } from "./lib/condition";
 import { createClient } from "@/lib/supabase/server";
 import { callRpc } from "@/lib/supabase/rpc";
 import type {
@@ -116,7 +117,6 @@ function toVariant(
       isActive: r.is_active,
       sort: r.sort,
       updatedAt: r.updated_at,
-      batchCode: null,
       sizeNote: null,
       imageUrl: r.image_url,
     };
@@ -132,7 +132,6 @@ function toVariant(
     isActive: r.is_active,
     sort: r.sort,
     updatedAt: r.updated_at,
-    batchCode: r.batch_code,
     sizeNote: r.size_note,
     imageUrl: r.image_url,
   };
@@ -254,6 +253,7 @@ async function loadExtras(
       status: p.status,
       bottleMl:
         typeof p.attrs?.bottle_ml === "number" ? p.attrs.bottle_ml : null,
+      condition: conditionFromAttrs(p.attrs),
       sort: p.sort,
       variants,
       leftover:

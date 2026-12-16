@@ -195,18 +195,12 @@ export function ExtraPurchase({
         </div>
       )}
 
-      {selected && (selected.sizeNote || selected.batchCode) && (
+      {selected?.sizeNote && (
         <dl className="text-muted-foreground space-y-1 text-sm">
           {selected.sizeNote && (
             <div className="flex gap-2">
               <dt className="text-foreground font-medium">Хэмжээ</dt>
               <dd>{selected.sizeNote}</dd>
-            </div>
-          )}
-          {selected.batchCode && (
-            <div className="flex gap-2">
-              <dt className="text-foreground font-medium">Batch code</dt>
-              <dd className="tabular-nums">{selected.batchCode}</dd>
             </div>
           )}
         </dl>
