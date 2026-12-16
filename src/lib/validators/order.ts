@@ -111,6 +111,19 @@ export const checkoutSchema = z.object({
    */
   usedGoodsConsent: z.boolean().default(false),
   /**
+   * Бэлгийн боолтын сонголт (0226, туг `packaging_options`) — бараа биш.
+   * `expectedPrice` нь хэрэглэгчийн харсан үнэ; зөрвөл SQL
+   * `PACKAGING_PRICE_CHANGED`. `expected` (доор) нь боолтгүй барааны дүн.
+   */
+  packaging: z
+    .object({
+      optionId: z.string().uuid(),
+      expectedPrice: z.number().int().min(0).max(10_000_000),
+    })
+    .strict()
+    .nullable()
+    .optional(),
+  /**
    * Идемпотентын түлхүүр — нэг checkout оролдлогод нэг UUID. Хариу нь замдаа
    * алдагдаад хэрэглэгч дахин илгээхэд сервер шинэ захиалга үүсгэхгүй,
    * байгаагийнх нь дугаарыг буцаана (`order_requests`, 0087).

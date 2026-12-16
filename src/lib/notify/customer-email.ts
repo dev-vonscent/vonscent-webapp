@@ -70,7 +70,7 @@ export async function buildOrderCustomerEmail(
   const { data } = await supabase
     .from("orders")
     .select(
-      "id, order_no, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, user_id, payment_status, created_at, deliver_on, contact_email, pay_token, status, order_type, reserve_expires_at",
+      "id, order_no, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, packaging_fee, packaging_name, discount, loyalty_used, total, user_id, payment_status, created_at, deliver_on, contact_email, pay_token, status, order_type, reserve_expires_at",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -84,6 +84,9 @@ export async function buildOrderCustomerEmail(
     coupon_code: string | null;
     coupon_pct?: number | null;
     shipping_fee: number;
+    /** 0226 — бэлгийн боолт. */
+    packaging_fee?: number | null;
+    packaging_name?: string | null;
     discount: number;
     loyalty_used: number;
     total: number;
@@ -340,18 +343,24 @@ async function loadItems(
   return orderEmailItems(rows, baseIds);
 }
 
-function summaryLines(order: {
-  subtotal: number;
-  gross_subtotal: number | null;
-  /** 0189 — арга хэмжээ / хямдралын мөрүүд; хуучин захиалгад null. */
-  sale_breakdown?: unknown;
-  coupon_code?: string | null;
-  coupon_pct?: number | null;
-  shipping_fee: number;
-  discount: number;
-  loyalty_used: number;
-  total: number;
-}, totalLabel = "Нийт төлөх дүн") {
+function summaryLines(
+  order: {
+    subtotal: number;
+    gross_subtotal: number | null;
+    /** 0189 — арга хэмжээ / хямдралын мөрүүд; хуучин захиалгад null. */
+    sale_breakdown?: unknown;
+    coupon_code?: string | null;
+    coupon_pct?: number | null;
+    shipping_fee: number;
+    /** 0226 — бэлгийн боолт. */
+    packaging_fee?: number | null;
+    packaging_name?: string | null;
+    discount: number;
+    loyalty_used: number;
+    total: number;
+  },
+  totalLabel = "Нийт төлөх дүн",
+) {
   return [
     ...orderSummaryRows(summarySource(order)).map((r) => ({
       label: r.label,

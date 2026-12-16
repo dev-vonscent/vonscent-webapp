@@ -187,7 +187,10 @@ export function ChatWidget({ links }: { links: ContactLink[] }) {
         // Crisp нээлттэй үед unmount биш нууна — дахин mount болбол орж ирэх
         // анимейшн дахин тоглож анивчина.
         hidden={adminOpen}
-        className="fixed right-6 bottom-6 z-40 hidden md:block"
+        // Сагс / checkout-ийн наалдсан төлбөрийн зурвас (`data-pay-bar`,
+        // md–lg) дээр давхарлаж «Төлбөр төлөх»-ийг хаадаг байсан — тэр үед
+        // зурвасын дээр гарна.
+        className="fixed right-6 bottom-6 z-40 hidden md:block max-lg:[body:has([data-pay-bar])_&]:bottom-24"
       >
         <AnimatePresence>
           {open && (

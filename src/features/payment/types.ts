@@ -81,6 +81,9 @@ export interface PaymentView {
   /** Хувийн купоны хувь (0199) — «Купон (10%)». */
   couponPct?: number | null;
   shippingFee: number;
+  /** Бэлгийн боолт (0226) — тооцооны «+» мөр. */
+  packagingFee?: number;
+  packagingName?: string | null;
   discount: number;
   loyaltyUsed: number;
   /**

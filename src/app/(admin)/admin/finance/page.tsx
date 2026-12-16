@@ -8,7 +8,12 @@ import { getStaffUser } from "@/lib/auth/guard";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
 import { ubToday } from "@/features/admin/lib/date-range";
-import { getFinanceExpenses, getFinanceReport } from "@/features/finance/api";
+import {
+  getFinanceExpenses,
+  getFinanceReport,
+  getPackagingReport,
+} from "@/features/finance/api";
+import { PackagingReportTable } from "@/features/finance/components/packaging-report";
 import {
   isMonthKey,
   monthLabel,
@@ -42,10 +47,14 @@ export default async function AdminFinancePage({
   const current: MonthKey = ubToday().slice(0, 7);
   const month: MonthKey = isMonthKey(raw) ? raw : current;
 
-  const [{ report, products }, expenses, staff] = await Promise.all([
+  const packagingOn = await isFeatureEnabled("packaging_options");
+  const [{ report, products }, expenses, staff, packaging] = await Promise.all([
     getFinanceReport(month),
     getFinanceExpenses(),
     getStaffUser(),
+    // Бэлгийн боолт (0226) — орлого нь борлуулалтад, өртөг нь материалд
+    // аль хэдийн орсон; энэ нь задаргаа.
+    packagingOn ? getPackagingReport(month) : Promise.resolve(null),
   ]);
   const canEdit = staff?.role === "super_admin";
   const label = monthLabel(month);
@@ -169,6 +178,20 @@ export default async function AdminFinancePage({
               </CardContent>
             </Card>
           </div>
+
+          {packaging && (
+            <Card>
+              <CardContent className="space-y-3 p-5">
+                <h2 className="font-medium">
+                  Бэлгийн боолт{" "}
+                  <span className="text-muted-foreground text-xs font-normal">
+                    (захиалгын үеийн үнэ, өртгөөр)
+                  </span>
+                </h2>
+                <PackagingReportTable report={packaging} />
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardContent className="space-y-3 p-5">

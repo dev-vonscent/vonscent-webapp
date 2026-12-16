@@ -39,6 +39,9 @@ interface OrderRow {
   /** 0199 — хувийн купоны хувь. */
   coupon_pct?: number | null;
   shipping_fee: number;
+  /** 0226 — бэлгийн боолт. */
+  packaging_fee?: number | null;
+  packaging_name?: string | null;
   discount: number;
   loyalty_used: number;
   total: number;
@@ -56,7 +59,7 @@ interface OrderRow {
 }
 
 const SELECT =
-  "id, order_no, user_id, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, status, payment_method, payment_status, deliver_on, checkout_snapshot, omitted_gifts, order_type, reserve_expires_at";
+  "id, order_no, user_id, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, packaging_fee, packaging_name, discount, loyalty_used, total, status, payment_method, payment_status, deliver_on, checkout_snapshot, omitted_gifts, order_type, reserve_expires_at";
 
 const ITEM_SELECT =
   "id, line_no, product_id, product_name, brand, ml, qty, unit_price, list_price, line_total, is_sample, is_gift, spin_id, base_price, sale_label, collection_id, collection_name, line_kind, variant_label, image_url";
@@ -187,6 +190,8 @@ export async function getPaymentByToken(
     couponCode: order.coupon_code,
     couponPct: order.coupon_pct ?? null,
     shippingFee: order.shipping_fee,
+    packagingFee: order.packaging_fee ?? 0,
+    packagingName: order.packaging_name ?? null,
     discount: order.discount,
     loyaltyUsed: order.loyalty_used,
     pointsEarned,

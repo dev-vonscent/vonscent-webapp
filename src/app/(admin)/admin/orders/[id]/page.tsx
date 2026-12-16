@@ -28,6 +28,7 @@ import {
 } from "@/lib/constants";
 import { OrderStatusControl } from "@/features/admin/components/order-status-control";
 import { ExtraRestockPanel } from "@/features/admin/components/extra-restock-panel";
+import { getOrderPackaging } from "@/features/packaging/admin-api";
 import {
   OrderAdminNote,
   OrderPreparedButton,
@@ -54,11 +55,13 @@ export default async function AdminOrderDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [detail, staff, labelPrint, financeOn] = await Promise.all([
+  const [detail, staff, labelPrint, financeOn, packaging] = await Promise.all([
     getOrderDetail(id),
     getStaffUser(),
     isFeatureEnabled("label_print"),
     isFeatureEnabled("finance_report"),
+    // Бэлгийн боолтын snapshot (0226) — тугаас үл хамааран (түүх).
+    getOrderPackaging(id),
   ]);
   if (!detail) notFound();
   const {
@@ -229,6 +232,16 @@ export default async function AdminOrderDetail({
                     </span>
                   </div>
                 ),
+              )}
+              {packaging && (
+                // Бараа биш — захиалгын боолт: зөвхөн нэр, үнэ (захиалгын үеийн
+                // snapshot). Өртөг, нөөцийн төлөв санхүү/боолтын хуудсанд.
+                <div className="flex justify-between gap-3 p-4 text-sm">
+                  <span className="min-w-0">🎁 {packaging.name}</span>
+                  <span className="shrink-0 font-medium">
+                    {formatPrice(packaging.price)}
+                  </span>
+                </div>
               )}
               {(order.omitted_gifts ?? []).map((g) => (
                 <div

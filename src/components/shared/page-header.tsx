@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { CountBadge } from "@/components/shared/count-badge";
+import { InfoTip } from "@/components/shared/info-tip";
 
 /**
  * Хуудасны толгой — гарчиг, (сонголтоор) тоолуур, тайлбар, баруун талын
@@ -15,10 +16,13 @@ export function PageHeader({
   title,
   count,
   description,
+  tip,
   actions,
   className,
 }: {
   title: string;
+  /** Гарчгийн хажуугийн ⓘ тайлбар — `description`-ийг байнга харуулахын оронд. */
+  tip?: React.ReactNode;
   /** Гарчгийн хажуугийн тоолуур (нийт мөрийн тоо г.м.). */
   count?: number;
   description?: React.ReactNode;
@@ -33,6 +37,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <h1 className="font-serif text-2xl font-semibold">{title}</h1>
+          {tip && <InfoTip>{tip}</InfoTip>}
           {count !== undefined && <CountBadge value={count} />}
         </div>
         {actions && (

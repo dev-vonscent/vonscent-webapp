@@ -71,7 +71,10 @@ export function CheckoutGiftWrap({
 
   return (
     <div className="space-y-2">
-      <Label>Бэлгийн боолт хийлгэх эсэх</Label>
+      <Label>
+        Бэлгийн боолт{" "}
+        <span className="text-muted-foreground font-normal">(заавал биш)</span>
+      </Label>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-7">
         {offers.map((o) => {
           const line = lineOf(o);
