@@ -246,7 +246,7 @@ async function notifyPaid(
   const { data } = await supabase
     .from("orders")
     .select(
-      "contact_name, contact_phone, ship_city, ship_district, ship_detail, note, payment_method, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, discount, loyalty_used, total, deliver_on, created_at, order_type",
+      "contact_name, contact_phone, ship_city, ship_district, ship_detail, note, payment_method, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, packaging_fee, packaging_name, discount, loyalty_used, total, deliver_on, created_at, order_type",
     )
     .eq("id", order.id)
     .maybeSingle();
@@ -265,6 +265,9 @@ async function notifyPaid(
     coupon_code: string | null;
     coupon_pct?: number | null;
     shipping_fee: number;
+    /** 0226 — бэлгийн боолт. */
+    packaging_fee?: number | null;
+    packaging_name?: string | null;
     discount: number;
     loyalty_used: number;
     total: number;

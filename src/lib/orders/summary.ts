@@ -47,6 +47,13 @@ export interface OrderSummarySource {
   couponPct?: number | null;
   loyaltyUsed: number;
   shippingFee: number;
+  /**
+   * Бэлгийн боолтын үнэ (0226 `orders.packaging_fee`) — хөнгөлөлтөд
+   * хамаарахгүй, хүргэлтийн өмнө «+». 0 / байхгүй бол мөр гарахгүй.
+   */
+  packagingFee?: number;
+  /** Сонгосон боолтын нэр (`order_packaging.name` snapshot). */
+  packagingName?: string | null;
 }
 
 export interface OrderSummaryRow {
@@ -134,10 +141,17 @@ export function orderSummaryRows(
   if (o.discount > 0 || o.loyaltyUsed > 0) {
     rows.push({
       label: "Хөнгөлөлттэй дүн",
-      value: formatPrice(
-        Math.max(o.subtotal - o.discount - o.loyaltyUsed, 0),
-      ),
+      value: formatPrice(Math.max(o.subtotal - o.discount - o.loyaltyUsed, 0)),
       strong: true,
+    });
+  }
+
+  if ((o.packagingFee ?? 0) > 0) {
+    rows.push({
+      // Боолтын нэр өөрөө хангалттай («Бэлгийн боолт · Бэлгийн боолт»
+      // гэж давхардаж байв). Нэргүй хуучин мөрөнд л ерөнхий нэр.
+      label: o.packagingName?.trim() || "Бэлгийн боолт",
+      value: `+${formatPrice(o.packagingFee!)}`,
     });
   }
 
@@ -197,6 +211,9 @@ export function summarySource(o: {
   coupon_pct?: number | null;
   loyalty_used: number;
   shipping_fee: number;
+  /** 0226 — query уншаагүй / хуучин бол байхгүй. */
+  packaging_fee?: number | null;
+  packaging_name?: string | null;
 }): OrderSummarySource {
   return {
     subtotal: o.subtotal,
@@ -207,5 +224,7 @@ export function summarySource(o: {
     couponPct: o.coupon_pct ?? null,
     loyaltyUsed: o.loyalty_used,
     shippingFee: o.shipping_fee,
+    packagingFee: o.packaging_fee ?? 0,
+    packagingName: o.packaging_name ?? null,
   };
 }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { UnitInput } from "@/features/admin/components/unit-input";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { DatePicker } from "@/features/admin/components/date-picker";
 import { adminFetch } from "@/features/admin/lib/mutate";
@@ -104,25 +105,12 @@ export function StockPurchaseForm({
       className="space-y-3"
     >
       <div className={costless ? "grid gap-3" : "grid grid-cols-2 gap-3"}>
-        <Field label="Нэмэх ширхэг" error={errors.qty}>
-          <Input
-            inputMode="numeric"
-            autoComplete="off"
-            value={qty}
-            placeholder="100"
-            className="tabular-nums"
-            onChange={(e) => setQty(e.target.value)}
-          />
+        <Field label="Нэмэх тоо" error={errors.qty}>
+          <UnitInput value={qty} onChange={setQty} unit="ш" placeholder="100" />
         </Field>
         {!costless && (
-          <Field label="Нэгж авсан үнэ (₮)" error={errors.unitCost}>
-            <Input
-              inputMode="numeric"
-              autoComplete="off"
-              value={unitCost}
-              className="tabular-nums"
-              onChange={(e) => setUnitCost(e.target.value)}
-            />
+          <Field label="Нэгж авсан үнэ" error={errors.unitCost}>
+            <UnitInput value={unitCost} onChange={setUnitCost} unit="₮" />
           </Field>
         )}
       </div>
@@ -131,11 +119,7 @@ export function StockPurchaseForm({
           Үнэртэн нь зарагдсан шил тул өртөггүй — авсан үнэ, өдөр асуухгүй.
         </p>
       ) : (
-        <Field
-          label="Авсан өдөр"
-          hint="Өмнөх сарын тайлан хаагдсан тул сонгох боломжгүй."
-          error={errors.day}
-        >
+        <Field label="Авсан өдөр" error={errors.day}>
           <DatePicker
             value={day}
             onChange={setDay}
@@ -144,15 +128,15 @@ export function StockPurchaseForm({
           />
         </Field>
       )}
-      <Field
-        label="Тэмдэглэл"
-        hint={
-          costless ? "Ж: Декант нь дууссан шил" : "Ж: Нийлүүлэгч, ачааны дугаар"
-        }
-      >
+      <Field label="Тэмдэглэл">
         <Input
           value={note}
           maxLength={200}
+          placeholder={
+            costless
+              ? "Ж: декант нь дууссан шил"
+              : "Ж: нийлүүлэгч, ачааны дугаар"
+          }
           onChange={(e) => setNote(e.target.value)}
         />
       </Field>
@@ -184,7 +168,7 @@ export function StockPurchaseForm({
         </p>
       )}
       <LoadingButton type="submit" loading={busy} className="w-full">
-        Нөөц нөхөх
+        {qtyOk ? `${q} ширхэг нөхөх` : "Нөөц нөхөх"}
       </LoadingButton>
     </form>
   );

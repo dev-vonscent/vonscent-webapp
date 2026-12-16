@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { History, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,6 +10,14 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { LoadingButton } from "@/components/shared/loading-button";
+import {
+  BackButton,
+  NavRow,
+  StockStats,
+  deltaClass,
+} from "@/features/admin/components/stock-dialog-parts";
+import { TipLabel } from "@/features/admin/components/tip-label";
+import { UnitInput } from "@/features/admin/components/unit-input";
 import { adminFetch, mutateJson } from "@/features/admin/lib/mutate";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -125,7 +133,7 @@ export function VialStockManager({ vials }: { vials: VialOption[] }) {
         ))}
       </div>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardContent className="divide-border divide-y p-0">
           {plain.map((v) => (
             <div key={v.id} className="flex items-center gap-3 px-4 py-2">
@@ -214,7 +222,9 @@ function VialDialog({
   const [mode, setMode] = React.useState<StockMode>("purchase");
   // Хөдөлгөөний түүх үндсэн хэсгийн зайг эзлэхгүй — дарахад цонх дотор
   // баруунаас гулсаж орох тусдаа хуудас.
-  const [view, setView] = React.useState<"main" | "history" | "back">("main");
+  const [view, setView] = React.useState<
+    "main" | "history" | "settings" | "back"
+  >("main");
   const counted = current.onHand != null;
   const viewRef = React.useRef<HTMLDivElement>(null);
   // Хуудас солигдоход гүйлгээ дээрээс эхэлнэ — эс бөгөөс түүх рүү ороход
@@ -315,49 +325,104 @@ function VialDialog({
           moves={moves}
           onBack={() => setView("back")}
         />
+      ) : view === "settings" ? (
+        <div
+          ref={viewRef}
+          className="animate-in fade-in-0 slide-in-from-right-8 space-y-4 duration-200"
+        >
+          <BackButton onClick={() => setView("back")} />
+          <h3 className="text-sm font-medium">Тохиргоо</h3>
+          <label className="bg-muted/40 flex min-h-11 items-start gap-3 rounded-lg px-3 py-2.5 text-sm">
+            <Checkbox
+              className="mt-0.5"
+              checked={!vial.isActive}
+              disabled={busy}
+              onCheckedChange={(c) =>
+                void patch(
+                  { isActive: c !== true },
+                  c === true ? "Түр хаалаа" : "Нээлээ",
+                )
+              }
+            />
+            <span>
+              <span className="block font-medium">Түр хаах</span>
+              <span className="text-muted-foreground block text-xs">
+                Дармагц шууд хадгалагдана.{" "}
+                {vial.ml === 1
+                  ? "Хаалттай бол хэрэглэгч бэлгийн дээж сонгох боломжгүй."
+                  : "Хаалттай бол энэ савтай хэмжээ дэлгүүрт зарагдахгүй."}
+              </span>
+            </span>
+          </label>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = Number(low);
+              if (Number.isInteger(v) && v >= 0 && v !== vial.lowThreshold) {
+                void patch({ lowThreshold: v }, "Доод хэмжээ хадгалагдлаа");
+              }
+            }}
+            className="space-y-3"
+          >
+            <Field
+              label={
+                <TipLabel tip="Боломжтой тоо үүнээс буурвал хүснэгтэд «Цөөхөн» гэж анхааруулна.">
+                  Доод хэмжээ
+                </TipLabel>
+              }
+            >
+              <UnitInput value={low} onChange={setLow} unit="ш" />
+            </Field>
+            <LoadingButton
+              type="submit"
+              loading={busy}
+              disabled={low === String(vial.lowThreshold)}
+              className="w-full"
+            >
+              Хадгалах
+            </LoadingButton>
+          </form>
+        </div>
       ) : (
         <div
           ref={viewRef}
           className={cn(
             "space-y-5",
-            // Түүхээс буцахад л зүүнээс гулсана; анх нээгдэхэд хөдөлгөөнгүй.
+            // Дэд дэлгэцээс буцахад л зүүнээс гулсана; анх нээгдэхэд хөдөлгөөнгүй.
             view === "back" &&
               "animate-in fade-in-0 slide-in-from-left-8 duration-200",
           )}
         >
+          {!vial.isActive && (
+            <p className="bg-destructive/10 text-destructive rounded-md px-3 py-2 text-sm">
+              {vial.ml === 1
+                ? "Түр хаалттай: хэрэглэгч бэлгийн дээж сонгох боломжгүй."
+                : "Түр хаалттай: энэ савтай хэмжээ дэлгүүрт зарагдахгүй."}{" "}
+              «Тохиргоо»-оос нээнэ.
+            </p>
+          )}
+          <StockStats
+            available={current.onHand == null ? null : available}
+            reserved={current.reserved}
+            onHand={current.onHand}
+            toneClass={
+              TONE[vialStatus({ ...vial, ...current, available }).tone]
+            }
+          />
           {counted && <StockModeToggle value={mode} onChange={setMode} />}
           {counted && mode === "purchase" ? (
-            <div className="space-y-3">
-              <dl className="bg-muted/40 grid grid-cols-3 gap-2 rounded-md px-3 py-2 text-sm">
-                <div>
-                  <dt className="text-muted-foreground text-xs">Нийт</dt>
-                  <dd className="tabular-nums">{current.onHand}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground text-xs">
-                    Захиалгад орсон
-                  </dt>
-                  <dd className="tabular-nums">{current.reserved}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground text-xs">Боломжтой</dt>
-                  <dd className="font-medium tabular-nums">
-                    {Math.max((current.onHand ?? 0) - current.reserved, 0)}
-                  </dd>
-                </div>
-              </dl>
-              <StockPurchaseForm
-                endpoint="/api/admin/vials/purchase"
-                target={{ vialId: vial.id }}
-                current={current}
-                onConflict={setCurrent}
-                onSaved={(c) => {
-                  setCurrent(c);
-                  setCount(c.onHand == null ? "" : String(c.onHand));
-                  router.refresh();
-                }}
-              />
-            </div>
+            <StockPurchaseForm
+              endpoint="/api/admin/vials/purchase"
+              target={{ vialId: vial.id }}
+              current={current}
+              onConflict={setCurrent}
+              onSaved={(c) => {
+                setCurrent(c);
+                setCount(c.onHand == null ? "" : String(c.onHand));
+                router.refresh();
+              }}
+            />
           ) : (
             <form
               noValidate
@@ -368,46 +433,34 @@ function VialDialog({
               className="space-y-3"
             >
               <Field
-                label={counted ? "Тоолсон нийт тоо" : "Эхний тооллого"}
-                hint={
-                  counted
-                    ? "Тооллогоор зөрсөн үед энд засна. Өртөг тайланд орохгүй — шинэ ачааг «Нөөц нөхөх»-өөр оруулна."
-                    : "Одоо байгаа бүх савыг, грамаар савлагдаад хүргэгдээгүй захиалгынхыг оруулаад тоолно уу. Дараа нь шинэ ачааг «Нөөц нөхөх»-өөр нэмнэ."
+                label={
+                  <TipLabel
+                    tip={
+                      counted
+                        ? "Тооллогоор зөрсөн үед энд засна. Өртөг тайланд орохгүй — шинэ ачааг «Нөөц нөхөх»-өөр оруулна."
+                        : "Одоо байгаа бүх савыг, савлагдсан ч хүргэгдээгүй захиалгынхыг оруулаад тоолно. Дараа нь шинэ ачааг «Нөөц нөхөх»-өөр нэмнэ."
+                    }
+                  >
+                    {counted ? "Тоолсон нийт тоо" : "Эхний тооллого"}
+                  </TipLabel>
                 }
                 error={error}
               >
-                <Input
-                  inputMode="numeric"
-                  autoComplete="off"
+                <UnitInput
                   value={count}
+                  unit="ш"
                   placeholder="Тоо оруулаагүй"
-                  className="tabular-nums"
-                  onChange={(e) => {
-                    setCount(e.target.value);
+                  onChange={(v) => {
+                    setCount(v);
                     setError(undefined);
                   }}
                 />
               </Field>
-              <dl className="bg-muted/40 grid grid-cols-2 gap-2 rounded-md px-3 py-2 text-sm">
-                <div>
-                  <dt className="text-muted-foreground text-xs">
-                    Захиалгад орсон
-                  </dt>
-                  <dd className="tabular-nums">{current.reserved}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground text-xs">
-                    Зарах боломжтой
-                  </dt>
-                  <dd className="font-medium tabular-nums">
-                    {current.onHand == null ? "Тоо оруулаагүй" : available}
-                  </dd>
-                </div>
-              </dl>
-              <Field label="Тэмдэглэл" hint="Ж: Шинэ ачаа ирсэн">
+              <Field label="Тэмдэглэл">
                 <Input
                   value={note}
                   maxLength={200}
+                  placeholder="Ж: тооллогоор зөрсөн"
                   onChange={(e) => setNote(e.target.value)}
                 />
               </Field>
@@ -417,69 +470,19 @@ function VialDialog({
             </form>
           )}
 
-          <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-            <Field label="Цөөхөн гэж анхааруулах тоо">
-              <Input
-                inputMode="numeric"
-                autoComplete="off"
-                value={low}
-                className="tabular-nums"
-                onChange={(e) => setLow(e.target.value)}
-                onBlur={() => {
-                  const v = Number(low);
-                  if (
-                    Number.isInteger(v) &&
-                    v >= 0 &&
-                    v !== vial.lowThreshold
-                  ) {
-                    void patch(
-                      { lowThreshold: v },
-                      "Анхааруулах тоо хадгалагдлаа",
-                    );
-                  }
-                }}
-              />
-            </Field>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <Checkbox
-                checked={!vial.isActive}
-                disabled={busy}
-                onCheckedChange={(c) =>
-                  void patch(
-                    { isActive: c !== true },
-                    c === true ? "Түр хаалаа" : "Нээлээ",
-                  )
-                }
-              />
-              Түр хаах
-            </label>
-          </div>
-          {vial.ml === 1 && (
-            // Бэлгийн дээж 1ml савгүйгээр цутгагдахгүй (/api/gifts, 0149 §7).
-            <p
-              className={cn(
-                "-mt-3 text-xs",
-                vial.isActive ? "text-muted-foreground" : "text-destructive",
-              )}
-            >
-              {vial.isActive
-                ? "Хаах эсвэл тоо нь дуусвал хэрэглэгч бэлгийн дээж сонгох боломжгүй болно."
-                : "Хаалттай байна: хэрэглэгч бэлгийн дээж сонгох боломжгүй."}
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setView("history")}
-            className="bg-secondary hover:bg-accent flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors"
-          >
-            <History className="text-muted-foreground size-4" aria-hidden />
-            <span className="flex-1 text-left">Хөдөлгөөний түүх</span>
-            <ChevronRight
-              className="text-muted-foreground size-4"
-              aria-hidden
+          <div className="space-y-2">
+            <NavRow
+              icon={Settings2}
+              label="Тохиргоо"
+              hint="Доод хэмжээ, түр хаах"
+              onClick={() => setView("settings")}
             />
-          </button>
+            <NavRow
+              icon={History}
+              label="Хөдөлгөөний түүх"
+              onClick={() => setView("history")}
+            />
+          </div>
         </div>
       )}
     </ResponsiveDialog>
@@ -500,14 +503,7 @@ function MoveHistory({
       ref={ref}
       className="animate-in fade-in-0 slide-in-from-right-8 space-y-3 duration-200"
     >
-      <button
-        type="button"
-        onClick={onBack}
-        className="text-muted-foreground hover:text-foreground -ml-1 flex min-h-11 items-center gap-1 text-sm font-medium transition-colors"
-      >
-        <ChevronLeft className="size-4" aria-hidden />
-        Буцах
-      </button>
+      <BackButton onClick={onBack} />
       <h3 className="text-sm font-medium">Сүүлийн 20 хөдөлгөөн</h3>
       {moves == null ? (
         <p className="text-muted-foreground text-xs">Уншиж байна…</p>
@@ -530,11 +526,11 @@ function MoveHistory({
                   {formatDateTime(m.at)}
                 </span>
               </span>
-              <span className="shrink-0 text-right tabular-nums">
+              <span className={deltaClass(m.deltaOnHand)}>
                 {m.deltaOnHand !== 0 &&
                   `${m.deltaOnHand > 0 ? "+" : ""}${m.deltaOnHand}`}
                 {m.cost != null && (
-                  <span className="text-muted-foreground block">
+                  <span className="text-muted-foreground block font-normal">
                     {formatPrice(m.cost)}
                   </span>
                 )}
