@@ -52,6 +52,8 @@ import {
 } from "./variant-price-table";
 import { MultiCheck, useToggleList } from "./multi-check";
 import { CustomTagField } from "./custom-tag-field";
+import { FormActionBar } from "./form-action-bar";
+import { productErrorMessage } from "@/features/admin/lib/product-errors";
 import { DescriptionFields } from "./description-fields";
 import { ProductImageStudio } from "./product-image-studio";
 import { NoteTranslationPanel } from "./note-translation-panel";
@@ -166,12 +168,11 @@ export function ProductEditForm({
 
   useUnsavedGuard(dirty);
 
-  // Bring a rejection into view and announce it. Without this the message
-  // renders far below the sticky footer the operator just pressed.
+  // Алдаа sticky footer-т тул үргэлж харагдана — гүйлгэхгүй, зөвхөн
+  // screen reader-т зарлахаар focus өгнө.
   React.useEffect(() => {
     if (!msg) return;
-    errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-    errorRef.current?.focus();
+    errorRef.current?.focus({ preventScroll: true });
   }, [msg]);
 
   /** Every edit path has to mark the form dirty, or the guard lies. */
@@ -299,7 +300,7 @@ export function ProductEditForm({
         return;
       }
       // The server's reason, not a content-free "Алдаа гарлаа."
-      setMsg(`Хадгалж чадсангүй: ${res.error}`);
+      setMsg(productErrorMessage(res.error));
     } finally {
       setBusy(false);
     }
@@ -329,7 +330,7 @@ export function ProductEditForm({
         router.push(backHref);
         return;
       }
-      setMsg(`Устгаж чадсангүй: ${res.error}`);
+      setMsg(productErrorMessage(res.error));
     } finally {
       setBusy(false);
     }
@@ -709,42 +710,31 @@ export function ProductEditForm({
         </CardContent>
       </Card>
 
-      {msg && (
-        // role="alert" so a save failure is announced, not just painted. The
-        // ref is what brings it on screen: this sits ~2000px below the fold,
-        // so a rejected save used to look like nothing had happened at all.
-        <p
-          ref={errorRef}
-          role="alert"
-          tabIndex={-1}
-          className="bg-secondary rounded-md px-4 py-3 text-sm"
-        >
-          {msg}
-        </p>
-      )}
+      {/* Үргэлж харагдах footer — form-action-bar.tsx. */}
+      <FormActionBar
+        error={msg}
+        errorRef={errorRef}
+        hint={dirty ? "Хадгалаагүй өөрчлөлт байна" : "Өөрчлөлт алга"}
+      >
+        <Button type="button" variant="ghost" onClick={cancel}>
+          Болих
+        </Button>
+        <LoadingButton loading={pending} type="submit">
+          Хадгалах
+        </LoadingButton>
+      </FormActionBar>
 
-      {/* Sticky on a phone — see product-form.tsx. */}
-      <div className="bg-background/85 sticky bottom-0 -mx-4 flex items-center justify-between gap-3 px-4 py-3 backdrop-blur max-md:-mb-8 max-md:pb-[max(env(safe-area-inset-bottom),0.75rem)] md:static md:mx-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-        <div className="flex flex-1 gap-3 md:flex-none">
-          <LoadingButton
-            loading={pending}
-            type="submit"
-            size="lg"
-            className="flex-1 md:flex-none"
-          >
-            Хадгалах
-          </LoadingButton>
-          <Button type="button" variant="secondary" size="lg" onClick={cancel}>
-            Болих
-          </Button>
-        </div>
+      {/* Устгах нь буцаагдахгүй үйлдэл тул хадгалах товчноос тусад нь,
+          формын хамгийн доор. */}
+      <div className="pb-safe flex justify-end">
         <Button
           type="button"
           variant="ghost"
+          className="text-destructive hover:text-destructive"
           onClick={remove}
           disabled={pending}
         >
-          <Trash2 className="size-4" /> Устгах
+          <Trash2 className="size-4" /> Барааг устгах
         </Button>
       </div>
     </form>
