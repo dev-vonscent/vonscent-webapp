@@ -71,8 +71,8 @@ export default async function CatalogPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  // Нэмэлт бараа нь «Үнэртний шил» / «Дагалдах хэрэгсэл» хуудас болсон
-  // (extras-shop-plan §19) — хуучин таб холбоос (`?tab=extras&cat=…`) тийш.
+  // Нэмэлт бараа нь «Бүтэн шил» / «Нэмэлт бараа» хуудас болсон
+  // (2026-12 UX) — хуучин таб холбоос (`?tab=extras&cat=…`) тийш.
   // Туг хаалттай бол тэр хуудас 404 тул энгийн каталог хэвээр.
   if (params.tab === "extras" && (await isFeatureEnabled("extras_shop"))) {
     redirect(legacyExtrasHref(params));

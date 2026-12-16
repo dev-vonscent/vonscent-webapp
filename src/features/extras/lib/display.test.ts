@@ -65,7 +65,7 @@ describe("eyebrowText", () => {
   it("холбоогүй лацтай шил «Бүтэн шил», үлдэгдэлтэй шил брэнд, бусад ангилал", () => {
     expect(
       eyebrowText({ ...base, categorySlug: "bottled", mode: "local_quantity" }),
-    ).toBe("Бүтэн шил");
+    ).toBe("Бүтэн үнэртэн");
     expect(
       eyebrowText({
         ...base,

@@ -29,7 +29,7 @@ export function eyebrowText(
   const kind = bottleKind(card.categorySlug, card.mode);
   const brand = card.leftover?.brand || (kind ? card.perfume?.brand : null);
   if (brand) return brand;
-  if (kind === "sealed") return "Бүтэн шил";
+  if (kind === "sealed") return "Бүтэн үнэртэн";
   return card.categoryName;
 }
 

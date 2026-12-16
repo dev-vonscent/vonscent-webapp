@@ -11,7 +11,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { callRpc } from "@/lib/supabase/rpc";
 import { vialName } from "@/lib/vials";
 import { bottleKind } from "./lib/bottle-kind";
-import { BOTTLE_TABS, type BottleFacets } from "./lib/sections";
+import { BOTTLE_ORDER, type BottleFacets } from "./lib/sections";
 import type { ShopExtraCard, ShopExtraDetail } from "./types";
 
 /**
@@ -336,7 +336,7 @@ export async function getBottlesFor(
   if (error) throw new Error(`extras_bottles_for failed: ${error.message}`);
   const ids = new Set(data ?? []);
   const order = (e: ShopExtraListItem) =>
-    BOTTLE_TABS.indexOf(bottleKind(e.categorySlug, e.mode) ?? "empty");
+    BOTTLE_ORDER.indexOf(bottleKind(e.categorySlug, e.mode) ?? "empty");
   return all
     .filter((e) => ids.has(e.id))
     .sort(

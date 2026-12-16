@@ -29,7 +29,7 @@ const COLS: Record<number, string> = {
  * (`HomeShortcuts`-ийн дотор). Хүйс нь үнэртний шүүлтүүр, харин багц, шил,
  * хэрэгсэл нь тусдаа төрөл тул нэг мөрөнд холихгүй — эс бөгөөс «Дагалдах
  * хэрэгсэл» хүйсний нэг сонголт мэт уншигдана. Утасны доод цэсэнд байр
- * байхгүй тул «Үнэртний шил», «Дагалдах хэрэгсэл»-ийг хэрэглэгч эндээс олно
+ * байхгүй тул «Бүтэн шил», «Нэмэлт бараа»-г хэрэглэгч эндээс олно
  * (extras-shop-plan §19.1; Baymard: үндсэн ангиллын 30–40%-ийг нүүрэнд).
  *
  * Дүрс дээр, нэр доор (ангиллын мөр) — 4–5 нүд болсон ч багтана. Хоёроос
@@ -53,8 +53,8 @@ export function HomeTypeLinks() {
             image: "/type-bottles.webp",
           },
           {
-            href: EXTRA_SECTION.accessories.href,
-            title: EXTRA_SECTION.accessories.title,
+            href: EXTRA_SECTION.extras.href,
+            title: EXTRA_SECTION.extras.title,
             image: "/type-accessories.webp",
           },
         ]

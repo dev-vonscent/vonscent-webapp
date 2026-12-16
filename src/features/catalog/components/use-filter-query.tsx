@@ -24,12 +24,12 @@ const FILTER_KEYS = [
   "minPrice",
   "maxPrice",
   "q",
-  // «Үнэртний шил» (`/bottles`). Tab (`type`) нь шүүлтүүр биш — тоолохгүй.
+  // «Бүтэн шил», «Нэмэлт бараа». Таб (`type`) нь шүүлтүүр биш — тоолохгүй.
   "stock",
 ];
 
 /** Helpers to read/update multi-value catalog filter params in the URL. */
-function useFilterQueryState() {
+function useFilterQueryState(shallow = false) {
   const router = useRouter();
   const pathname = usePathname();
   const urlParams = useSearchParams();
@@ -61,14 +61,24 @@ function useFilterQueryState() {
 
   const navigate = useCallback(
     (qs: string, scroll = false) => {
+      const href = qs ? `${pathname}?${qs}` : pathname;
+      if (shallow) {
+        // Клиент дээр шүүдэг хуудас (`/extras`, `/bottles`): серверт хүсэлтгүй,
+        // зөвхөн URL. Next нь `history.replaceState`-ийг `useSearchParams`-тай
+        // синк хийдэг. router.replace-ээр бол шилний табаас шилжихэд URL хуучин
+        // утга руугаа буцдаг байв (2026-12).
+        window.history.replaceState(null, "", href);
+        if (scroll) window.scrollTo({ top: 0 });
+        return;
+      }
       startTransition(() => {
         setQueryString(qs);
         // replace (not push) so filter tweaks don't stack history entries and
         // trap the back button on the catalog page.
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll });
+        router.replace(href, { scroll });
       });
     },
-    [pathname, router, setQueryString],
+    [pathname, router, setQueryString, shallow],
   );
 
   const commit = useCallback(
@@ -164,10 +174,16 @@ const FilterQueryContext = createContext<FilterQuery | null>(null);
  */
 export function FilterQueryProvider({
   children,
+  shallow,
 }: {
   children: React.ReactNode;
+  /**
+   * Хуудас `searchParams` уншдаггүй, шүүлтээ клиент дээр хийдэг бол — URL-ийг
+   * серверийн render-гүйгээр солино (`/extras`, `/bottles`).
+   */
+  shallow?: boolean;
 }) {
-  const value = useFilterQueryState();
+  const value = useFilterQueryState(shallow);
   return (
     <FilterQueryContext.Provider value={value}>
       {children}

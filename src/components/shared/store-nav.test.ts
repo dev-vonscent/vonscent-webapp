@@ -6,13 +6,17 @@ import {
   visibleNavItems,
 } from "./store-nav";
 
-describe("isNavActive — «Үнэртний шил», «Дагалдах хэрэгсэл»", () => {
+describe("isNavActive — «Бүтэн шил», «Нэмэлт бараа»", () => {
   it("өөрийн хуудсан дээр тодорч «Каталог» унтарна", () => {
-    for (const href of ["/bottles", "/accessories"]) {
+    for (const href of ["/bottles", "/extras"]) {
       expect(isNavActive(href, href)).toBe(true);
       expect(isNavActive("/catalog", href)).toBe(false);
     }
-    expect(isNavActive("/bottles", "/accessories")).toBe(false);
+    expect(isNavActive("/bottles", "/extras")).toBe(false);
+  });
+
+  it("«Нэмэлт бараа» барааны дэлгэрэнгүй дээр тодрохгүй", () => {
+    expect(isNavActive("/extras", "/extras/dior-sauvage-shil")).toBe(false);
   });
 
   it("каталог дээр тодрохгүй", () => {
@@ -27,16 +31,31 @@ describe("visibleNavItems", () => {
       (i) => i.href,
     );
     expect(hrefs).not.toContain("/bottles");
-    expect(hrefs).not.toContain("/accessories");
+    expect(hrefs).not.toContain("/extras");
     expect(hrefs).toContain("/catalog");
   });
 
-  it("extras_shop асаалттай үед «Үнэртний шил»-ийн дараа «Дагалдах хэрэгсэл»", () => {
+  it("extras_shop асаалттай үед «Бүтэн шил»-ийн дараа «Нэмэлт бараа»", () => {
     const hrefs = visibleNavItems(
       STORE_NAV_PRIMARY,
       new Set(["extras_shop"]),
     ).map((i) => i.href);
-    expect(hrefs.slice(-2)).toEqual(["/bottles", "/accessories"]);
+    expect(hrefs.slice(-2)).toEqual(["/bottles", "/extras"]);
+  });
+
+  it("«Үнэрээ олох» багцын дараа, бүтэн үнэртнээс өмнө", () => {
+    const hrefs = visibleNavItems(
+      STORE_NAV_PRIMARY,
+      new Set(["extras_shop"]),
+    ).map((i) => i.href);
+    expect(hrefs).toEqual([
+      "/catalog",
+      "/collections",
+      "/collections/build",
+      "/quiz",
+      "/bottles",
+      "/extras",
+    ]);
   });
 });
 
@@ -45,6 +64,6 @@ describe("«Бэлгийн карт» (gift_cards)", () => {
     const off = visibleNavItems(STORE_NAV_SECONDARY, new Set(["extras_shop"]));
     expect(off.map((i) => i.href)).not.toContain("/gift-cards");
     const on = visibleNavItems(STORE_NAV_SECONDARY, new Set(["gift_cards"]));
-    expect(on.map((i) => i.href)).toEqual(["/quiz", "/gift-cards"]);
+    expect(on.map((i) => i.href)).toEqual(["/gift-cards"]);
   });
 });

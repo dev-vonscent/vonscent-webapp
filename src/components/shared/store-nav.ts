@@ -9,8 +9,8 @@ import type { FeatureFlag } from "@/lib/constants";
  * header by key (see `SiteHeader`'s `menus` prop). The drawer still links
  * straight to `href`.
  *
- * An entry with `flag` shows only while that feature flag is on — «Үнэртний
- * шил», «Дагалдах хэрэгсэл» (`extras_shop`) must not lead to a 404 (the pages
+ * An entry with `flag` shows only while that feature flag is on — «Бүтэн
+ * шил», «Нэмэлт бараа» (`extras_shop`) must not lead to a 404 (the pages
  * check the flag themselves too).
  *
  * Size (ml) is a product variant, not a category — never add an `?ml=` entry.
@@ -49,27 +49,31 @@ export const STORE_NAV_PRIMARY: readonly StoreNavItem[] = [
     label: "Багц үүсгэх",
     hint: "Дуртай үнэртнүүдээ өөрөө сонго",
   },
-  // Нэмэлт бараа хоёр хуудас (extras-shop-plan §19): шил нь үнэртнээр,
-  // хэрэгсэл нь зорилгоор хайгддаг. Дэлгэрэнгүй `/extras/[slug]` аль алийг
-  // нь тодруулахгүй — `/products/[slug]` «Каталог»-ийг тодруулдаггүйтэй ижил.
+  // Quiz нь декант сонгох нэг зам («аль үнэрийг авахаа мэдэхгүй») — багцын
+  // хажууд, бүтэн үнэртэн / нэмэлт бараанаас өмнө (2026-12). Баруун талд
+  // зөвхөн өөр төрлийн худалдан авалт (бэлгийн карт).
+  { href: "/quiz", label: "Үнэрээ олох", hint: "Хэдэн асуултаар тохирохыг ол" },
+  // Нэмэлт бараа хоёр хуудас (2026-12 UX): «Бүтэн шил» нь үнэртэн өөрөө,
+  // «Нэмэлт бараа» нь хэрэгсэл, хоосон, үлдэгдэлтэй шилний таб. Дэлгэрэнгүй
+  // `/extras/[slug]` аль алийг нь тодруулахгүй — `/products/[slug]`
+  // «Каталог»-ийг тодруулдаггүйтэй ижил (`isNavActive`).
   {
     href: "/bottles",
-    label: "Үнэртний шил",
-    hint: "Бүтэн, үлдэгдэлтэй, хоосон шил",
+    label: "Бүтэн үнэртэн",
+    hint: "Нээгээгүй, лацтай шинэ үнэртэн",
     flag: "extras_shop",
     newBadge: { key: "bottles" },
   },
   {
-    href: "/accessories",
-    label: "Дагалдах хэрэгсэл",
-    hint: "Бэлгийн сав, грамын сав, шприц",
+    href: "/extras",
+    label: "Нэмэлт бараа",
+    hint: "Дагалдах хэрэгсэл, хоосон, үлдэгдэлтэй шил",
     flag: "extras_shop",
-    newBadge: { key: "accessories" },
+    newBadge: { key: "extras" },
   },
 ];
 
 export const STORE_NAV_SECONDARY: readonly StoreNavItem[] = [
-  { href: "/quiz", label: "Үнэрээ олох", hint: "Хэдэн асуултаар тохирохыг ол" },
   // gift-cards-plan §5.2 — `extras_shop`-оос бие даасан туг.
   {
     href: "/gift-cards",
@@ -88,8 +92,13 @@ export function visibleNavItems<T extends StoreNavItem>(
   return items.filter((item) => !item.flag || flags.has(item.flag));
 }
 
-/** `/collections` is active on bundle pages but not inside the builder. */
+/**
+ * `/collections` is active on bundle pages but not inside the builder.
+ * `/extras` нь зөвхөн жагсаалт дээрээ — `/extras/[slug]` нь бүтэн шилний
+ * дэлгэрэнгүй ч байж болно.
+ */
 export function isNavActive(href: string, pathname: string): boolean {
+  if (href === "/extras") return pathname === href;
   if (href === "/collections") {
     return (
       pathname.startsWith("/collections") &&
