@@ -43,7 +43,6 @@ export function ExtraVialVariants({
           price: "",
           isActive: true,
           sort: variants.length,
-          batchCode: "",
           sizeNote: "",
           imageUrl: "",
         },

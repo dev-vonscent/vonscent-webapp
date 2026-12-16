@@ -1,6 +1,7 @@
 import { ubToday } from "@/lib/time";
 import type { ExtraSaveInput } from "@/lib/validators/extras";
 import type { AdminExtra, ExtraMode } from "../../types";
+import { NORMAL_CONDITION, type BottleCondition } from "../../lib/condition";
 
 /**
  * Маягтын төлөв. Тоон талбарууд мөр (string) — хоосон талбарыг «0» гэж
@@ -14,8 +15,6 @@ export interface DraftVariant {
   price: string;
   isActive: boolean;
   sort: number;
-  /** Хоосон/бүтэн шил (0153). */
-  batchCode: string;
   /** Гоёмсог бэлгийн сав — чөлөөт хэмжээ/тохирох тайлбар. */
   sizeNote: string;
   imageUrl: string;
@@ -50,6 +49,8 @@ export interface ExtraDraft {
   bottleMl: string;
   /** Хоосон/бүтэн шилний эх үнэртэн (0159) — заавал биш. */
   perfume: { id: string; name: string; brand: string } | null;
+  /** Хоосон шилний нөхцөл (0227) — таггүй, сэвтэй, хайрцагтай. */
+  condition: BottleCondition;
   variants: DraftVariant[];
   leftover: DraftLeftover | null;
   /** Үлдэгдэлтэй шилний ганц үнэ. */
@@ -72,6 +73,7 @@ export function emptyDraft(mode: ExtraMode): ExtraDraft {
     sort: 0,
     bottleMl: "",
     perfume: null,
+    condition: NORMAL_CONDITION,
     variants:
       mode === "local_quantity"
         ? [
@@ -81,7 +83,6 @@ export function emptyDraft(mode: ExtraMode): ExtraDraft {
               price: "",
               isActive: true,
               sort: 0,
-              batchCode: "",
               sizeNote: "",
               imageUrl: "",
             },
@@ -103,6 +104,7 @@ export function draftOf(extra: AdminExtra): ExtraDraft {
     sort: extra.sort,
     bottleMl: extra.bottleMl != null ? String(extra.bottleMl) : "",
     perfume: extra.perfume,
+    condition: extra.condition ?? NORMAL_CONDITION,
     variants:
       extra.mode === "leftover_liquid"
         ? []
@@ -113,7 +115,6 @@ export function draftOf(extra: AdminExtra): ExtraDraft {
             price: String(v.price),
             isActive: v.isActive,
             sort: v.sort,
-            batchCode: v.batchCode ?? "",
             sizeNote: v.sizeNote ?? "",
             imageUrl: v.imageUrl ?? "",
             vialId: v.vialId ?? undefined,
@@ -156,8 +157,16 @@ function num(v: string | number): number {
   return t === "" ? Number.NaN : Number(t);
 }
 
-/** Маягт → API-ийн хэлбэр (`extraSaveSchema`). Шалгалтыг Zod хийнэ. */
-export function toSavePayload(d: ExtraDraft): ExtraSaveInput {
+/**
+ * Маягт → API-ийн хэлбэр (`extraSaveSchema`). Шалгалтыг Zod хийнэ.
+ * `bottle` — хоосон/бүтэн шил: хувилбар нэргүй (batch code хасагдсан, 0227),
+ * ганц хувилбартай бол хуучин нэрийг (batch code) хоосолно.
+ */
+export function toSavePayload(
+  d: ExtraDraft,
+  { bottle = false }: { bottle?: boolean } = {},
+): ExtraSaveInput {
+  const clearLabel = bottle && d.variants.length === 1;
   const base = {
     name: d.name,
     description: d.description,
@@ -171,13 +180,13 @@ export function toSavePayload(d: ExtraDraft): ExtraSaveInput {
         ...base,
         bottleMl: d.bottleMl.trim() ? num(d.bottleMl) : null,
         productId: d.perfume?.id ?? null,
+        condition: d.condition,
         variants: d.variants.map((v, i) => ({
           id: v.id,
-          label: v.label,
+          label: clearLabel ? "" : v.label,
           price: num(v.price),
           isActive: v.isActive,
           sort: i,
-          batchCode: v.batchCode.trim(),
           sizeNote: v.sizeNote.trim(),
           imageUrl: v.imageUrl,
           initialPurchase:

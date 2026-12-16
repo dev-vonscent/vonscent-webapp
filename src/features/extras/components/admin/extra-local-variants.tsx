@@ -18,11 +18,12 @@ import { ExtraStockDialog } from "./extra-stock-dialog";
 
 /**
  * Хувилбарын хэлбэр ангиллаас (plan §18.4):
- *   batch — хоосон/бүтэн шил: хувилбар бүр нэг batch code (нэр = code);
+ *   bottle — хоосон/бүтэн шил: ганц мөр, нэргүй (batch code хасагдсан,
+ *            0227) — үнэ, үлдэгдэл л;
  *   gift  — гоёмсог бэлгийн сав: чөлөөт нэр, хэмжээ, өөрийн зураг;
  *   plain — шприц г.м.: нэр, үнэ, өөрийн зураг (5ml / 10ml / 20ml).
  */
-export type LocalVariantKind = "batch" | "gift" | "plain";
+export type LocalVariantKind = "bottle" | "gift" | "plain";
 
 /**
  * Энгийн барааны хувилбар: «Нэр · Үнэ (₮) · Үлдэгдэл · Зарна» хүснэгт (plan §7.2).
@@ -59,16 +60,18 @@ export function ExtraLocalVariants({
   const update = (i: number, patch: Partial<DraftVariant>) =>
     onChange(variants.map((v, j) => (j === i ? { ...v, ...patch } : v)));
 
-  const nameLabel = kind === "batch" ? "Batch code" : "Нэр";
+  const nameLabel = "Нэр";
+  // Шил: нэрийн багана, зураг, «нэмэх» байхгүй — нэг бараа = нэг шил.
+  const bottle = kind === "bottle";
   // Десктопд нэг толгой мөр, мөр бүрт шошгогүй; утсан дээр мөр бүр карт,
   // шошго талбар бүрийн дээр (sm:sr-only).
-  // Хувилбар бүр өөрийн зурагтай (batch-аас бусад) — мөрийн эхэнд жижиг
+  // Хувилбар бүр өөрийн зурагтай (шилнээс бусад) — мөрийн эхэнд жижиг
   // tile. Бэлгийн саванд хоёр мөр (нэр + хэмжээ) эзэлнэ.
   const gift = kind === "gift";
-  const imaged = kind !== "batch";
+  const imaged = !bottle;
   const cols = imaged
     ? "sm:grid-cols-[5rem_minmax(0,1fr)_8rem_14.5rem_4rem]"
-    : "sm:grid-cols-[minmax(0,1fr)_8rem_14.5rem_4rem]";
+    : "sm:grid-cols-[10rem_minmax(0,1fr)_4rem]";
 
   return (
     <div className="space-y-3">
@@ -89,7 +92,7 @@ export function ExtraLocalVariants({
           )}
         >
           {imaged && <span>Зураг</span>}
-          <span>{nameLabel}</span>
+          {!bottle && <span>{nameLabel}</span>}
           <span>Зарах үнэ (₮)</span>
           <span>Үлдэгдэл</span>
           <span className="text-center">Зарна</span>
@@ -106,9 +109,7 @@ export function ExtraLocalVariants({
                   "border-border grid gap-3 rounded-lg border p-3 sm:items-start sm:rounded-none sm:border-0",
                   // Бэлгийн сав утсан дээр: зураг зүүн талд, нэр ба үнэ
                   // хажууд нь доошоо; хэмжээ доор бүтэн өргөнөөр.
-                  imaged
-                    ? "grid-cols-[5rem_minmax(0,1fr)]"
-                    : "grid-cols-[minmax(0,1fr)_7rem]",
+                  imaged ? "grid-cols-[5rem_minmax(0,1fr)]" : "grid-cols-2",
                   cols,
                   !v.isActive && "opacity-60",
                 )}
@@ -133,43 +134,35 @@ export function ExtraLocalVariants({
                     />
                   </div>
                 )}
-                <div
-                  className={cn(
-                    "space-y-1.5",
-                    imaged && "sm:col-start-2 sm:row-start-1",
-                  )}
-                >
-                  <Label htmlFor={`${v.key}-label`} className="sm:sr-only">
-                    {nameLabel}
-                  </Label>
-                  <Input
-                    id={`${v.key}-label`}
-                    value={v.label}
-                    maxLength={60}
-                    placeholder={
-                      kind === "batch"
-                        ? "Ж: A1234"
-                        : kind === "gift"
+                {!bottle && (
+                  <div
+                    className={cn(
+                      "space-y-1.5",
+                      imaged && "sm:col-start-2 sm:row-start-1",
+                    )}
+                  >
+                    <Label htmlFor={`${v.key}-label`} className="sm:sr-only">
+                      {nameLabel}
+                    </Label>
+                    <Input
+                      id={`${v.key}-label`}
+                      value={v.label}
+                      maxLength={60}
+                      placeholder={
+                        kind === "gift"
                           ? "Ж: Жижиг хайрцаг"
                           : variants.length > 1
                             ? "Ж: 5ml"
                             : "Заавал биш"
-                    }
-                    aria-invalid={Boolean(labelErr)}
-                    onChange={(e) =>
-                      update(
-                        i,
-                        // Batch code нь хувилбарын нэр ч — ижил code давхардахгүй.
-                        kind === "batch"
-                          ? { label: e.target.value, batchCode: e.target.value }
-                          : { label: e.target.value },
-                      )
-                    }
-                  />
-                  {labelErr && (
-                    <p className="text-destructive text-xs">{labelErr}</p>
-                  )}
-                </div>
+                      }
+                      aria-invalid={Boolean(labelErr)}
+                      onChange={(e) => update(i, { label: e.target.value })}
+                    />
+                    {labelErr && (
+                      <p className="text-destructive text-xs">{labelErr}</p>
+                    )}
+                  </div>
+                )}
                 <div
                   className={cn(
                     "space-y-1.5",
@@ -293,28 +286,28 @@ export function ExtraLocalVariants({
           })}
         </ul>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() =>
-          onChange([
-            ...variants,
-            {
-              key: newKey(),
-              label: "",
-              price: "",
-              isActive: true,
-              sort: variants.length,
-              batchCode: "",
-              sizeNote: "",
-              imageUrl: "",
-            },
-          ])
-        }
-      >
-        <Plus className="size-4" />{" "}
-        {kind === "batch" ? "Batch code нэмэх" : "Хувилбар нэмэх"}
-      </Button>
+      {!bottle && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            onChange([
+              ...variants,
+              {
+                key: newKey(),
+                label: "",
+                price: "",
+                isActive: true,
+                sort: variants.length,
+                sizeNote: "",
+                imageUrl: "",
+              },
+            ])
+          }
+        >
+          <Plus className="size-4" /> Хувилбар нэмэх
+        </Button>
+      )}
       {stockFor && (
         <ExtraStockDialog
           open

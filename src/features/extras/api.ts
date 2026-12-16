@@ -55,7 +55,7 @@ export interface ShopExtraListItem extends ShopExtraCard {
   updatedAt: string;
 }
 
-/** «Үнэртний шил»-ийн жагсаалтын мөр — эх үнэртний шинжтэй (шүүлтүүрт). */
+/** «Бүтэн шил»-ийн жагсаалтын мөр — эх үнэртний шинжтэй (шүүлтүүрт). */
 export interface BottleListItem extends ShopExtraListItem {
   facets: BottleFacets | null;
 }
@@ -166,6 +166,8 @@ interface DetailRow {
   description: string;
   product_slug: string | null;
   product_id: string | null;
+  /** 0227 — өмнөх RPC-д байхгүй (migration-аас өмнөх сан). */
+  condition?: { cap_missing: boolean; scratched: boolean; boxed: boolean };
   perfume: {
     slug: string | null;
     name: string;
@@ -182,7 +184,8 @@ interface DetailRow {
     available: number | null;
     vial_style: VialStyle | null;
     vial_ml: number | null;
-    batch_code: string | null;
+    /** 0227-оос өмнөх сан л буцаана — batch code дэлгүүрт харагдахгүй. */
+    batch_code?: string | null;
     size_note: string | null;
     image_url: string | null;
   }[];
@@ -226,10 +229,12 @@ export const getShopExtra = cache(async function getShopExtra(
       label:
         v.vial_ml != null
           ? vialName({ style: v.vial_style, ml: v.vial_ml })
-          : v.label,
+          : // Шилний нэр нь batch code байсан (0227-оос өмнөх сан) — хасна.
+            v.batch_code && v.label === v.batch_code
+            ? ""
+            : v.label,
       price: v.price,
       available: v.available,
-      batchCode: v.batch_code,
       sizeNote: v.size_note,
       imageUrl: v.image_url,
       vialStyle: v.vial_style,
@@ -237,6 +242,11 @@ export const getShopExtra = cache(async function getShopExtra(
     })),
     productSlug: data.product_slug,
     productId: data.product_id,
+    condition: {
+      capMissing: data.condition?.cap_missing === true,
+      scratched: data.condition?.scratched === true,
+      boxed: data.condition?.boxed === true,
+    },
     perfume: data.perfume
       ? {
           slug: data.perfume.slug,

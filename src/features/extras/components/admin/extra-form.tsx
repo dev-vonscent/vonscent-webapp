@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -21,6 +22,7 @@ import type {
   VialOption,
 } from "../../types";
 import { BOTTLE_KIND, bottleKind, isCostless } from "../../lib/bottle-kind";
+import { CONDITION_FIELDS } from "../../lib/condition";
 import { draftMissing } from "../../lib/readiness";
 import { BottleGlyph } from "../bottle-glyph";
 import { ExtraCard } from "../extra-card";
@@ -148,7 +150,11 @@ export function ExtraForm({
   /** Хадгална; амжилттай бол барааны id. */
   async function save(): Promise<string | null> {
     setMessage(null);
-    const parsed = extraSaveSchema.safeParse(toSavePayload(draft));
+    const parsed = extraSaveSchema.safeParse(
+      toSavePayload(draft, {
+        bottle: category.slug === "empty-bottle" || category.slug === "bottled",
+      }),
+    );
     let found = parsed.success ? {} : issuesByPath(parsed.error.issues);
     if (
       draft.mode === "leftover_liquid" &&
@@ -226,10 +232,10 @@ export function ExtraForm({
       images: d.images.length || !p.image ? d.images : [p.image],
     }));
   }
-  // Хоосон шил ба «Шилтэй ус»-ны бүтэн шил batch code-оор (plan §18.4).
+  // Хоосон шил ба «Шилтэй ус»-ны бүтэн шил — ганц, нэргүй мөр (0227).
   const variantKind: LocalVariantKind =
     category.slug === "empty-bottle" || category.slug === "bottled"
-      ? "batch"
+      ? "bottle"
       : category.slug === "gift-box"
         ? "gift"
         : "plain";
@@ -341,7 +347,7 @@ export function ExtraForm({
                   className="bg-secondary field-edge w-full rounded-md px-3 py-2 text-base md:text-sm"
                 />
               </Field>
-              {variantKind === "batch" && draft.mode === "local_quantity" && (
+              {variantKind === "bottle" && draft.mode === "local_quantity" && (
                 <Field
                   label="Бүтэн савны хэмжээ (ml)"
                   hint={(() => {
@@ -362,6 +368,39 @@ export function ExtraForm({
                     onChange={(e) => patch({ bottleMl: e.target.value })}
                   />
                 </Field>
+              )}
+              {kind === "empty" && (
+                // Тайлбар бичихийн оронд чагт (0227). Дэлгүүрт зөвхөн
+                // чагтласан нь гарна — хэвийн шилэнд юу ч чагтлахгүй.
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">Шилний нөхцөл</legend>
+                  <p className="text-muted-foreground text-xs">
+                    Хэвийн бол (тагтай, сэвгүй, хайрцаггүй) юу ч чагтлахгүй.
+                    Чагтласан нь дэлгүүрт тэмдэг болж харагдана.
+                  </p>
+                  <div className="flex flex-wrap gap-x-6 gap-y-1">
+                    {CONDITION_FIELDS.map((f) => (
+                      <label
+                        key={f.key}
+                        className="flex min-h-11 items-center gap-2 text-sm"
+                        title={f.hint}
+                      >
+                        <Checkbox
+                          checked={draft.condition[f.key]}
+                          onCheckedChange={(c) =>
+                            patch({
+                              condition: {
+                                ...draft.condition,
+                                [f.key]: c === true,
+                              },
+                            })
+                          }
+                        />
+                        {f.label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               )}
             </CardContent>
           </Card>

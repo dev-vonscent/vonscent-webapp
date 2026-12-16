@@ -18,7 +18,6 @@ export const EXTRA_LABEL_MAX = 60;
 export const EXTRA_DESCRIPTION_MAX = 4000;
 /** «Одоо байгаа тоо», нөөц нөхөх ширхэг — санамсаргүй 0 нэмэхээс (0153-тай ижил). */
 export const EXTRA_STOCK_MAX = 100_000;
-export const EXTRA_BATCH_CODE_MAX = 60;
 export const EXTRA_SIZE_NOTE_MAX = 300;
 
 const price = z
@@ -52,8 +51,6 @@ export const localVariantSchema = z.object({
    * зөвхөн «Нөөц нөхөх»-өөр (зөрчил шалгалттай).
    */
   initialPurchase: z.lazy(() => initialPurchaseSchema).optional(),
-  /** Хоосон/бүтэн шилний batch code. */
-  batchCode: z.string().trim().max(EXTRA_BATCH_CODE_MAX).optional(),
   imageUrl: z.string().url().or(z.literal("")).optional(),
   /** Чөлөөт хэмжээ/тохирох тайлбар — бэлгийн сав г.м. */
   sizeNote: z.string().trim().max(EXTRA_SIZE_NOTE_MAX).optional(),
@@ -76,6 +73,14 @@ const localSchema = z.object({
   bottleMl: z.number().int().min(1).max(1000).nullable().optional(),
   /** Хоосон/бүтэн шилний эх үнэртэн (0159); null = холбоосыг арилгана. */
   productId: z.string().uuid().nullable().optional(),
+  /** Хоосон шилний нөхцөл (0227) — attrs-д. Ирээгүй бол хэвийн. */
+  condition: z
+    .object({
+      capMissing: z.boolean(),
+      scratched: z.boolean(),
+      boxed: z.boolean(),
+    })
+    .optional(),
   variants: z
     .array(localVariantSchema)
     .min(1, "Ядаж нэг хувилбар нэмнэ үү")
