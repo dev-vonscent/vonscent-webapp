@@ -33,8 +33,8 @@ export function SegmentedTabs<T extends string>({
   /** `aria-label` — табын мөр юуг ангилж буйг. */
   label: string;
   /**
-   * `md` — хуудасны үндсэн таб (утсан дээр ≥40px өндөр, хуруугаар дарахад
-   * амар). `sm` — купон, захиалгын жижиг шүүлтүүр.
+   * `md` — хуудасны үндсэн таб (track-тайгаа нийт 40px өндөр, инверт
+   * идэвхтэй төлөв). `sm` — купон, захиалгын жижиг шүүлтүүр.
    */
   size?: "sm" | "md";
   className?: string;
@@ -67,7 +67,7 @@ export function SegmentedTabs<T extends string>({
               // theme дээр `bg-background` нь track-аас бараан тул сул
               // ялгардаг байв. Өнгө шууд солигдоно (transition-colors-гүй):
               // эс бөгөөс инверт шилжилтийн дунд бичиг саарал дээр алга болно.
-              size === "md" ? "min-h-10 py-2" : "py-1.5 transition-colors",
+              size === "md" ? "min-h-8 py-1" : "py-1.5 transition-colors",
               active
                 ? size === "md"
                   ? "text-cta-foreground"
