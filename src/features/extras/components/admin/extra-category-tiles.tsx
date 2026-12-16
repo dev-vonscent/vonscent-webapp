@@ -14,7 +14,7 @@ const HINT: Record<ExtraMode, string> = {
 
 /** Олон горимтой ангилалд («Шилтэй ус») горим бүр өөрийн tile-тай. */
 export const MODE_TITLE: Record<ExtraMode, string> = {
-  local_quantity: "Бүтэн, лацтай шил",
+  local_quantity: "Бүтэн үнэртэн",
   shared_vial: "Грамын сав",
   leftover_liquid: "Үлдэгдэлтэй шил",
 };

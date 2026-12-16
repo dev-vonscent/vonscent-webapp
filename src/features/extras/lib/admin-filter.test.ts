@@ -18,7 +18,7 @@ describe("админы шүүлт", () => {
       ]),
     ).toEqual([
       { key: "syringe", label: "Шприц" },
-      { key: "bottled-sealed", label: "Бүтэн шил" },
+      { key: "bottled-sealed", label: "Бүтэн үнэртэн" },
       { key: "bottled-leftover", label: "Үлдэгдэлтэй шил" },
       { key: "empty-bottle", label: "Хоосон шил" },
     ]);

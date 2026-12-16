@@ -42,8 +42,8 @@ const PAGE_END_THRESHOLD = 40;
 
 const TITLES: Record<string, string> = {
   "/catalog": "Каталог",
-  "/bottles": "Үнэртний шил",
-  "/accessories": "Дагалдах хэрэгсэл",
+  "/bottles": "Бүтэн үнэртэн",
+  "/extras": "Нэмэлт бараа",
   "/collections": "Багц",
   "/collections/build": "Багц үүсгэх",
   "/account/collections": "Миний багцууд",
@@ -430,7 +430,7 @@ function DesktopNav({
     },
   });
 
-  const renderItems = (items: readonly StoreNavItem[], muted = false) => (
+  const renderItems = (items: readonly StoreNavItem[]) => (
     <ul className="flex items-center gap-1">
       {visibleNavItems(items, flags).map((item) => {
         const panel = item.menu ? menus[item.menu] : undefined;
@@ -445,12 +445,9 @@ function DesktopNav({
           "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors lg:after:inset-x-3",
           highlighted
             ? "text-foreground after:bg-primary font-semibold"
-            : cn(
-                "hover:text-foreground after:bg-transparent",
-                muted
-                  ? "text-muted-foreground font-medium"
-                  : "text-foreground/85 font-medium",
-              ),
+            : // Баруун талын мөр (бэлгийн карт) ч ижил өнгөтэй — бүдэг
+              // байхад идэвхгүй мэт харагддаг байв (2026-12).
+              "text-foreground/85 hover:text-foreground font-medium after:bg-transparent",
         );
         return (
           <li key={item.href}>
@@ -511,7 +508,7 @@ function DesktopNav({
           гадна (nav-ийн хүүхэд) тул overflow-д тасрахгүй. */}
       <div className="no-scrollbar mx-auto flex h-11 max-w-420 items-center justify-between gap-4 overflow-x-auto overscroll-x-contain px-3 lg:gap-6 lg:px-5">
         {renderItems(STORE_NAV_PRIMARY)}
-        {renderItems(STORE_NAV_SECONDARY, true)}
+        {renderItems(STORE_NAV_SECONDARY)}
       </div>
       <div
         id={panelId}

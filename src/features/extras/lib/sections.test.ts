@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   brandCounts,
-  countBottleTabs,
+  countExtrasTabs,
   extraSection,
+  extrasTab,
+  extrasTabHref,
   filterBottles,
+  hasBottleFilter,
   legacyExtrasHref,
   parseBottleFilters,
-  resolveBottleTab,
+  resolveExtrasTab,
 } from "./sections";
 
 const bottle = (
@@ -25,38 +28,46 @@ const bottle = (
 });
 
 describe("extraSection", () => {
-  it("шил «Үнэртний шил»-д, бусад нь «Дагалдах хэрэгсэл»-д", () => {
-    expect(extraSection(bottle("a", "empty-bottle"))).toBe("bottles");
+  it("бүтэн шил «Бүтэн шил»-д, бусад нь «Нэмэлт бараа»-нд", () => {
     expect(extraSection(bottle("a", "bottled"))).toBe("bottles");
+    expect(extraSection(bottle("a", "empty-bottle"))).toBe("extras");
     expect(extraSection(bottle("a", "bottled", "leftover_liquid"))).toBe(
-      "bottles",
+      "extras",
     );
     for (const slug of ["syringe", "vial", "gift-box", "шинэ-ангилал"])
-      expect(extraSection(bottle("a", slug))).toBe("accessories");
+      expect(extraSection(bottle("a", slug))).toBe("extras");
   });
 });
 
-describe("tab", () => {
+describe("таб", () => {
   const items = [
     bottle("a", "empty-bottle"),
     bottle("b", "empty-bottle"),
     bottle("c", "bottled", "leftover_liquid"),
+    bottle("d", "bottled"),
+    bottle("e", "gift-box"),
   ];
-  it("горимоор тоолно", () => {
-    expect(countBottleTabs(items)).toEqual({
-      sealed: 0,
-      leftover: 1,
+  it("ангилал, горимоор; бүтэн шил тоологдохгүй", () => {
+    expect(extrasTab(bottle("d", "bottled"))).toBe(null);
+    expect(countExtrasTabs(items)).toEqual({
+      accessories: 1,
       empty: 2,
+      leftover: 1,
     });
   });
-  it("URL-ийн tab бараатай бол түүнийг, үгүй бол бараатай эхнийг", () => {
-    const counts = countBottleTabs(items);
-    expect(resolveBottleTab("empty", counts)).toBe("empty");
-    expect(resolveBottleTab("sealed", counts)).toBe("leftover");
-    expect(resolveBottleTab("буруу", counts)).toBe("leftover");
-    expect(resolveBottleTab(null, { sealed: 0, leftover: 0, empty: 0 })).toBe(
-      null,
-    );
+  it("URL-ийн табыг (хоосон ч), үгүй бол бараатай эхнийг", () => {
+    const counts = { accessories: 0, empty: 2, leftover: 1 };
+    expect(resolveExtrasTab("leftover", counts)).toBe("leftover");
+    expect(resolveExtrasTab("accessories", counts)).toBe("accessories");
+    expect(resolveExtrasTab(null, counts)).toBe("empty");
+    expect(resolveExtrasTab("sealed", counts)).toBe("empty");
+    expect(
+      resolveExtrasTab(null, { accessories: 0, empty: 0, leftover: 0 }),
+    ).toBe(null);
+  });
+  it("эхний таб URL-гүй", () => {
+    expect(extrasTabHref("accessories")).toBe("/extras");
+    expect(extrasTabHref("empty")).toBe("/extras?type=empty");
   });
 });
 
@@ -95,49 +106,40 @@ describe("filterBottles", () => {
   });
 });
 
-describe("filterBottles — каталог маягийн шинж", () => {
-  const withFacets = (
-    name: string,
-    fromPrice: number,
-    gender: string,
-    families: string[],
-    seasons: string[],
-  ) => ({
+describe("filterBottles — хүйс", () => {
+  const withGender = (name: string, gender: string | null) => ({
     ...bottle(name, "bottled", "local_quantity", "Creed"),
-    fromPrice,
-    facets: { gender, families, seasons },
+    facets: gender ? { gender, families: [], seasons: [] } : null,
   });
   const items = [
-    withFacets("A", 750000, "male", ["woody"], ["winter"]),
-    withFacets("B", 120000, "female", ["floral"], ["all"]),
-    { ...bottle("C", "bottled"), facets: null },
+    withGender("A", "male"),
+    withGender("B", "female"),
+    withGender("C", null),
   ];
   const f = (qs: string) =>
     filterBottles(items, parseBottleFilters(new URLSearchParams(qs))).map(
       (e) => e.name,
     );
-  it("хүйс, үнэрийн төрөл, үнэ; «Бүх улирал» дан улиралд тохирно", () => {
+  it("хүйсээр; хуучин улирал/үнэ/үнэрийн төрлийн түлхүүрийг үл тооно", () => {
     expect(f("gender=male")).toEqual(["A"]);
-    expect(f("family=floral,woody")).toEqual(["A", "B"]);
-    expect(f("season=winter")).toEqual(["A", "B"]);
-    expect(f("season=summer")).toEqual(["B"]);
-    expect(f("maxPrice=200000")).toEqual(["B", "C"]);
-    expect(f("minPrice=200000")).toEqual(["A"]);
+    expect(f("gender=male,female")).toEqual(["A", "B"]);
+    expect(f("season=winter&family=woody&maxPrice=1")).toEqual(["A", "B", "C"]);
+    expect(
+      hasBottleFilter(parseBottleFilters(new URLSearchParams("season=winter"))),
+    ).toBe(false);
   });
 });
 
 describe("legacyExtrasHref", () => {
-  it("шилний ангилал «Үнэртний шил» руу, бусад «Дагалдах хэрэгсэл» руу", () => {
-    expect(legacyExtrasHref({})).toBe("/accessories");
+  it("бүтэн шил «Бүтэн шил» руу, хоосон шил таб руу, бусад «Нэмэлт бараа» руу", () => {
+    expect(legacyExtrasHref({})).toBe("/extras");
     expect(legacyExtrasHref({ cat: "empty-bottle", q: "dior" })).toBe(
-      "/bottles?type=empty&q=dior",
+      "/extras?type=empty&q=dior",
     );
     expect(legacyExtrasHref({ cat: "bottled", tab: "extras" })).toBe(
       "/bottles",
     );
-    expect(legacyExtrasHref({ cat: "gift-box", q: "x" })).toBe("/accessories");
-    expect(legacyExtrasHref({ cat: "gift-box,empty-bottle" })).toBe(
-      "/accessories",
-    );
+    expect(legacyExtrasHref({ cat: "gift-box", q: "x" })).toBe("/extras");
+    expect(legacyExtrasHref({ cat: "gift-box,empty-bottle" })).toBe("/extras");
   });
 });

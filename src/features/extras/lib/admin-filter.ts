@@ -9,7 +9,7 @@ import { bottleKind } from "./bottle-kind";
  * slug, «Шилтэй ус»-д `bottled-sealed` / `bottled-leftover`.
  */
 const BOTTLED_SPLIT = [
-  { key: "bottled-sealed", label: "Бүтэн шил" },
+  { key: "bottled-sealed", label: "Бүтэн үнэртэн" },
   { key: "bottled-leftover", label: "Үлдэгдэлтэй шил" },
 ] as const;
 

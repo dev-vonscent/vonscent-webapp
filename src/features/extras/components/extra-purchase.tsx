@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Info, Minus, Plus, ShoppingCart } from "lucide-react";
+import { Check, Info, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   MobileBuyBar,
@@ -15,6 +15,9 @@ import { cn } from "@/lib/utils";
 import { VIAL_STYLE_SHORT, VIAL_STYLE_SWATCH } from "@/lib/vials";
 import type { ShopExtraDetail, ShopExtraVariant } from "../types";
 import { useShowVariantImage } from "./variant-image";
+import { extrasTab } from "../lib/sections";
+import { NoticeText, type NoticeContacts } from "./notice-text";
+import { AddToCartLabel } from "@/features/products/components/add-to-cart-label";
 
 /** Нэг мөрийн дээд тоо — захиалгын validator-тэй ижил (qty ≤ 99). */
 const QTY_MAX = 99;
@@ -31,8 +34,11 @@ const QTY_MAX = 99;
 export function ExtraPurchase({
   extra,
   buyBar = true,
+  contacts,
 }: {
   extra: ShopExtraDetail;
+  /** Анхааруулга дахь Facebook, Instagram, утсыг холбоос болгох хаяг. */
+  contacts?: NoticeContacts;
   /** Картын «Сагсанд нэмэх» цонхонд наалдсан зурвасгүй. */
   buyBar?: boolean;
 }) {
@@ -80,6 +86,7 @@ export function ExtraPurchase({
         QTY_MAX,
         available == null ? QTY_MAX : Math.max(available - inCart, 0),
       );
+  const accessory = extrasTab(card) === "accessories";
   const soldOut = card.soldOut || !selected || !sellable(selected);
   const disabled = soldOut || maxQty < 1;
   const atMax = !disabled && qty >= maxQty;
@@ -169,12 +176,14 @@ export function ExtraPurchase({
                   onClick={() => select(v.id)}
                   aria-pressed={active}
                   aria-label={ok ? v.label : `${v.label} — Дууссан`}
+                  // Үнэртний хэмжээ сонгогчтой ижил (`SizeSelector`, design.md
+                  // §7.1): сонгосон нь `bg-cta`, хүрээгүй, transition-colors-гүй.
                   className={cn(
-                    "flex min-h-11 flex-col items-center justify-center rounded-lg p-2 text-center transition-colors",
+                    "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg p-2 text-center",
                     active
-                      ? "bg-secondary ring-foreground ring-2"
+                      ? "bg-cta text-cta-foreground"
                       : "bg-secondary hover:bg-accent",
-                    !ok && "text-muted-foreground",
+                    !ok && !active && "text-muted-foreground",
                   )}
                 >
                   <span
@@ -185,7 +194,14 @@ export function ExtraPurchase({
                   >
                     {v.label || "Үндсэн"}
                   </span>
-                  <span className="text-muted-foreground text-xs whitespace-nowrap">
+                  <span
+                    className={cn(
+                      "text-xs whitespace-nowrap",
+                      active
+                        ? "text-cta-foreground/75"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {ok ? formatPrice(v.price) : "Дууссан"}
                   </span>
                 </button>
@@ -197,23 +213,21 @@ export function ExtraPurchase({
 
       {selected?.sizeNote && (
         <dl className="text-muted-foreground space-y-1 text-sm">
-          {selected.sizeNote && (
-            <div className="flex gap-2">
-              <dt className="text-foreground font-medium">Хэмжээ</dt>
-              <dd>{selected.sizeNote}</dd>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <dt className="text-foreground font-medium">Хэмжээ</dt>
+            <dd>{selected.sizeNote}</dd>
+          </div>
         </dl>
       )}
 
       {card.notice && (
-        <p className="bg-secondary flex gap-2.5 rounded-lg px-4 py-3 text-sm/relaxed">
+        <div className="bg-secondary flex gap-2.5 rounded-lg px-4 py-3 text-sm/relaxed">
           <Info
             className="text-muted-foreground mt-0.5 size-4 shrink-0"
             aria-hidden
           />
-          <span>{card.notice}</span>
-        </p>
+          <NoticeText text={card.notice} contacts={contacts} />
+        </div>
       )}
 
       <div ref={ctaRef} className="space-y-3">
@@ -270,21 +284,19 @@ export function ExtraPurchase({
               <Check className="size-4" /> Сагсанд байна
             </>
           ) : (
-            <>
-              <ShoppingCart className="size-4" /> Сагсанд нэмэх
-            </>
+            // Үнэртний хуудастай ижил: тоо ≥ 2 үед нийт дүн товч дотор
+            // («Сагсанд нэмэх · 7,500₮») — тусдаа «5 ш × …» мөргүй.
+            <AddToCartLabel
+              qty={disabled ? 1 : qty}
+              unitPrice={price}
+              added={false}
+            />
           )}
         </Button>
-        {qty > 1 && !disabled && (
-          <p className="text-muted-foreground text-sm" aria-live="polite">
-            {qty} ш × {formatPrice(price)} ={" "}
-            <span className="text-foreground font-semibold tabular-nums">
-              {formatPrice(price * qty)}
-            </span>
-          </p>
-        )}
-        {/* Үлдэгдэл хэрэглэгчид үргэлж харагдана (§18.5); тоолоогүй сав — үгүй. */}
-        {!single && available != null && (
+        {/* Үлдэгдэл (§18.5) — хоосон шил г.м.-д. Дагалдах хэрэгсэлд (шприц,
+            грамын сав) хэрэгцээгүй (клиент, 2026-12): дууссан нь товчон дээр
+            «Дууссан», дээд тоо нь «+» дарахад toast-оор хэлэгдэнэ. */}
+        {!single && !accessory && available != null && (
           <p className="text-muted-foreground text-sm tabular-nums">
             {available > 0 ? `Үлдэгдэл: ${available} ширхэг` : "Дууссан"}
             {inCart > 0 && ` · сагсанд ${inCart}`}
@@ -343,11 +355,12 @@ function VialPicker({
                 aria-pressed={active}
                 aria-label={ok ? `${size}ml` : `${size}ml — Дууссан`}
                 className={cn(
-                  "min-h-11 rounded-lg text-sm font-semibold tabular-nums transition-colors",
+                  "min-h-11 rounded-lg text-sm font-semibold tabular-nums",
                   active
-                    ? "bg-secondary ring-foreground ring-2"
+                    ? "bg-cta text-cta-foreground"
                     : "bg-secondary hover:bg-accent",
-                  !ok && "text-muted-foreground line-through",
+                  !ok && "line-through",
+                  !ok && !active && "text-muted-foreground",
                 )}
               >
                 {size}ml

@@ -79,10 +79,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticPaths.map((p) => entry(base, p)),
-    // «Үнэртний шил», «Дагалдах хэрэгсэл» нь туг хаалттай үед 404.
-    ...(extrasOn
-      ? [entry(base, "/bottles"), entry(base, "/accessories")]
-      : []),
+    // «Бүтэн шил», «Нэмэлт бараа» нь туг хаалттай үед 404.
+    ...(extrasOn ? [entry(base, "/bottles"), entry(base, "/extras")] : []),
     ...products.map((r) => entry(base, `/products/${r.slug}`, r.updated_at)),
     ...collections.map((r) =>
       entry(base, `/collections/${r.slug}`, r.updated_at),

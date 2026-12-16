@@ -103,7 +103,7 @@ const MENU_EXTRA = [...STORE_NAV_PRIMARY, ...STORE_NAV_SECONDARY].filter(
 );
 const EXTRA_ICONS: Record<string, LucideIcon> = {
   "/bottles": FlaskRound,
-  "/accessories": Box,
+  "/extras": Box,
   "/gift-cards": CreditCard,
 };
 
