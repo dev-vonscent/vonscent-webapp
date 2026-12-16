@@ -24,6 +24,10 @@ import { Label } from "@/components/ui/label";
 import { Field, useFieldProps } from "@/components/ui/field";
 import { FieldError } from "@/components/ui/form-field";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  usedGoodsConsentText,
+  usedGoodsItemLabel,
+} from "@/features/extras/lib/consent";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import {
@@ -42,7 +46,6 @@ import {
   SUPPORT_HOURS,
   SUPPORT_PHONE,
   USED_GOODS_CONSENT_LABEL,
-  USED_GOODS_CONSENT_TEXT,
   type ShippingZoneConfig,
 } from "@/lib/constants";
 import { giftSlotsFor } from "@/lib/gift";
@@ -2453,6 +2456,9 @@ export default function CheckoutPage() {
 
               {needsConsent && (
                 <UsedGoodsConsent
+                  items={extras
+                    .filter((e) => e.requiresConsent === true)
+                    .map(usedGoodsItemLabel)}
                   checked={usedConsent}
                   error={consentError}
                   onChange={(v) => {
@@ -2785,10 +2791,13 @@ function quoteList(labels: string[]): string {
 
 /** Хоосон шил, үлдэгдэлтэй шилний зөвшөөрөл (§18.5) — товчны дээр. */
 function UsedGoodsConsent({
+  items,
   checked,
   error,
   onChange,
 }: {
+  /** Хэрэглэсэн бараа нэрээр — холимог сагсанд аль нь болохыг тодруулна. */
+  items: string[];
   checked: boolean;
   error: boolean;
   onChange: (checked: boolean) => void;
@@ -2801,14 +2810,27 @@ function UsedGoodsConsent({
         error && "ring-destructive ring-2",
       )}
     >
+      {items.length > 0 && (
+        <div className="text-xs/relaxed">
+          <p className="font-medium">Дараах бараанд хамаарна:</p>
+          <ul className="text-muted-foreground">
+            {items.map((label, i) => (
+              <li key={i}>{label}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="text-muted-foreground text-xs/relaxed">
-        {USED_GOODS_CONSENT_TEXT}
+        {usedGoodsConsentText(items.length)}
       </p>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+        {/* Саарал хайрцаг дотор өгөгдмөл checkbox (bg-secondary) уусч,
+            сонгоогүй үед харагддаггүй байв — цайвар дэвсгэр + тод хүрээ. */}
         <Checkbox
           checked={checked}
           onCheckedChange={(v) => onChange(v === true)}
           aria-invalid={error || undefined}
+          className="bg-background size-5 rounded-[5px] [--input-edge:var(--muted-foreground)] data-[state=checked]:[--input-edge:transparent]"
         />
         {USED_GOODS_CONSENT_LABEL}
       </label>
