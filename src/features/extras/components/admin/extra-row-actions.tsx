@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Archive,
+  ArchiveRestore,
   Eye,
   EyeOff,
   MoreHorizontal,
@@ -23,22 +24,15 @@ import {
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { adminFetch, mutateJson } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 import type { AdminExtra } from "../../types";
 
 /**
  * Мөрийн үйлдэл: засах, нийтлэх/нуух, архивлах, устгах
  * (plan §7.1). Устгах нь зөвхөн түүхгүй бараанд (0177) — захиалга, худалдан
  * авалттай бол сервер татгалзаж архивлахыг санал болгоно.
- * Утсан дээр картын доор бүтэн өргөнөөр (`block`).
+ * Архивласан барааг ноорог болгож буцаана.
  */
-export function ExtraRowActions({
-  extra,
-  variant = "icon",
-}: {
-  extra: AdminExtra;
-  variant?: "icon" | "block";
-}) {
+export function ExtraRowActions({ extra }: { extra: AdminExtra }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
@@ -61,7 +55,9 @@ export function ExtraRowActions({
           ? "Дэлгүүрт нийтэллээ"
           : status === "archived"
             ? "Архивлалаа"
-            : "Дэлгүүрээс нууглаа",
+            : extra.status === "archived"
+              ? "Архиваас гаргалаа — ноорог болов"
+              : "Дэлгүүрээс нууглаа",
       );
       router.refresh();
     }
@@ -106,14 +102,12 @@ export function ExtraRowActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="outline"
-            size={variant === "block" ? "default" : "icon"}
-            className={cn(variant === "block" && "w-full")}
+            variant="ghost"
+            size="icon"
             disabled={busy}
             aria-label={`${extra.name} — үйлдэл`}
           >
             <MoreHorizontal className="size-4" />
-            {variant === "block" && "Үйлдэл"}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -126,20 +120,23 @@ export function ExtraRowActions({
             <DropdownMenuItem onSelect={() => setStatus("draft")}>
               <EyeOff className="size-4" /> Дэлгүүрээс нуух
             </DropdownMenuItem>
+          ) : extra.status === "archived" ? (
+            <DropdownMenuItem onSelect={() => setStatus("draft")}>
+              <ArchiveRestore className="size-4" /> Архиваас гаргах
+            </DropdownMenuItem>
           ) : (
-            extra.status !== "archived" && (
-              <DropdownMenuItem
-                // Шилийг нийтлэх нь эх үнэртний ml-ийг түгжинэ — мэдээллийн
-                // цонхтой засварын хуудаснаас л (plan §7.2).
-                onSelect={() =>
-                  leftover
-                    ? router.push(`/admin/extras/${extra.id}`)
-                    : setStatus("published")
-                }
-              >
-                <Eye className="size-4" /> Нийтлэх
-              </DropdownMenuItem>
-            )
+            <DropdownMenuItem
+              // Шилийг нийтлэх нь эх үнэртний ml-ийг түгжинэ — мэдээллийн
+              // цонхтой засварын хуудаснаас л (plan §7.2). «…» — дараа нь
+              // өөр алхам байгааг илтгэнэ.
+              onSelect={() =>
+                leftover
+                  ? router.push(`/admin/extras/${extra.id}`)
+                  : setStatus("published")
+              }
+            >
+              <Eye className="size-4" /> {leftover ? "Нийтлэх…" : "Нийтлэх"}
+            </DropdownMenuItem>
           )}
           {sold && (
             // Ижил үнэртний дараагийн шил: мэдээллийг хуулж шинэ бараа (§18.4).

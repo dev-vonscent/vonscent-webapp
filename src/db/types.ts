@@ -837,6 +837,8 @@ export interface ExtraVariantRow {
   size_note: string | null;
   /** Худалдан авалт бүртгэгдээгүй үеийн нэгжийн өртөг (0218). */
   unit_cost?: number | null;
+  /** Админ хассан, түүхтэй тул үлдсэн хувилбар (0229) — маягтад гарахгүй. */
+  removed_at?: string | null;
 }
 
 export type StockMovementKind =

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENDERS, SEASONS, SILLAGES } from "@/lib/constants";
 import { ubToday } from "@/lib/time";
 
 /**
@@ -66,6 +67,33 @@ export const vialVariantSchema = z.object({
   imageUrl: z.string().url().or(z.literal("")).optional(),
 });
 
+const noteList = z.array(z.string().trim().min(1).max(60)).max(30);
+
+/**
+ * Каталогт байхгүй бүтэн үнэртний брэнд, мэдээлэл, нот (0230) — attrs.scent.
+ * Брэнд л заавал; бусад нь хоосон бол дэлгүүрт мөр гарахгүй.
+ */
+export const extraScentSchema = z.object({
+  brand: z.string().trim().min(1, "Брэнд сонгоно уу").max(120),
+  concentration: z.string().trim().max(40),
+  gender: z.enum(GENDERS),
+  sillage: z.enum(SILLAGES),
+  longevity: z.string().trim().max(60),
+  projection: z.string().trim().max(20),
+  originCountry: z.string().trim().max(60),
+  releaseYear: z
+    .number({ invalid_type_error: "Он буруу байна" })
+    .int("Он буруу байна")
+    .min(1700, "Он буруу байна")
+    .max(2100, "Он буруу байна")
+    .nullable(),
+  scentFamilies: z.array(z.string().max(60)).max(20),
+  seasons: z.array(z.enum(SEASONS)).max(SEASONS.length),
+  notesTop: noteList,
+  notesHeart: noteList,
+  notesBase: noteList,
+});
+
 const localSchema = z.object({
   mode: z.literal("local_quantity"),
   ...base,
@@ -73,6 +101,8 @@ const localSchema = z.object({
   bottleMl: z.number().int().min(1).max(1000).nullable().optional(),
   /** Хоосон/бүтэн шилний эх үнэртэн (0159); null = холбоосыг арилгана. */
   productId: z.string().uuid().nullable().optional(),
+  /** Каталогт байхгүй бүтэн үнэртэн (0230) — attrs.scent. */
+  scent: extraScentSchema.nullable().optional(),
   /** Хоосон шилний нөхцөл (0227) — attrs-д. Ирээгүй бол хэвийн. */
   condition: z
     .object({

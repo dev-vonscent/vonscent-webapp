@@ -149,7 +149,7 @@ export function ExtrasCatalog({
           />
         ) : tab === "accessories" ? (
           <div className="mt-6">
-            <ProgressiveGrid items={ofTab(tab)} />
+            <ProgressiveGrid wide items={ofTab(tab)} />
           </div>
         ) : (
           <BottleTab

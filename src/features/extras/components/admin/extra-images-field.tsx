@@ -144,6 +144,9 @@ export function ExtraImagesField({
                 url={url}
                 index={i}
                 sortable={value.length > 1}
+                // Ганц зурагтай (хувилбарын) талбарт «нүүр» гэх утгагүй —
+                // үндсэн «Зураг»-ийн нүүр зурагтай андуурагддаг байв.
+                cover={max > 1 && i === 0}
                 fill={fill}
                 onRemove={() => onChange(value.filter((u) => u !== url))}
               />
@@ -177,7 +180,9 @@ export function ExtraImagesField({
               ) : (
                 <>
                   <ImagePlus className="size-5" aria-hidden />
-                  Зураг нэмэх
+                  {/* Хувилбарын жижиг tile-д дүрс л — мөр бүрт давтагдсан
+                      бичиг хүснэгтийг дүүргэдэг байв. */}
+                  <span className={cn(fill && "sr-only")}>Зураг нэмэх</span>
                 </>
               )}
             </button>
@@ -205,10 +210,13 @@ function SortableImage({
   sortable,
   onRemove,
   fill,
+  cover,
 }: {
   url: string;
   index: number;
   fill: boolean;
+  /** «Нүүр зураг» шошго. */
+  cover: boolean;
   /** Ганц зурагтай үед чирэх юм алга — бариул нуугдана. */
   sortable: boolean;
   onRemove: () => void;
@@ -244,7 +252,7 @@ function SortableImage({
         className="object-cover"
         draggable={false}
       />
-      {index === 0 && (
+      {cover && (
         <span className="bg-background/85 absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-medium">
           Нүүр зураг
         </span>

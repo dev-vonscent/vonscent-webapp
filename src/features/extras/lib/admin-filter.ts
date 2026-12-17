@@ -1,38 +1,68 @@
-import type { AdminExtra, ExtraCategory } from "../types";
+import type { AdminExtra } from "../types";
 import { bottleKind } from "./bottle-kind";
 
 /**
- * «Шилтэй ус» ангилал нь хоёр өөр бараа: лацтай шинэ шил (тусгай захиалж
- * авсан, нөөцөөс хасахгүй) ба үлдэгдэлтэй шил (декантын нөөцөөс ml
- * түгждэг). Админд нэг chip-д холилдож, мөрөнд «Шилтэй ус» гэж ижилхэн
- * харагддаг байсан тул горимоор нь салгана. Шүүлтийн түлхүүр: бусад ангилалд
- * slug, «Шилтэй ус»-д `bottled-sealed` / `bottled-leftover`.
+ * Админы «Нэмэлт бараа»-гийн таб. Админ бүх барааг хамт хэзээ ч хардаггүй —
+ * хэрэгтэй төрөл рүүгээ орж ажилладаг тул «Бүгд» таб байхгүй. Үнэртний
+ * гурван шил тус бүр өөр урсгалтай (өртөг, ml түгжээ) тул тусдаа таб;
+ * шприц, грамын сав, бэлгийн сав г.м. нэг «Дагалдах хэрэгсэл» табд.
  */
-const BOTTLED_SPLIT = [
-  { key: "bottled-sealed", label: "Бүтэн үнэртэн" },
-  { key: "bottled-leftover", label: "Үлдэгдэлтэй шил" },
-] as const;
+export type ExtraTab = "empty" | "sealed" | "leftover" | "accessory";
 
-export function extraFilterKey(e: Pick<AdminExtra, "categorySlug" | "mode">) {
-  const kind = bottleKind(e.categorySlug, e.mode);
-  if (kind === "sealed") return "bottled-sealed";
-  if (kind === "leftover") return "bottled-leftover";
-  return e.categorySlug;
+export const EXTRA_TABS: readonly {
+  value: ExtraTab;
+  label: string;
+  /** Утсан дээрх богино нэр (тэнцүү өргөнтэй таб). */
+  short: string;
+  /** «… нэмэх» товчийн нэр. */
+  addLabel: string;
+  /** Шинэ барааны маягт руу шууд (ангиллын tile-гүй). */
+  addHref: string;
+}[] = [
+  {
+    value: "sealed",
+    label: "Бүтэн үнэртэн",
+    short: "Бүтэн",
+    addLabel: "Бүтэн үнэртэн нэмэх",
+    addHref: "/admin/extras/new?cat=bottled&mode=local_quantity",
+  },
+  {
+    value: "empty",
+    label: "Хоосон шил",
+    short: "Хоосон",
+    addLabel: "Хоосон шил нэмэх",
+    addHref: "/admin/extras/new?cat=empty-bottle",
+  },
+  {
+    value: "leftover",
+    label: "Үлдэгдэлтэй шил",
+    short: "Үлдэгдэл",
+    addLabel: "Үлдэгдэлтэй шил нэмэх",
+    addHref: "/admin/extras/new?cat=bottled&mode=leftover_liquid",
+  },
+  {
+    value: "accessory",
+    label: "Дагалдах хэрэгсэл",
+    short: "Дагалдах",
+    addLabel: "Дагалдах хэрэгсэл нэмэх",
+    addHref: "/admin/extras/new?group=accessory",
+  },
+];
+
+/** Анхдагч таб — хуудсанд ороход үргэлж эндээс эхэлнэ (сүүлийн табыг санахгүй). */
+export const DEFAULT_EXTRA_TAB: ExtraTab = "sealed";
+
+export function parseExtraTab(v: string | undefined | null): ExtraTab | null {
+  return EXTRA_TABS.some((t) => t.value === v) ? (v as ExtraTab) : null;
 }
 
-/** Админы шүүлтийн chip-ийн дараалал: ангиллын дараалал, «Шилтэй ус» хоёр хуваагдана. */
-export function extraFilterChips(categories: ExtraCategory[]) {
-  return categories.flatMap((c) =>
-    c.slug === "bottled"
-      ? BOTTLED_SPLIT.map((b) => ({ key: b.key, label: b.label }))
-      : [{ key: c.slug, label: c.name }],
-  );
+export function extraTab(
+  e: Pick<AdminExtra, "categorySlug" | "mode">,
+): ExtraTab {
+  return bottleKind(e.categorySlug, e.mode) ?? "accessory";
 }
 
-/** Мөрөнд харуулах төрлийн нэр — «Шилтэй ус»-ын оронд «Бүтэн шил» / «Үлдэгдэлтэй шил». */
-export function extraKindName(
-  e: Pick<AdminExtra, "categorySlug" | "mode" | "categoryName">,
-) {
-  const key = extraFilterKey(e);
-  return BOTTLED_SPLIT.find((b) => b.key === key)?.label ?? e.categoryName;
+/** Нээх таб: URL (`?tab=`), эс бөгөөс «Бүтэн үнэртэн». */
+export function initialExtraTab(fromUrl: string | undefined): ExtraTab {
+  return parseExtraTab(fromUrl) ?? DEFAULT_EXTRA_TAB;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { conditionToAttrs } from "./lib/condition";
+import { scentToJson } from "./lib/scent";
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { getStaffUser } from "@/lib/auth/guard";
@@ -75,6 +76,11 @@ export function savePayload(
         attrs: {
           ...(input.bottleMl ? { bottle_ml: input.bottleMl } : {}),
           ...conditionToAttrs(input.condition),
+          // Каталогт байхгүй бүтэн үнэртэн (0230). Каталогтой холбогдвол
+          // ирэхгүй — attrs бүтнээрээ дарагдах тул хуучин нь арилна.
+          ...(input.scent && !input.productId
+            ? { scent: scentToJson(input.scent) }
+            : {}),
         },
         // Ирээгүй (undefined) бол SQL холбоосыг хөндөхгүй (0159).
         product_id: input.productId,

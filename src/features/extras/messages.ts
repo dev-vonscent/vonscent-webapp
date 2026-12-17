@@ -65,6 +65,14 @@ export function extrasErrorMessage(raw: string | undefined): string | null {
     return "Эхлээд савны эхний тооллогыг оруулна уу.";
   if (raw.includes("EXTRA_HAS_HISTORY"))
     return "Захиалга эсвэл нөөцийн бүртгэлтэй бараа тул устгах боломжгүй. Оронд нь архивлана уу.";
+  if (raw.includes("VARIANT_LAST"))
+    return "Сүүлийн хувилбарыг хасах боломжгүй. Барааг бүхэлд нь архивлана уу.";
+  if (raw.includes("VARIANT_RESERVED"))
+    return "Энэ хувилбар хүргэгдээгүй захиалгад орсон тул одоо хасах боломжгүй.";
+  if (raw.includes("VARIANT_REMOVE_MODE"))
+    return "Энэ төрлийн бараанаас хувилбар хасах боломжгүй.";
+  if (raw.includes("VARIANT_NOT_FOUND"))
+    return "Хувилбар олдсонгүй. Хуудсаа сэргээнэ үү.";
   if (raw.includes("NOT_FOUND")) return "Бараа олдсонгүй. Хуудсаа сэргээнэ үү.";
   return null;
 }

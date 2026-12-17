@@ -36,6 +36,15 @@ export const EXTRA_GRID =
   "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5";
 const GRID_SIZES =
   "(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 280px";
+/**
+ * Шүүлтүүргүй (хажуу самбаргүй) grid — дагалдах хэрэгсэл. Бүтэн өргөнд
+ * `EXTRA_GRID`-ийн 4 багана картыг ~2 дахин томруулдаг байв; багана нэмж
+ * картын өргөнийг шүүлтүүртэй табынхтай ойролцоо (~240–280px) барина.
+ */
+const EXTRA_GRID_WIDE =
+  "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6";
+const GRID_SIZES_WIDE =
+  "(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 20vw, 240px";
 
 /** Шүүлтүүр цэвэрлэхэд хаях бүх түлхүүр (хуучин холбоосынх ч). */
 export function clearedFilters(): Record<string, undefined> {
@@ -286,7 +295,14 @@ function InStockToggle() {
  * Бүх өгөгдөл аль хэдийн client дээр — сүлжээ хүлээхгүй, зөвхөн DOM/зураг
  * хэмнэнэ. Observer ажиллахгүй орчинд «Цааш үзэх» товч үлдэнэ.
  */
-export function ProgressiveGrid({ items }: { items: ShopExtraListItem[] }) {
+export function ProgressiveGrid({
+  items,
+  wide = false,
+}: {
+  items: ShopExtraListItem[];
+  /** Хажуу самбаргүй — бүтэн өргөнд нягт багана. */
+  wide?: boolean;
+}) {
   const [limit, setLimit] = React.useState(PAGE);
   const sentinel = React.useRef<HTMLDivElement>(null);
   const more = items.length > limit;
@@ -306,14 +322,14 @@ export function ProgressiveGrid({ items }: { items: ShopExtraListItem[] }) {
 
   return (
     <>
-      <ul className={EXTRA_GRID}>
+      <ul className={wide ? EXTRA_GRID_WIDE : EXTRA_GRID}>
         {items.slice(0, limit).map((e) => (
           <li key={e.id}>
             <ExtraCard
               extra={e}
               href={`/extras/${e.slug}`}
               quickAdd
-              sizes={GRID_SIZES}
+              sizes={wide ? GRID_SIZES_WIDE : GRID_SIZES}
             />
           </li>
         ))}

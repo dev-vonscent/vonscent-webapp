@@ -33,7 +33,7 @@ export function extraStockLabel(extra: AdminExtra): {
   const low = active.filter((v) => (v.available ?? 0) <= EXTRAS_LOW_STOCK_QTY);
   if (low.length > 0) {
     const min = Math.min(...low.map((v) => v.available ?? 0));
-    return { label: `Цөөхөн үлдсэн: ${min} ширхэг`, tone: "low" };
+    return { label: `Цөөхөн · ${min} ширхэг`, tone: "low" };
   }
   return { label: `${total} ширхэг`, tone: "ok" };
 }
@@ -75,7 +75,9 @@ export function adminToShopCard(extra: AdminExtra): ShopExtraCard {
       ? { brand: leftover.productBrand, name: leftover.productName }
       : extra.perfume
         ? { brand: extra.perfume.brand, name: extra.perfume.name }
-        : null,
+        : extra.scent?.brand
+          ? { brand: extra.scent.brand, name: extra.name }
+          : null,
     bottleMl: extra.bottleMl,
     stock: active.some((v) => v.isActive && v.available == null)
       ? null

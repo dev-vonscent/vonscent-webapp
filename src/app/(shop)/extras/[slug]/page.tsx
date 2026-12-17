@@ -124,16 +124,26 @@ export default async function ExtraPage({
     ? { name: EXTRAS_TAB_LABEL[tab], href: extrasTabHref(tab) }
     : null;
   const perfume = extra.perfume;
-  const scent =
+  // Каталогт байхгүй бүтэн үнэртэн (0230): брэнд, мэдээлэл, нотыг админ
+  // өөрөө бичсэн — каталогийн үнэртнийхтэй ижил хэлбэрээр харуулна.
+  const ownScent = !perfume && kind === "sealed" ? extra.scent : null;
+  const notes =
     perfume && kind && kind !== "empty"
       ? {
-          hasNotes:
-            perfume.notesTop.length +
-              perfume.notesHeart.length +
-              perfume.notesBase.length >
-            0,
+          top: perfume.notesTop,
+          heart: perfume.notesHeart,
+          base: perfume.notesBase,
         }
-      : null;
+      : ownScent
+        ? {
+            top: ownScent.notesTop,
+            heart: ownScent.notesHeart,
+            base: ownScent.notesBase,
+          }
+        : null;
+  const scent = notes
+    ? { hasNotes: notes.top.length + notes.heart.length + notes.base.length > 0 }
+    : null;
   // Бүтэн / үлдэгдэлтэй шил: дотор нь үнэртэн бий — барааны хуудастай ижил
   // нотын зураг (`note_images`) ба «Үнэртний мэдээлэл» (төрөл, хүйс, барилт,
   // тархалт, улирал…). Хоосон шилэнд хамаагүй (`scent` null). Аль нэгийг нь
@@ -170,8 +180,11 @@ export default async function ExtraPage({
       ? [{ ...notesImage, alt: `${card.name} — үнэрийн нот` }]
       : []),
   ];
-  const familyLabels =
-    scentProduct?.scentFamilies.map((f) => familyLabelMap[f] ?? f) ?? [];
+  const familyLabels = (
+    scentProduct?.scentFamilies ??
+    ownScent?.scentFamilies ??
+    []
+  ).map((f) => familyLabelMap[f] ?? f);
 
   return (
     <div className="mx-auto max-w-352 p-4 sm:py-8 md:px-8">
@@ -326,7 +339,7 @@ export default async function ExtraPage({
               </div>
             )}
 
-            {scent?.hasNotes && perfume && (
+            {scent?.hasNotes && notes && (
               <div>
                 <h2 className="mb-4 font-serif text-xl font-semibold">
                   Үнэрийн нот
@@ -335,16 +348,16 @@ export default async function ExtraPage({
                   <NoteTiers
                     images={noteImages}
                     tiers={[
-                      { label: "Дээд нот", notes: perfume.notesTop },
-                      { label: "Зүрх нот", notes: perfume.notesHeart },
-                      { label: "Суурь нот", notes: perfume.notesBase },
+                      { label: "Дээд нот", notes: notes.top },
+                      { label: "Зүрх нот", notes: notes.heart },
+                      { label: "Суурь нот", notes: notes.base },
                     ]}
                   />
                 ) : (
                   <div className="bg-secondary grid grid-cols-1 gap-3 rounded-lg p-5 sm:grid-cols-3 sm:gap-4">
-                    <NoteColumn title="Дээд" notes={perfume.notesTop} />
-                    <NoteColumn title="Зүрх" notes={perfume.notesHeart} />
-                    <NoteColumn title="Суурь" notes={perfume.notesBase} />
+                    <NoteColumn title="Дээд" notes={notes.top} />
+                    <NoteColumn title="Зүрх" notes={notes.heart} />
+                    <NoteColumn title="Суурь" notes={notes.base} />
                   </div>
                 )}
               </div>
@@ -371,6 +384,30 @@ export default async function ExtraPage({
                     Үнэртний тухай дэлгэрэнгүй
                     <ChevronRight className="size-4" aria-hidden />
                   </Link>
+                </div>
+              </div>
+            )}
+            {ownScent && (
+              <div>
+                <h2 className="mb-3 font-serif text-xl font-semibold">
+                  Үнэртний мэдээлэл
+                </h2>
+                <div className="bg-secondary rounded-lg p-5">
+                  <ProductInfoRows
+                    product={{
+                      brand: ownScent.brand,
+                      concentration: ownScent.concentration,
+                      gender: ownScent.gender,
+                      longevity: ownScent.longevity,
+                      projection: ownScent.projection,
+                      sillage: ownScent.sillage,
+                      originCountry: ownScent.originCountry || null,
+                      releaseYear: ownScent.releaseYear,
+                      seasons: ownScent.seasons,
+                    }}
+                    familyLabels={familyLabels}
+                    showBrand={false}
+                  />
                 </div>
               </div>
             )}

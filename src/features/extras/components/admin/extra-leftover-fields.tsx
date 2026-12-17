@@ -128,7 +128,7 @@ export function ExtraLeftoverFields({
             )}
           </div>
           <div className="min-w-0 text-sm">
-            <p className="text-muted-foreground text-[11px] tracking-[0.15em] uppercase">
+            <p className="text-muted-foreground text-xs tracking-[0.15em] uppercase">
               {value.productBrand}
             </p>
             <p className="truncate font-medium">{value.productName}</p>
