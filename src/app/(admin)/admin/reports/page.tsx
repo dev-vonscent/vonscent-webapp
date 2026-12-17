@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Download, FileText } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,13 @@ import { DateRangeFilter } from "@/features/admin/components/date-range-filter";
 import { FinanceBreakdown } from "@/features/admin/components/finance-breakdown";
 import { ReportExtras } from "@/features/admin/components/report-extras";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { bucketLabel, rangeSummary } from "@/features/admin/lib/date-range";
+import {
+  REPORT_DATE_PRESETS,
+  bucketLabel,
+  presetIsAmbiguous,
+  rangeSummary,
+  ubToday,
+} from "@/features/admin/lib/date-range";
 import { PageHeader } from "@/components/shared/page-header";
 import { formatPrice } from "@/lib/format";
 
@@ -25,9 +32,22 @@ const REPORT_STOCK_LIMIT = 10;
 export default async function AdminReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; preset?: string }>;
 }) {
-  const { from, to } = await searchParams;
+  const { from, to, preset } = await searchParams;
+  // Анхдагч муж нь «Энэ сар». «Бүх хугацаа»-г chip нь `preset=all`-аар
+  // тодорхой бичдэг тул огноогүй URL нь зөвхөн «анхдагч» гэсэн утгатай.
+  if (!from && !to && preset !== "all") {
+    const day = ubToday();
+    const month = REPORT_DATE_PRESETS.find((p) => p.id === "month")!.range(
+      day,
+    )!;
+    const qs = new URLSearchParams(month);
+    if (presetIsAmbiguous("month", day, REPORT_DATE_PRESETS)) {
+      qs.set("preset", "month");
+    }
+    redirect(`/admin/reports?${qs}`);
+  }
   const range: ReportRange = { from, to };
 
   // Нийт мл ба «хамгийн бага үлдэгдэлтэй 10» хоёуланг SQL өгнө (0062) — өмнө

@@ -83,9 +83,9 @@ export default async function AdminDashboard() {
     : await getProductsByTag("hot", 5);
 
   const sales = [
-    { label: "Өнөөдөр", value: dash?.salesToday ?? 0 },
-    { label: "Сүүлийн 7 хоног", value: dash?.sales7d ?? 0 },
-    { label: "Сүүлийн 30 хоног", value: dash?.sales30d ?? 0 },
+    { label: "Өнөөдрийн", value: dash?.salesToday ?? 0 },
+    { label: "Энэ сарын", value: dash?.salesMonth ?? 0 },
+    { label: "Нийт", value: dash?.salesTotal ?? 0 },
   ];
 
   return (
