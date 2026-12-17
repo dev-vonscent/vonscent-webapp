@@ -11,6 +11,8 @@ import {
   formatDeliveryDay,
   formatRelative,
   ubToday,
+  ubStartOfDay,
+  ubStartOfMonth,
 } from "./time";
 
 /**
@@ -232,5 +234,20 @@ describe("formatRelative", () => {
     expect(formatRelative(new Date(now.getTime() + 30_000), now)).toBe(
       "Дөнгөж сая",
     );
+  });
+});
+
+describe("ubStartOfDay / ubStartOfMonth", () => {
+  it("УБ-ын 00:00–08:00-д өмнөх өдөр рүү буцахгүй", () => {
+    // 2026-12-17 02:30 UB = 2026-12-16 18:30 UTC
+    const now = new Date("2026-12-16T18:30:00Z");
+    expect(ubStartOfDay(now).toISOString()).toBe("2026-12-16T16:00:00.000Z");
+  });
+
+  it("сарын эхний өдрийн шөнө ч шинэ сар", () => {
+    // 2026-12-01 01:00 UB = 2026-11-30 17:00 UTC
+    const now = new Date("2026-11-30T17:00:00Z");
+    expect(ubStartOfMonth(now).toISOString()).toBe("2026-11-30T16:00:00.000Z");
+    expect(ubStartOfDay(now).toISOString()).toBe("2026-11-30T16:00:00.000Z");
   });
 });

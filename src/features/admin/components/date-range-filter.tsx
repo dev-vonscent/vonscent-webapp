@@ -57,6 +57,9 @@ export function DateRangeFilter({
   presetSet?: "orders" | "reports";
 }) {
   const presets = presetSet === "reports" ? REPORT_DATE_PRESETS : DATE_PRESETS;
+  // Тайлангийн анхдагч нь «Энэ сар» (огноогүй URL → redirect), тиймээс
+  // «Бүх хугацаа»-г URL-д `preset=all` гэж тодорхой бичнэ.
+  const allPreset = presetSet === "reports" ? "all" : undefined;
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   // Ulaanbaatar's today, not the laptop's: an operator abroad must still see
@@ -137,9 +140,11 @@ export function DateRangeFilter({
             apply(
               {
                 ...(p.range(today!) ?? { from: undefined, to: undefined }),
-                preset: presetIsAmbiguous(p.id, today!, presets)
-                  ? p.id
-                  : undefined,
+                preset: !p.range(today!)
+                  ? allPreset
+                  : presetIsAmbiguous(p.id, today!, presets)
+                    ? p.id
+                    : undefined,
               },
               p.id,
             )
@@ -187,7 +192,7 @@ export function DateRangeFilter({
           onApply={(r) => {
             setOpen(false);
             apply(
-              { ...r, preset: undefined },
+              { ...r, preset: r.from || r.to ? undefined : allPreset },
               r.from || r.to ? "custom" : "all",
             );
           }}
