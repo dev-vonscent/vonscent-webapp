@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ShoppingCart } from "lucide-react";
+import { Search, ShoppingCart, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { OrdersTable } from "@/features/admin/components/orders-table";
 import { DateRangeFilter } from "@/features/admin/components/date-range-filter";
@@ -26,6 +26,44 @@ import type { OrderRow } from "@/db/types";
 /** Server-side page size; the table no longer paginates on the client. */
 const ORDERS_PER_PAGE = 50;
 
+/**
+ * Chip-ийн мөр: утсан дээр нэг мөрөнд хэвтээ гүйдэг (7 төлвийн chip 3 мөр
+ * болж, эхний захиалгыг дэлгэцийн доод ирмэг рүү түлхдэг байв); том дэлгэцэд
+ * мөр шилжинэ. `-mx-4 px-4` нь гүйлгэх мөрийг дэлгэцийн ирмэг хүртэл тэлнэ.
+ * Scrollbar-ыг нуухгүй: «хажууд бас chip байна» гэдгийг мэдэгдэх цорын ганц
+ * сэжүүр (design.md §6.1).
+ */
+const CHIP_ROW =
+  "-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0";
+
+/** Сегментийн мөр: утсан дээр хэвтээ гүйнэ, `-mx-3 px-3` нь самбарын ирмэг хүртэл. */
+const SEGMENT_SCROLLER =
+  "-mx-3 overflow-x-auto px-3 pb-1 md:mx-0 md:overflow-visible md:px-0 md:pb-0";
+/**
+ * Хугацааны chip нэг мөрөнд үргэлж (мөр таслахгүй), багтахгүй бол өөрөө гүйнэ.
+ * Өмнө нь chip-үүд мөр таслагдаж «Тодорхой хугацаа» доош унаж, «Цэвэрлэх» нь
+ * тусдаа баруун захад үлддэг байв (~1000px өргөнд).
+ */
+const DATE_SCROLLER = "min-w-0 flex-nowrap overflow-x-auto pb-1 md:pb-0";
+
+/**
+ * URL-ийн `sort` → өгөгдлийн сангийн багана. Зөвхөн жагсаалтад бичигдсэн
+ * утга л `order()`-д орно (хэрэглэгчийн бичсэн багана нэр шууд орохгүй).
+ * `prepared` нь хүснэгтийн «Бэлдсэн» багана, `prepared_at` дээр эрэмбэлнэ.
+ * Төлөв, төлбөр, утас, шошго энд байхгүй: эхний хоёр нь англи түлхүүрээр
+ * цэгцлэгдэж ажлын дарааллаар биш болно (шүүлтийг chip хийнэ), сүүлийн хоёр нь
+ * тооцоолсон утга.
+ */
+const SORT_COLUMNS = {
+  order_no: "order_no",
+  created_at: "created_at",
+  deliver_on: "deliver_on",
+  contact_name: "contact_name",
+  total: "total",
+  prepared: "prepared_at",
+} as const;
+type SortId = keyof typeof SORT_COLUMNS;
+
 export default async function AdminOrdersPage({
   searchParams,
 }: {
@@ -37,9 +75,21 @@ export default async function AdminOrdersPage({
     page?: string;
     /** Хүргэх өдөр (yyyy-MM-dd, UB) — «Бэлдэх захиалга»-ын өдрийн шүүлт. */
     deliver?: string;
+    /** Эрэмбэлэх багана (`SORT_COLUMNS`) ба чиглэл (`asc` | `desc`). */
+    sort?: string;
+    dir?: string;
   }>;
 }) {
-  const { status, q, from, to, page, deliver: rawDeliver } = await searchParams;
+  const {
+    status,
+    q,
+    from,
+    to,
+    page,
+    deliver: rawDeliver,
+    sort: rawSort,
+    dir,
+  } = await searchParams;
   const deliver = /^\d{4}-\d{2}-\d{2}$/.test(rawDeliver ?? "")
     ? rawDeliver
     : undefined;
@@ -56,14 +106,35 @@ export default async function AdminOrdersPage({
   // хүргүүлэх захиалга жагсаалтын доор живж мартагдахгүй (клиент, 2026-10).
   let prepDays: { day: string; count: number }[] = [];
   const preparing = status === UNPREPARED_FILTER;
+  // Бэлдэх жагсаалт хүргэх өдрөөр: ойрын нь эхэндээ. Бусад үед хамгийн шинэ нь.
+  const defaultSort: { id: SortId; desc: boolean } = preparing
+    ? { id: "deliver_on", desc: false }
+    : { id: "created_at", desc: true };
+  const sortId: SortId | undefined =
+    rawSort && Object.hasOwn(SORT_COLUMNS, rawSort)
+      ? (rawSort as SortId)
+      : undefined;
+  const sort = sortId ? { id: sortId, desc: dir === "desc" } : defaultSort;
   if (supabase) {
-    let query = supabase.from("orders").select("*", { count: "exact" });
-    // Бэлдэх жагсаалт хүргэх өдрөөр: ойрын нь эхэндээ.
-    query = preparing
-      ? query
-          .order("deliver_on", { ascending: true, nullsFirst: false })
-          .order("created_at", { ascending: true })
-      : query.order("created_at", { ascending: false });
+    // Бэлгийн картын захиалга энд орохгүй: төлсөн даруйдаа «хүргэгдсэн» болдог,
+    // бэлдэх/хүргэх ажилгүй. Картыг /admin/gift-cards дээр удирдана.
+    let query = supabase
+      .from("orders")
+      .select("*", { count: "exact" })
+      .eq("order_type", "goods");
+    // `prepared` өсөхөөр = бэлдээгүй (null) нь эхэнд. Бусад багана null-ийг
+    // төгсгөлд нь тавина: `deliver_on`-гүй хуучин захиалга хоёр чиглэлд ч
+    // доор үлдэнэ (хүснэгт тэдний хүргэх өдрийг `created_at + 1`-ээр харуулдаг).
+    query = query.order(SORT_COLUMNS[sort.id], {
+      ascending: !sort.desc,
+      nullsFirst: sort.id === "prepared" && !sort.desc,
+    });
+    // Ижил утгатай мөрүүдийн дараалал хуудас хооронд тогтвортой байх ёстой —
+    // эс бөгөөс 50-ийн заагт нэг захиалга хоёр хуудсанд гарч, нэг нь алга болно.
+    if (sort.id !== "created_at") {
+      query = query.order("created_at", { ascending: !sortId && preparing });
+    }
+    query = query.order("id", { ascending: true });
     query = query.range(
       pageIndex * ORDERS_PER_PAGE,
       pageIndex * ORDERS_PER_PAGE + ORDERS_PER_PAGE - 1,
@@ -95,6 +166,7 @@ export default async function AdminOrdersPage({
       supabase
         .from("orders")
         .select("deliver_on", { count: "exact" })
+        .eq("order_type", "goods")
         .eq("status", "confirmed")
         .is("prepared_at", null)
         .limit(1000),
@@ -121,6 +193,8 @@ export default async function AdminOrdersPage({
     from,
     to,
     deliver,
+    sort: sortId,
+    dir: sortId ? (dir === "desc" ? "desc" : "asc") : undefined,
   });
   const pageHref = (i: number) =>
     hrefWith({ page: i > 0 ? String(i + 1) : undefined });
@@ -129,118 +203,171 @@ export default async function AdminOrdersPage({
   const deliverHref = (day?: string) =>
     hrefWith({ deliver: day, page: undefined });
 
+  const hasFilter = Boolean(status || q || from || to || deliver);
+
   return (
     <div className="space-y-6">
       <PageHeader title="Захиалга" count={total ?? undefined} />
 
-      {/* Status filter + search */}
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Every chip carries the operator's search and date range forward —
-            dropping them mid-investigation was silent data loss. */}
-        <FilterChip
-          label="Бүгд"
-          href={statusHref(undefined)}
-          active={!status}
-        />
-        {ORDER_STATUSES.map((s) => (
-          <React.Fragment key={s}>
+      {/* Нэг шүүлтийн самбар, гурван түвшин: төлөв (үндсэн, сегмент) → хайлт ба
+          хугацаа (нэг мөрөнд) → шошгоны хэрэгсэл (хүснэгтийн дээр, тусдаа).
+          Өмнө нь гурван тусдаа блок, хоёр мөр ижил харагдах chip байсан тул
+          «аль нь юуг шүүдэг» нь ялгарахгүй, шүүлт ~270px өндөр эзэлдэг байв. */}
+      <section
+        aria-label="Захиалгын шүүлт"
+        className="bg-card space-y-3 rounded-2xl p-3 md:p-4"
+      >
+        {/* Төлөв. Chip бүр хайлт, огнооны мужийг дагуулна — завсар нь
+            алдах нь чимээгүй өгөгдөл алдалт байв. */}
+        <nav aria-label="Төлвөөр шүүх" className={SEGMENT_SCROLLER}>
+          <div className="bg-secondary inline-flex w-max items-center gap-0.5 rounded-full p-1">
             <FilterChip
-              label={ORDER_STATUS_LABEL[s]}
-              href={statusHref(s)}
-              active={status === s}
+              variant="segment"
+              label="Бүгд"
+              href={statusHref(undefined)}
+              active={!status}
             />
-            {/* Right after «Баталгаажсан»: it is that list, minus what the
-                packer has already ticked off. */}
-            {s === "confirmed" && (
+            {ORDER_STATUSES.map((s) => (
+              <React.Fragment key={s}>
+                <FilterChip
+                  variant="segment"
+                  label={ORDER_STATUS_LABEL[s]}
+                  href={statusHref(s)}
+                  active={status === s}
+                />
+                {/* «Баталгаажсан»-ын дараа: тэр жагсаалт, гэхдээ бэлдэгч
+                    аль хэдийн тэмдэглэснийг хассан. Тоо нь хуримтлагдсан
+                    ажлыг шүүлтийг нээлгүй харуулна. */}
+                {s === "confirmed" && (
+                  <FilterChip
+                    variant="segment"
+                    label="Бэлдэх захиалга"
+                    count={unpreparedCount || undefined}
+                    href={statusHref(UNPREPARED_FILTER)}
+                    active={status === UNPREPARED_FILTER}
+                  />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        </nav>
+
+        {/* «Бэлдэх захиалга»: хэдний хүргэлтийнхийг бэлдэх вэ — өдрөөр. */}
+        {preparing && prepDays.length > 0 && (
+          <div className={CHIP_ROW}>
+            <span className="text-muted-foreground shrink-0 text-xs">
+              Хүргэх өдөр
+            </span>
+            <FilterChip
+              label="Бүх өдөр"
+              href={deliverHref(undefined)}
+              active={!deliver}
+            />
+            {prepDays.map((d) => (
               <FilterChip
-                label={
-                  unpreparedCount
-                    ? `Бэлдэх захиалга (${unpreparedCount})`
-                    : "Бэлдэх захиалга"
-                }
-                href={statusHref(UNPREPARED_FILTER)}
-                active={status === UNPREPARED_FILTER}
+                key={d.day}
+                label={`${formatDeliveryDay(d.day)} (${d.count})`}
+                href={deliverHref(d.day)}
+                active={deliver === d.day}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Хүргэх өдрийн шүүлт «Бэлдэх захиалга»-аас гадна URL-д үлдэж болно
+            (хуучин холбоос). Тэр үед шүүлт идэвхтэй гэдэг ямар ч chip-ээс
+            харагдахгүй, жагсаалт хоосон болбол шалтгаан нь мэдэгдэхгүй байв. */}
+        {deliver && !preparing && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">Хүргэх өдөр</span>
+            <Link
+              href={deliverHref(undefined)}
+              aria-label={`Хүргэх өдрийн шүүлтийг арилгах: ${formatDeliveryDay(deliver)}`}
+              className="bg-cta text-cta-foreground inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-medium md:min-h-8"
+            >
+              {formatDeliveryDay(deliver)}
+              <X className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+        )}
+
+        {/* Хайлт зүүн, хугацаа баруун: «өнөөдрийн захиалга» гэдэг асуулт
+            хоёр хяналтын аль нэгээр шийдэгдэнэ (A1: «өдөр цагаар, дугаараар,
+            утсаар»). Шошго «Хайлт» нь бичигдэхгүй — талбар өөрөө тайлбарладаг,
+            `aria-label` дэлгэц уншигчид хүрнэ. */}
+        {/* Хайлт зүүн, хугацаа баруун захад (space-between). Багтахгүй бол хугацааны
+            бүлэг нэг эгнээгээрээ доош шилжинэ, мөр таслагдахгүй. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <form
+            action="/admin/orders"
+            role="search"
+            className="flex w-full gap-2 md:w-80 md:shrink-0"
+          >
+            {status && <input type="hidden" name="status" value={status} />}
+            {deliver && <input type="hidden" name="deliver" value={deliver} />}
+            {/* Хугацаа, эрэмбэ URL-д байдаг тул хайлт илгээхэд хамт явна. */}
+            {from && <input type="hidden" name="from" value={from} />}
+            {to && <input type="hidden" name="to" value={to} />}
+            {sortId && <input type="hidden" name="sort" value={sortId} />}
+            {sortId && (
+              <input
+                type="hidden"
+                name="dir"
+                value={dir === "desc" ? "desc" : "asc"}
               />
             )}
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* «Бэлдэх захиалга»: хэдний хүргэлтийнхийг бэлдэх вэ — өдрөөр. */}
-      {preparing && prepDays.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">Хүргэх өдөр:</span>
-          <FilterChip
-            label="Бүх өдөр"
-            href={deliverHref(undefined)}
-            active={!deliver}
-          />
-          {prepDays.map((d) => (
-            <FilterChip
-              key={d.day}
-              label={`${formatDeliveryDay(d.day)} (${d.count})`}
-              href={deliverHref(d.day)}
-              active={deliver === d.day}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Search + date range (A1: "өдөр цагаар, дугаараар, утсаар") */}
-      {/* The surface is a card, not a border: globals.css collapses every
-          border to transparent, so this filter bar used to float unframed. */}
-      <div className="bg-card space-y-3 rounded-lg p-3">
-        {/* Presets first: "today's orders" is the question this page is opened
-            to answer, and it used to cost two typed datetimes. */}
-        <DateRangeFilter from={from} to={to} params={{ status, q, deliver }} />
-
-        <form action="/admin/orders" className="flex flex-wrap items-end gap-3">
-          {status && <input type="hidden" name="status" value={status} />}
-          {deliver && <input type="hidden" name="deliver" value={deliver} />}
-          {/* The range lives in the URL, so the search form has to carry it
-              across a submit or filtering by phone would clear the dates. */}
-          {from && <input type="hidden" name="from" value={from} />}
-          {to && <input type="hidden" name="to" value={to} />}
-          <label className="text-muted-foreground flex flex-col gap-1 text-xs">
-            Хайлт
-            <Input
-              name="q"
-              defaultValue={q}
-              placeholder="Дугаар / нэр / утас"
-              className="w-56"
-            />
-          </label>
-          <Button type="submit">Хайх</Button>
-          {(q || from || to) && (
-            <Button variant="ghost" asChild>
-              <Link
-                href={
-                  status ? `/admin/orders?status=${status}` : "/admin/orders"
-                }
-              >
-                Цэвэрлэх
-              </Link>
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                name="q"
+                defaultValue={q}
+                aria-label="Хайлт: дугаар, нэр, утас"
+                placeholder="Дугаар / нэр / утас"
+                enterKeyHint="search"
+                className="h-11 pl-9 md:h-10"
+              />
+            </div>
+            <Button type="submit" variant="secondary" className="h-11 md:h-10">
+              Хайх
             </Button>
-          )}
-        </form>
-      </div>
+          </form>
+
+          <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
+            <DateRangeFilter
+              tone="soft"
+              className={DATE_SCROLLER}
+              from={from}
+              to={to}
+              params={{
+                status,
+                q,
+                deliver,
+                sort: sortId,
+                dir: sortId ? (dir === "desc" ? "desc" : "asc") : undefined,
+              }}
+            />
+          </div>
+        </div>
+      </section>
 
       {orders.length === 0 ? (
         <EmptyState
           surface="card"
           icon={ShoppingCart}
           title={
-            status || q || from || to
-              ? "Энэ шүүлтэд тохирох захиалга алга"
-              : "Захиалга алга"
+            hasFilter ? "Энэ шүүлтэд тохирох захиалга алга" : "Захиалга алга"
           }
           description={
-            status || q || from || to
+            hasFilter
               ? "Шүүлтүүрээ өөрчилж эсвэл цэвэрлээд дахин үзнэ үү."
               : "Худалдан авагч эхний захиалгаа өгмөгц энд харагдана."
           }
           action={
-            (status || q || from || to) && (
+            hasFilter && (
               <Button variant="secondary" size="sm" asChild>
                 <Link href="/admin/orders">Бүх захиалга харах</Link>
               </Button>
@@ -249,7 +376,7 @@ export default async function AdminOrdersPage({
         />
       ) : (
         <>
-          <OrdersTable data={orders} />
+          <OrdersTable data={orders} sort={sort} defaultSort={defaultSort} />
           {total !== null && (
             <ServerPager
               page={pageIndex}

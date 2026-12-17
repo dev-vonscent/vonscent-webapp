@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import type { ColumnDef } from "@tanstack/react-table";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/lib/toast";
@@ -21,7 +21,6 @@ import {
   PAYMENT_STATUS_LABEL,
   PREPARABLE_ORDER_STATUSES,
   type OrderStatus,
-  type PaymentStatusValue,
 } from "@/lib/constants";
 import type { OrderRow } from "@/db/types";
 
@@ -41,6 +40,8 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
   {
     accessorKey: "created_at",
     header: "Огноо",
+    // Огноо, дүн: эхний дарахад «хамгийн сүүлийнх / хамгийн их» нь эхэнд.
+    sortDescFirst: true,
     cell: ({ getValue }) => (
       <span className="text-muted-foreground">
         {formatDateTime(getValue<string>())}
@@ -76,6 +77,7 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
   {
     accessorKey: "total",
     header: "Дүн",
+    sortDescFirst: true,
     // Money reads as a column only when the digits line up.
     meta: { align: "right" },
     cell: ({ getValue }) => (
@@ -87,13 +89,16 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
   {
     accessorKey: "payment_status",
     header: "Төлбөр",
-    cell: ({ getValue }) => (
-      <PaymentBadge status={getValue<PaymentStatusValue>()} />
-    ),
+    // Төлөв, төлбөрийн утгаар эрэмбэлбэл англи түлхүүрээр (cancelled,
+    // confirmed, delivered…) цэгцлэгдэж, ажлын дарааллаар биш болно. Шүүхдээ
+    // дээрх chip-ээр.
+    enableSorting: false,
+    cell: ({ row }) => <PaymentBadge order={row.original} />,
   },
   {
     accessorKey: "status",
     header: "Төлөв",
+    enableSorting: false,
     cell: ({ row }) => (
       <Badge className={ORDER_STATUS_STYLE[row.original.status]}>
         {ORDER_STATUS_LABEL[row.original.status]}
@@ -103,6 +108,9 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
   {
     id: "prepared",
     header: "Бэлдсэн",
+    sortDescFirst: false,
+    // Өсөхөөр = бэлдээгүй нь эхэнд (сервер `prepared_at`-ийн null-ийг эхэнд
+    // тавина), тиймээс эхний дарахад бэлдэх ажил дээшээ гарна.
     accessorFn: (row) => Boolean(row.prepared_at),
     cell: ({ row }) => <PreparedToggle order={row.original} />,
   },
@@ -115,6 +123,8 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
 const labelColumn: ColumnDef<OrderRow, unknown> = {
   id: "label_printed",
   header: "Шошго",
+  // Хэвлэсэн тоо нь тооцоолсон утга — өгөгдлийн сан дээр багана биш.
+  enableSorting: false,
   accessorFn: (row) =>
     Number(Boolean(row.label_printed_at)) +
     Number(Boolean(row.perfume_label_printed_at)),
@@ -190,16 +200,69 @@ function PreparedToggle({ order }: { order: OrderRow }) {
   );
 }
 
-function PaymentBadge({ status }: { status: PaymentStatusValue }) {
+/**
+ * Төлсөн нь жагсаалтын бараг бүх мөр тул badge болгохгүй (дуу чимээ).
+ * Анхаарах ёстой нь л badge: төлөгдөөгүй, буцаагдсан, мөн «цуцалсан ч мөнгө нь
+ * буцаагдаагүй» — админ гараар шилжүүлэх ёстой захиалга.
+ */
+function PaymentBadge({ order }: { order: OrderRow }) {
+  if (order.status === "cancelled" && order.payment_status === "paid") {
+    return <Badge variant="sale">Буцаах шаардлагатай</Badge>;
+  }
+  if (order.payment_status === "paid") {
+    return (
+      <span className="text-muted-foreground text-xs">
+        {PAYMENT_STATUS_LABEL.paid}
+      </span>
+    );
+  }
   return (
-    <Badge variant={status === "paid" ? "new" : "secondary"}>
-      {PAYMENT_STATUS_LABEL[status]}
+    <Badge variant="secondary">
+      {PAYMENT_STATUS_LABEL[order.payment_status]}
     </Badge>
   );
 }
-
-export function OrdersTable({ data }: { data: OrderRow[] }) {
+export function OrdersTable({
+  data,
+  sort,
+  defaultSort,
+}: {
+  data: OrderRow[];
+  /** Серверийн одоогийн эрэмбэ (URL-ээс баталгаажсан, эсвэл анхдагч). */
+  sort: { id: string; desc: boolean };
+  /** URL-д `sort` байхгүй үеийн эрэмбэ — дахин дарж буцаах «анхдагч». */
+  defaultSort: { id: string; desc: boolean };
+}) {
   const labelPrint = useFeatureFlag("label_print");
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const sorting = React.useMemo<SortingState>(
+    () => [{ id: sort.id, desc: sort.desc }],
+    [sort.id, sort.desc],
+  );
+  // Эрэмбэ нь URL-д (`?sort=total&dir=desc`): сервер БҮХ захиалгыг эрэмбэлж
+  // 50-ийн хуудсыг авна. Өмнө нь ачаалагдсан 50 мөрийг л хөтөч дээр
+  // эрэмбэлдэг байсан тул 50-аас олон захиалгатай үед «хамгийн их дүн» худал
+  // гарна. Гурав дахь дарахад (tanstack «арилгах») анхдагч руу буцна.
+  const onSortingChange = React.useCallback(
+    (next: SortingState) => {
+      const q = new URLSearchParams(search.toString());
+      const n = next[0];
+      if (!n || (n.id === defaultSort.id && n.desc === defaultSort.desc)) {
+        q.delete("sort");
+        q.delete("dir");
+      } else {
+        q.set("sort", n.id);
+        q.set("dir", n.desc ? "desc" : "asc");
+      }
+      // Эрэмбэ солигдвол 3-р хуудас утгагүй болно.
+      q.delete("page");
+      const qs = q.toString();
+      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [router, pathname, search, defaultSort.id, defaultSort.desc],
+  );
   // Шошгонд сонгосон захиалгын id. Жагсаалт солигдоход (шүүлт, хуудас)
   // харагдахаа больсон мөрийг хасна — нүдэнд үл харагдах сонголт хэвлэгдэхгүй.
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(
@@ -266,21 +329,32 @@ export function OrdersTable({ data }: { data: OrderRow[] }) {
   return (
     <div className="space-y-3">
       {labelPrint && (
-        <LabelPrintBar
-          orders={selectedOrders}
-          printableCount={printable.length}
-          onSelectAll={() => setSelected(new Set(printable.map((o) => o.id)))}
-          onClear={() => setSelected(new Set())}
-        />
+        // Утсан дээр самбар (хэвлэгч холбох, 2 товч, цаасны тайлбар) ~430px
+        // өндөр тул эхний захиалгыг дэлгэцээс түлхдэг байв. Карт бүрийн «Шошгонд
+        // сонгох»-оор нэг захиалга сонгомогц гарч ирнэ; гараар хэвлэх нь
+        // «Шошго хэвлэх» хуудсанд.
+        <div className={selected.size === 0 ? "max-md:hidden" : undefined}>
+          <LabelPrintBar
+            orders={selectedOrders}
+            printableCount={printable.length}
+            onSelectAll={() => setSelected(new Set(printable.map((o) => o.id)))}
+            onClear={() => setSelected(new Set())}
+          />
+        </div>
       )}
       <DataTable
         columns={tableColumns}
         data={data}
         pageSize={0}
-        // Rows arrive already ordered newest-first from the server and are one
-        // page of 50 out of many, so a phone-only re-sort would reorder a slice
-        // and quietly disagree with the pager beneath it.
-        phoneSort={false}
+        dense
+        // Эрэмбийг сервер хийнэ (дээрх `onSortingChange`), тиймээс утсан дээрх
+        // «Эрэмбэ» сонголт ч нийт жагсаалтыг эрэмбэлнэ — 50 мөрийн зүсмэл биш.
+        manualSort={{
+          sorting,
+          onSortingChange,
+          resetLabel: "Анхдагч эрэмбэ",
+        }}
+        rowHref={(o) => `/admin/orders/${o.id}`}
         emptyText="Захиалга алга"
         label="Захиалгын жагсаалт"
         renderCard={(o) => (
@@ -305,7 +379,7 @@ export function OrdersTable({ data }: { data: OrderRow[] }) {
                 <Badge className={ORDER_STATUS_STYLE[o.status]}>
                   {ORDER_STATUS_LABEL[o.status]}
                 </Badge>
-                <PaymentBadge status={o.payment_status} />
+                <PaymentBadge order={o} />
               </div>
             </Link>
             {labelPrint && canPrintLabel(o.status) && (
