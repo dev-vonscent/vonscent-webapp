@@ -3,17 +3,17 @@ import type { ShopExtraCard } from "../types";
 import { type BottleKind, bottleKind } from "./bottle-kind";
 
 /**
- * Нэмэлт бараа дэлгүүрт ХОЁР хуудсанд хуваагдана (extras-shop-plan §19):
+ * Нэмэлт бараа дэлгүүрт ХОЁР хуудсанд хуваагдана (2026-12 UX шинэчлэл):
  *
- *   bottles     «Үнэртний шил» — тодорхой үнэртний шил (бүтэн, үлдэгдэлтэй,
- *               хоосон). Брэнд, нэрээр хайдаг, тоо нь өснө.
- *   accessories «Дагалдах хэрэгсэл» — бэлгийн сав, грамын сав, шприц. Цөөн,
- *               зорилгоор авдаг.
+ *   bottles «Бүтэн шил» (`/bottles`) — нээгээгүй, лацтай шил. Үнэртэн
+ *           өөрөө тул брэнд, хүйс, хайлтаар.
+ *   extras  «Нэмэлт бараа» (`/extras`) — гурван таб: «Дагалдах хэрэгсэл»
+ *           (бэлгийн сав, грамын сав, шприц), «Хоосон шил», «Үлдэгдэлтэй шил».
  *
  * Ангилал/горимоос гарна — schema-д хуудасны багана байхгүй. Шинэ ангилал
- * `bottleKind`-д ороогүй л бол «Дагалдах хэрэгсэл»-д унана.
+ * `bottleKind`-д ороогүй л бол «Дагалдах хэрэгсэл» табад унана.
  */
-export type ExtraSection = "bottles" | "accessories";
+export type ExtraSection = "bottles" | "extras";
 
 export const EXTRA_SECTION: Record<
   ExtraSection,
@@ -21,37 +21,33 @@ export const EXTRA_SECTION: Record<
 > = {
   bottles: {
     href: "/bottles",
-    title: "Үнэртний шил",
-    hint: "Бүтэн, үлдэгдэлтэй, хоосон шил",
+    title: "Бүтэн үнэртэн",
+    hint: "Нээгээгүй, лацтай шинэ үнэртэн",
   },
-  accessories: {
-    href: "/accessories",
-    title: "Дагалдах хэрэгсэл",
-    hint: "Бэлгийн сав, грамын сав, шприц",
+  extras: {
+    href: "/extras",
+    title: "Нэмэлт бараа",
+    hint: "Дагалдах хэрэгсэл, хоосон болон үлдэгдэлтэй шил",
   },
 };
 
 export function extraSection(
   card: Pick<ShopExtraCard, "categorySlug" | "mode">,
 ): ExtraSection {
-  return bottleKind(card.categorySlug, card.mode) ? "bottles" : "accessories";
+  return bottleKind(card.categorySlug, card.mode) === "sealed"
+    ? "bottles"
+    : "extras";
 }
 
 /**
- * «Үнэртний шил»-ийн tab — дараалал нь дэлгэцийн дараалал. Бүтэн шил үнэ
- * цэнээрээ эхэнд, хоосон шил тоогоороо их боловч сүүлд.
+ * «Энэ үнэрийн шил» зэрэг холимог жагсаалтын дараалал — бүтэн шил үнэ
+ * цэнээрээ эхэнд, хоосон шил сүүлд.
  */
-export const BOTTLE_TABS: readonly BottleKind[] = [
+export const BOTTLE_ORDER: readonly BottleKind[] = [
   "sealed",
   "leftover",
   "empty",
 ];
-
-export const BOTTLE_TAB_LABEL: Record<BottleKind, string> = {
-  sealed: "Бүтэн шил",
-  leftover: "Үлдэгдэлтэй",
-  empty: "Хоосон шил",
-};
 
 /** Холимог жагсаалт дахь (нүүр, үнэртний хуудас) картын төрлийн badge. */
 export const BOTTLE_BADGE: Record<BottleKind, string> = {
@@ -60,32 +56,75 @@ export const BOTTLE_BADGE: Record<BottleKind, string> = {
   empty: "Хоосон",
 };
 
-export function isBottleTab(v: unknown): v is BottleKind {
-  return (BOTTLE_TABS as readonly unknown[]).includes(v);
+/** «Нэмэлт бараа» хуудасны таб (`?type=`). */
+export type ExtrasTab = "accessories" | "empty" | "leftover";
+
+/** Дэлгэцийн дараалал. Эхнийх нь өгөгдмөл (URL-д `type` бичигдэхгүй). */
+export const EXTRAS_TABS: readonly ExtrasTab[] = [
+  "accessories",
+  "empty",
+  "leftover",
+];
+
+export const EXTRAS_TAB_LABEL: Record<ExtrasTab, string> = {
+  accessories: "Дагалдах хэрэгсэл",
+  empty: "Хоосон шил",
+  leftover: "Үлдэгдэлтэй шил",
+};
+
+/** Утсан дээр гурван таб тэнцүү өргөнтэй — урт нэр багтахгүй. */
+export const EXTRAS_TAB_SHORT: Record<ExtrasTab, string> = {
+  accessories: "Хэрэгсэл",
+  empty: "Хоосон шил",
+  leftover: "Үлдэгдэлтэй",
+};
+
+/** Бүтэн шил «Нэмэлт бараа»-нд орохгүй — null. */
+export function extrasTab(
+  card: Pick<ShopExtraCard, "categorySlug" | "mode">,
+): ExtrasTab | null {
+  const kind = bottleKind(card.categorySlug, card.mode);
+  if (kind === "sealed") return null;
+  return kind ?? "accessories";
 }
 
-/** URL-ийн tab; байхгүй/буруу бол бараатай эхний tab. */
-export function resolveBottleTab(
-  requested: string | null,
-  counts: Record<BottleKind, number>,
-): BottleKind | null {
-  if (isBottleTab(requested) && counts[requested] > 0) return requested;
-  return BOTTLE_TABS.find((t) => counts[t] > 0) ?? null;
+export function isExtrasTab(v: unknown): v is ExtrasTab {
+  return (EXTRAS_TABS as readonly unknown[]).includes(v);
 }
 
-export function countBottleTabs(
+export function countExtrasTabs(
   items: readonly Pick<ShopExtraCard, "categorySlug" | "mode">[],
-): Record<BottleKind, number> {
-  const counts: Record<BottleKind, number> = {
-    sealed: 0,
-    leftover: 0,
+): Record<ExtrasTab, number> {
+  const counts: Record<ExtrasTab, number> = {
+    accessories: 0,
     empty: 0,
+    leftover: 0,
   };
   for (const i of items) {
-    const kind = bottleKind(i.categorySlug, i.mode);
-    if (kind) counts[kind]++;
+    const tab = extrasTab(i);
+    if (tab) counts[tab]++;
   }
   return counts;
+}
+
+/**
+ * URL-ийн таб (хоосон ч гэсэн — гурван таб үргэлж харагдана); байхгүй/буруу
+ * бол бараатай эхний таб. Нэг ч бараагүй бол null (хуудасны хоосон төлөв).
+ */
+export function resolveExtrasTab(
+  requested: string | null,
+  counts: Record<ExtrasTab, number>,
+): ExtrasTab | null {
+  if (EXTRAS_TABS.every((t) => counts[t] === 0)) return null;
+  if (isExtrasTab(requested)) return requested;
+  return EXTRAS_TABS.find((t) => counts[t] > 0) ?? null;
+}
+
+/** Таб бүрийн дэлгэрэнгүй хаяг (breadcrumb, хуучин холбоос). */
+export function extrasTabHref(tab: ExtrasTab): string {
+  return tab === EXTRAS_TABS[0]
+    ? EXTRA_SECTION.extras.href
+    : `${EXTRA_SECTION.extras.href}?type=${tab}`;
 }
 
 /** Брэнд + тоо, олноос цөөн рүү (тэнцвэл үсгээр) — chip мөр, sidebar. */
@@ -103,8 +142,9 @@ export function brandCounts(
 }
 
 /**
- * Шилний эх үнэртний шинж (0176 `extras_bottle_facets`) — бүтэн, үлдэгдэлтэй
- * шилийг каталогтой ижил хүйс / үнэрийн төрөл / улирлаар шүүнэ.
+ * Шилний эх үнэртний шинж (0176 `extras_bottle_facets`). Дэлгүүрт зөвхөн
+ * «Бүтэн шил»-ийн хүйсээр шүүнэ — улирал, үнэрийн төрөл, үнийн муж нь
+ * шилний жагсаалтад хоосон илэрц үүсгэдэг тул хасагдсан (2026-12 UX).
  */
 export interface BottleFacets {
   gender: string | null;
@@ -113,80 +153,52 @@ export interface BottleFacets {
 }
 
 /**
- * Каталог маягийн шүүлтүүртэй tab — дотор нь үнэртэн бий. Хоосон шилэнд
- * хүйс, ноот хамаагүй (цуглуулгын эд) тул брэнд л.
+ * Шилний шүүлт — URL нь каталогийнхтай ижил түлхүүр: `brand`, `gender`
+ * (таслалаар), `q`, `stock=1`. Хуучин холбоосын `family`, `season`,
+ * `minPrice`, `maxPrice` тоологдохгүй.
  */
-export const FACET_TABS: readonly BottleKind[] = ["sealed", "leftover"];
+export interface BottleFilters {
+  brands: string[];
+  genders: string[];
+  q: string;
+  inStock: boolean;
+}
 
-/** Tab солиход цэвэрлэх түлхүүр: үнийн муж tab бүрт өөр, шинж хоосон шилэнд байхгүй. */
-export const TAB_SCOPED_KEYS = [
-  "gender",
+/** Хуудсанд харагдахгүй ч URL-д үлдэж болох хуучин түлхүүр — цэвэрлэхэд. */
+export const LEGACY_FILTER_KEYS = [
   "family",
   "season",
   "minPrice",
   "maxPrice",
 ] as const;
 
-/**
- * «Үнэртний шил»-ийн шүүлт — URL нь каталогийнхтай ижил түлхүүр:
- * `brand`, `gender`, `family`, `season` (таслалаар), `minPrice`, `maxPrice`,
- * `q`, `stock=1`.
- */
-export interface BottleFilters {
-  brands: string[];
-  genders: string[];
-  families: string[];
-  seasons: string[];
-  minPrice: number | null;
-  maxPrice: number | null;
-  q: string;
-  inStock: boolean;
-}
-
 export function parseBottleFilters(params: URLSearchParams): BottleFilters {
   const list = (k: string) => (params.get(k) ?? "").split(",").filter(Boolean);
-  const num = (k: string) => {
-    const n = Number(params.get(k));
-    return Number.isFinite(n) && n > 0 ? n : null;
-  };
   return {
     brands: list("brand"),
     genders: list("gender"),
-    families: list("family"),
-    seasons: list("season"),
-    minPrice: num("minPrice"),
-    maxPrice: num("maxPrice"),
     q: (params.get("q") ?? "").trim(),
     inStock: params.get("stock") === "1",
   };
 }
 
-const overlaps = (a: readonly string[], b: readonly string[]) =>
-  a.some((x) => b.includes(x));
+export function hasBottleFilter(f: BottleFilters): boolean {
+  return f.brands.length > 0 || f.genders.length > 0 || f.q !== "" || f.inStock;
+}
 
 export function filterBottles<
-  T extends Pick<
-    ShopExtraCard,
-    "name" | "perfume" | "soldOut" | "fromPrice"
-  > & {
+  T extends Pick<ShopExtraCard, "name" | "perfume" | "soldOut"> & {
     facets?: BottleFacets | null;
   },
 >(items: readonly T[], f: BottleFilters): T[] {
   const q = normalizeSearchText(f.q);
   return items.filter((e) => {
-    const fx = e.facets;
+    const gender = e.facets?.gender;
     return (
       (f.brands.length === 0 ||
         (e.perfume != null && f.brands.includes(e.perfume.brand))) &&
       (f.genders.length === 0 ||
-        (fx?.gender != null && f.genders.includes(fx.gender))) &&
-      (f.families.length === 0 ||
-        (fx != null && overlaps(fx.families, f.families))) &&
-      // Каталогтой ижил (0115): «Бүх улирал»-ын үнэр дан улиралд ч тохирно.
-      (f.seasons.length === 0 ||
-        (fx != null && overlaps(fx.seasons, [...f.seasons, "all"]))) &&
-      (f.minPrice == null || e.fromPrice >= f.minPrice) &&
-      (f.maxPrice == null || e.fromPrice <= f.maxPrice) &&
+        (gender != null && f.genders.includes(gender))) &&
       (!f.inStock || !e.soldOut) &&
       (!q ||
         normalizeSearchText(
@@ -197,9 +209,10 @@ export function filterBottles<
 }
 
 /**
- * Хуучин `/extras?cat=…` (мөн `/catalog?tab=extras&cat=…`) холбоосын шинэ
- * хаяг. Шилний ангилал бол «Үнэртний шил», бусад нь «Дагалдах хэрэгсэл»;
- * `q`, `sort`, `stock` дагана. Дагалдах хэрэгсэл нэг grid тул `cat` хаягдана.
+ * Хуучин `/catalog?tab=extras&cat=…` (мөн `/extras?cat=…`, next.config-ийн
+ * redirect) холбоосын шинэ хаяг. «Шилтэй ус» → «Бүтэн шил», хоосон шил →
+ * «Нэмэлт бараа»-ны «Хоосон шил» таб, бусад нь «Дагалдах хэрэгсэл» таб.
+ * `q`, `sort`, `stock` шилний жагсаалтад дагана.
  */
 export function legacyExtrasHref(
   params: Record<string, string | string[] | undefined>,
@@ -209,17 +222,16 @@ export function legacyExtrasHref(
     return Array.isArray(v) ? v[0] : v;
   };
   const cats = (one("cat") ?? "").split(",").filter(Boolean);
-  const bottleCats = cats.filter(
-    (c) => c === "empty-bottle" || c === "bottled",
-  );
-  const toBottles = cats.length > 0 && bottleCats.length === cats.length;
+  const only = cats.length === 1 ? cats[0] : null;
   const next = new URLSearchParams();
-  if (toBottles && bottleCats.length === 1 && bottleCats[0] === "empty-bottle")
-    next.set("type", "empty");
-  for (const k of toBottles ? ["q", "sort", "stock"] : []) {
-    const v = one(k);
-    if (v) next.set(k, v);
+  let base: string = EXTRA_SECTION.extras.href;
+  if (only === "bottled") base = EXTRA_SECTION.bottles.href;
+  else if (only === "empty-bottle") next.set("type", "empty");
+  if (only === "bottled" || only === "empty-bottle") {
+    for (const k of ["q", "sort", "stock"]) {
+      const v = one(k);
+      if (v) next.set(k, v);
+    }
   }
-  const base = EXTRA_SECTION[toBottles ? "bottles" : "accessories"].href;
   return `${base}${next.size ? `?${next}` : ""}`;
 }

@@ -4,6 +4,8 @@ import type {
   LeftoverLockState,
   VialStyle,
 } from "@/db/types";
+import type { BottleCondition } from "./lib/condition";
+import type { ExtraScent } from "./lib/scent";
 
 /**
  * Нэмэлт бараа (extras-shop-plan §4, §18). Нөөцийн горим нь барааны
@@ -67,8 +69,6 @@ export interface AdminExtraVariant {
   isActive: boolean;
   sort: number;
   updatedAt: string;
-  /** Хоосон/бүтэн шилний batch code (0153). */
-  batchCode: string | null;
   /** Гоёмсог бэлгийн савны чөлөөт хэмжээ/тохирох тайлбар (0153). */
   sizeNote: string | null;
   imageUrl: string | null;
@@ -100,6 +100,8 @@ export interface AdminExtra {
   status: ExtraProductStatus;
   /** Хоосон/бүтэн шилний бүтэн хэмжээ (ml) — «0/125ml» (attrs.bottle_ml). */
   bottleMl: number | null;
+  /** Хоосон шилний нөхцөл (0227, attrs) — таггүй, сэвтэй, хайрцагтай. */
+  condition: BottleCondition;
   sort: number;
   variants: AdminExtraVariant[];
   leftover: AdminLeftover | null;
@@ -108,6 +110,8 @@ export interface AdminExtra {
    * шилнийх `leftover`-т.
    */
   perfume: { id: string; name: string; brand: string } | null;
+  /** Каталогт байхгүй бүтэн үнэртний брэнд, мэдээлэл, нот (0230). */
+  scent: ExtraScent | null;
   /** Идэвхтэй хувилбаруудын хамгийн бага үнэ. */
   fromPrice: number | null;
   readiness: ExtraReadinessCode[];
@@ -142,7 +146,7 @@ export interface ShopExtraCard {
   } | null;
   /**
    * Эх үнэртэн (0159): үлдэгдэлтэй, хоосон, бүтэн шил `product_id`-аар
-   * холбогдоно — «Үнэртний шил» хуудасны брэнд шүүлт, картын eyebrow.
+   * холбогдоно — шилний хуудасны брэнд шүүлт, картын eyebrow.
    * Холбоогүй (дагалдах хэрэгсэл) бол null.
    */
   perfume: { brand: string; name: string } | null;
@@ -164,8 +168,6 @@ export interface ShopExtraVariant {
   price: number;
   /** null = хязгааргүй; 0 = дууссан. */
   available: number | null;
-  /** Хоосон/бүтэн шил. */
-  batchCode: string | null;
   /** Гоёмсог бэлгийн савны чөлөөт хэмжээ/тохирох тайлбар. */
   sizeNote: string | null;
   imageUrl: string | null;
@@ -184,6 +186,10 @@ export interface ShopExtraDetail {
   productId: string | null;
   /** Эх үнэртэн (0159) — тайлбар, ноот, хуудасны холбоос. */
   perfume: ShopExtraPerfume | null;
+  /** Каталогт байхгүй бүтэн үнэртний мэдээлэл, нот (0230). */
+  scent: ExtraScent | null;
+  /** Хоосон шилний нөхцөл (0227). Хэвийн / мэдэгдэхгүй бол бүгд false. */
+  condition: BottleCondition;
   updatedAt: string;
 }
 

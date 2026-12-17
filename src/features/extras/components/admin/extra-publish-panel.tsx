@@ -87,9 +87,7 @@ export function ExtraPublishPanel({
     <Card>
       <CardContent className="space-y-4 p-4 sm:p-6">
         <div className="space-y-1">
-          <h2 className="text-muted-foreground text-xs font-medium tracking-[0.15em] uppercase">
-            Төлөв
-          </h2>
+          <h2 className="font-medium">Төлөв</h2>
           <Badge variant={published ? "new" : "secondary"}>
             {extra ? STATUS_LABEL[extra.status] : "Шинэ — хадгалаагүй"}
           </Badge>
@@ -153,19 +151,29 @@ export function ExtraPublishPanel({
           onOpenChange={busy ? () => {} : setConfirming}
           title="Нийтлэх мэдээлэл"
         >
-          <ul className="space-y-1.5 text-sm">
-            <li>
-              • {leftover.productBrand} {leftover.productName}
-            </li>
-            <li className="tabular-nums">
-              • {leftover.remainingMl} / {leftover.fullMl}ml
-            </li>
-            <li>• Нөөцөөс {leftover.remainingMl}ml түгжинэ</li>
-            <li>• 1 ширхэг</li>
+          <dl className="bg-muted/40 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md p-3 text-sm">
+            <dt className="text-muted-foreground">Үнэртэн</dt>
+            <dd>
+              {leftover.productBrand} {leftover.productName}
+            </dd>
+            <dt className="text-muted-foreground">Шил</dt>
+            <dd className="tabular-nums">
+              {leftover.remainingMl} / {leftover.fullMl}ml · 1 ширхэг
+            </dd>
             {leftoverPrice != null && (
-              <li className="tabular-nums">• {formatPrice(leftoverPrice)}</li>
+              <>
+                <dt className="text-muted-foreground">Үнэ</dt>
+                <dd className="tabular-nums">{formatPrice(leftoverPrice)}</dd>
+              </>
             )}
-          </ul>
+          </dl>
+          <p className="text-sm">
+            Нийтлэхэд эх үнэртний нөөцөөс{" "}
+            <span className="font-medium tabular-nums">
+              {leftover.remainingMl}ml
+            </span>{" "}
+            түгжигдэнэ.
+          </p>
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"

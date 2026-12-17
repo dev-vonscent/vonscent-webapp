@@ -5,9 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadingButton } from "@/components/shared/loading-button";
+import { BrandSelect } from "@/features/admin/components/brand-select";
+import type {
+  BrandOption,
+  ConcentrationOption,
+  ScentFamilyOption,
+} from "@/lib/types";
 import { adminFetch } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
 import {
@@ -20,9 +27,9 @@ import type {
   ExtraMode,
   VialOption,
 } from "../../types";
-import { BOTTLE_KIND, bottleKind, isCostless } from "../../lib/bottle-kind";
+import { bottleKind, isCostless } from "../../lib/bottle-kind";
+import { CONDITION_FIELDS } from "../../lib/condition";
 import { draftMissing } from "../../lib/readiness";
-import { BottleGlyph } from "../bottle-glyph";
 import { ExtraCard } from "../extra-card";
 import {
   draftOf,
@@ -30,7 +37,10 @@ import {
   relistDraft,
   toSavePayload,
   type ExtraDraft,
+  type ScentDraft,
+  type SealedSource,
 } from "./extra-draft";
+import { SealedScentFields } from "./sealed-scent-fields";
 import { ExtraImagesField } from "./extra-images-field";
 import { ExtraLeftoverFields, leftoverMaxMl } from "./extra-leftover-fields";
 import {
@@ -87,9 +97,13 @@ function previewOf(d: ExtraDraft, category: ExtraCategory) {
       : null,
     perfume: d.leftover
       ? { brand: d.leftover.productBrand, name: d.leftover.productName }
-      : d.perfume
-        ? { brand: d.perfume.brand, name: d.perfume.name }
-        : null,
+      : d.source === "custom"
+        ? d.scent?.brand.trim()
+          ? { brand: d.scent.brand.trim(), name: d.name }
+          : null
+        : d.perfume
+          ? { brand: d.perfume.brand, name: d.perfume.name }
+          : null,
     bottleMl: Number(d.bottleMl) > 0 ? Number(d.bottleMl) : null,
     stock: null,
     notice: "",
@@ -105,11 +119,21 @@ function previewOf(d: ExtraDraft, category: ExtraCategory) {
 export function ExtraForm({
   category,
   mode,
+  source,
   extra,
   relistFrom,
   vials,
+  brands = [],
+  concentrations = [],
+  families = [],
 }: {
   category: ExtraCategory;
+  /** Шинэ бүтэн үнэртэн: каталогийн эсэх (эхний алхмаас). */
+  source?: SealedSource;
+  /** Каталогт байхгүй бүтэн үнэртний сонголтууд. */
+  brands?: BrandOption[];
+  concentrations?: ConcentrationOption[];
+  families?: ScentFamilyOption[];
   /** Зарагдсан үлдэгдэлтэй шилээс «Дахин нийтлэх» — хадгалсны дараа архивлана. */
   relistFrom?: AdminExtra | null;
   /** Шинэ барааны горим — «Шилтэй ус»-д ангиллаас биш сонголтоос. */
@@ -125,8 +149,8 @@ export function ExtraForm({
         ? draftOf(extra)
         : relistFrom
           ? relistDraft(relistFrom)
-          : emptyDraft(mode ?? category.modes[0]!.mode),
-    [extra, relistFrom, mode, category.modes],
+          : emptyDraft(mode ?? category.modes[0]!.mode, source ?? null),
+    [extra, relistFrom, mode, source, category.modes],
   );
   const [draft, setDraft] = React.useState<ExtraDraft>(initial);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -140,6 +164,9 @@ export function ExtraForm({
   );
   const missing = draftMissing(draft, vials);
   const patch = (p: Partial<ExtraDraft>) => setDraft((d) => ({ ...d, ...p }));
+  const patchScent = (p: Partial<ScentDraft>) =>
+    setDraft((d) => (d.scent ? { ...d, scent: { ...d.scent, ...p } } : d));
+  const custom = draft.source === "custom";
 
   React.useEffect(() => {
     if (message) messageRef.current?.focus();
@@ -148,7 +175,11 @@ export function ExtraForm({
   /** Хадгална; амжилттай бол барааны id. */
   async function save(): Promise<string | null> {
     setMessage(null);
-    const parsed = extraSaveSchema.safeParse(toSavePayload(draft));
+    const parsed = extraSaveSchema.safeParse(
+      toSavePayload(draft, {
+        bottle: category.slug === "empty-bottle" || category.slug === "bottled",
+      }),
+    );
     let found = parsed.success ? {} : issuesByPath(parsed.error.issues);
     if (
       draft.mode === "leftover_liquid" &&
@@ -226,10 +257,10 @@ export function ExtraForm({
       images: d.images.length || !p.image ? d.images : [p.image],
     }));
   }
-  // Хоосон шил ба «Шилтэй ус»-ны бүтэн шил batch code-оор (plan §18.4).
+  // Хоосон шил ба «Шилтэй ус»-ны бүтэн шил — ганц, нэргүй мөр (0227).
   const variantKind: LocalVariantKind =
     category.slug === "empty-bottle" || category.slug === "bottled"
-      ? "batch"
+      ? "bottle"
       : category.slug === "gift-box"
         ? "gift"
         : "plain";
@@ -237,7 +268,10 @@ export function ExtraForm({
   const stockCard = (
     <Card>
       <CardContent className="space-y-4 p-4 sm:p-6">
-        <h2 className="font-medium">{SECTION_TITLE[draft.mode]}</h2>
+        <h2 className="font-medium">
+          {/* Шил ганц мөртэй — «Хувилбар» биш. */}
+          {variantKind === "bottle" ? "Үнэ ба нөөц" : SECTION_TITLE[draft.mode]}
+        </h2>
         {draft.mode === "local_quantity" && (
           <ExtraLocalVariants
             kind={variantKind}
@@ -290,31 +324,24 @@ export function ExtraForm({
       }}
       className="space-y-6"
     >
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      {/* Хоёр багана xl-ээс: lg (1024) дээр хажуугийн цэс + 320px самбар
+          маягтад ~380px л үлдээж хувилбарын хүснэгт эвдэрдэг байв. */}
+      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
-          {kind && (
-            // Гурван шилийг андуурахгүй: юу болох, тайланд хэрхэн тусах.
-            <div className="bg-card border-border flex items-start gap-4 rounded-2xl border p-4">
-              <BottleGlyph
-                fill={BOTTLE_KIND[kind].fill}
-                className="text-muted-foreground h-12 w-9 shrink-0"
-              />
-              <div className="min-w-0 space-y-1 text-sm">
-                <p className="font-medium">{BOTTLE_KIND[kind].title}</p>
-                <p className="text-muted-foreground">
-                  {BOTTLE_KIND[kind].summary}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  {BOTTLE_KIND[kind].report}
-                </p>
-              </div>
-            </div>
-          )}
           {/* Үлдэгдэлтэй шил: эхлээд аль үнэртний шил — нэр нь түүнээс бөглөгдөнө. */}
           {draft.mode === "leftover_liquid" && stockCard}
           <Card>
             <CardContent className="space-y-4 p-4 sm:p-6">
-              {(kind === "empty" || kind === "sealed") && (
+              {custom && draft.scent && (
+                <Field label="Брэнд" error={errors["scent.brand"]}>
+                  <BrandSelect
+                    brands={brands}
+                    value={draft.scent.brand}
+                    onChange={(brand) => patchScent({ brand })}
+                  />
+                </Field>
+              )}
+              {(kind === "empty" || (kind === "sealed" && !custom)) && (
                 <PerfumeLink
                   kind={kind}
                   value={draft.perfume}
@@ -328,20 +355,29 @@ export function ExtraForm({
                 <Input
                   value={draft.name}
                   maxLength={120}
-                  placeholder={kind ? "Ж: Dior Sauvage EDP" : undefined}
+                  placeholder={
+                    custom
+                      ? "Ж: Oud Wood"
+                      : kind
+                        ? "Ж: Dior Sauvage EDP"
+                        : undefined
+                  }
                   onChange={(e) => patch({ name: e.target.value })}
                 />
               </Field>
-              <Field label="Тайлбар" error={errors["description"]}>
-                <textarea
-                  value={draft.description}
-                  maxLength={EXTRA_DESCRIPTION_MAX}
-                  rows={4}
-                  onChange={(e) => patch({ description: e.target.value })}
-                  className="bg-secondary field-edge w-full rounded-md px-3 py-2 text-base md:text-sm"
-                />
-              </Field>
-              {variantKind === "batch" && draft.mode === "local_quantity" && (
+              {/* Каталогт байхгүй үнэртэнд тайлбар биш — мэдээлэл, нот л. */}
+              {!custom && (
+                <Field label="Тайлбар" error={errors["description"]}>
+                  <textarea
+                    value={draft.description}
+                    maxLength={EXTRA_DESCRIPTION_MAX}
+                    rows={4}
+                    onChange={(e) => patch({ description: e.target.value })}
+                    className="bg-secondary field-edge w-full rounded-md px-3 py-2 text-base md:text-sm"
+                  />
+                </Field>
+              )}
+              {variantKind === "bottle" && draft.mode === "local_quantity" && (
                 <Field
                   label="Бүтэн савны хэмжээ (ml)"
                   hint={(() => {
@@ -357,11 +393,44 @@ export function ExtraForm({
                     inputMode="numeric"
                     autoComplete="off"
                     value={draft.bottleMl}
-                    placeholder="125"
+                    placeholder="100"
                     className="max-w-32 tabular-nums"
                     onChange={(e) => patch({ bottleMl: e.target.value })}
                   />
                 </Field>
+              )}
+              {kind === "empty" && (
+                // Тайлбар бичихийн оронд чагт (0227). Дэлгүүрт зөвхөн
+                // чагтласан нь гарна — хэвийн шилэнд юу ч чагтлахгүй.
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">Шилний нөхцөл</legend>
+                  <p className="text-muted-foreground text-xs">
+                    Хэвийн бол юу ч чагтлахгүй — чагтласан нь дэлгүүрт тэмдэг
+                    болно.
+                  </p>
+                  <div className="flex flex-wrap gap-x-6 gap-y-1">
+                    {CONDITION_FIELDS.map((f) => (
+                      <label
+                        key={f.key}
+                        className="flex min-h-11 items-center gap-2 text-sm"
+                        title={f.hint}
+                      >
+                        <Checkbox
+                          checked={draft.condition[f.key]}
+                          onCheckedChange={(c) =>
+                            patch({
+                              condition: {
+                                ...draft.condition,
+                                [f.key]: c === true,
+                              },
+                            })
+                          }
+                        />
+                        {f.label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               )}
             </CardContent>
           </Card>
@@ -374,7 +443,7 @@ export function ExtraForm({
                 <p className="text-muted-foreground text-xs">
                   {draft.mode === "leftover_liquid"
                     ? "Оруулаагүй бол эх үнэртний зураг харагдана."
-                    : "Эхний зураг нь каталогийн картад гарна. Чирж байрлалыг солино."}
+                    : "Эхнийх нь картад гарна. Чирж дараалал солино."}
                 </p>
               </div>
               <ExtraImagesField
@@ -385,10 +454,23 @@ export function ExtraForm({
             </CardContent>
           </Card>
 
-          {draft.mode !== "leftover_liquid" && stockCard}
+          {/* Каталогт байхгүй үнэртэн: заавал бөглөх үнэ, нөөц эхэнд —
+              дараа нь заавал биш мэдээлэл, нот (урт маягтын доор нуугдахгүй). */}
+          {custom && stockCard}
+          {custom && draft.scent && (
+            <SealedScentFields
+              value={draft.scent}
+              onChange={patchScent}
+              concentrations={concentrations}
+              families={families}
+              errors={errors}
+            />
+          )}
+
+          {draft.mode !== "leftover_liquid" && !custom && stockCard}
         </div>
 
-        <aside className="space-y-6">
+        <aside className="grid content-start items-start gap-6 md:grid-cols-2 xl:grid-cols-1">
           <ExtraPublishPanel
             extra={extra}
             dirty={dirty}
@@ -398,13 +480,11 @@ export function ExtraForm({
           />
           <Card>
             <CardContent className="space-y-3 p-4 sm:p-6">
-              <h2 className="text-muted-foreground text-xs font-medium tracking-[0.15em] uppercase">
-                Дэлгүүрт ингэж харагдана
-              </h2>
+              <h2 className="font-medium">Дэлгүүрт ингэж харагдана</h2>
               <ExtraCard
                 extra={preview}
-                className="max-w-48 lg:max-w-none"
-                sizes="(min-width: 1024px) 320px, 192px"
+                className="max-w-48 xl:max-w-none"
+                sizes="(min-width: 1280px) 320px, 192px"
               />
             </CardContent>
           </Card>
@@ -452,11 +532,11 @@ function PerfumeLink({
 }) {
   return (
     <Field
-      label="Аль үнэртний шил вэ?"
+      label={kind === "empty" ? "Аль үнэртний шил вэ?" : "Каталогийн үнэртэн"}
       hint={
         kind === "empty"
-          ? "Заавал биш. Дэлгүүрт тухайн үнэртний хуудас руу холбоос гарна. Сонговол хоосон байгаа нэр, хэмжээ, зургийг бөглөнө."
-          : "Заавал биш. Дэлгүүрт үнэртний тайлбар, ноот, хуудасны холбоос гарна. Сонговол хоосон байгаа нэр, хэмжээ, зургийг бөглөнө."
+          ? "Заавал биш. Дэлгүүрт үнэртний хуудас руу холбоос гарна."
+          : "Нот, мэдээлэл нь каталогийн үнэртнээс гарна."
       }
     >
       <LeftoverPerfumePicker

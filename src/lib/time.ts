@@ -55,6 +55,19 @@ export function ubToday(now: Date = new Date()): string {
   return format(new TZDate(now.getTime(), UB_TIMEZONE), "yyyy-MM-dd");
 }
 
+/**
+ * Өнөөдрийн УБ-ын 00:00 агшин. Сервер UTC-д ажилладаг тул `setHours(0)`
+ * нь УБ-ын 08:00 болж, 00:00–08:00-ийн хооронд өмнөх өдрийг харуулдаг.
+ */
+export function ubStartOfDay(now: Date = new Date()): Date {
+  return dayAt(ubToday(now), 0);
+}
+
+/** Энэ сарын 1-ний УБ-ын 00:00 агшин. */
+export function ubStartOfMonth(now: Date = new Date()): Date {
+  return dayAt(`${ubToday(now).slice(0, 8)}01`, 0);
+}
+
 /** "yyyy-MM-dd" (UB) `days` days from now — the checkout default is 1. */
 export function ubDayFromNow(days: number, now: Date = new Date()): string {
   return format(

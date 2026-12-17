@@ -88,7 +88,6 @@ describe("toSavePayload + extraSaveSchema", () => {
         price: "2000",
         isActive: true,
         sort: 0,
-        batchCode: "",
         sizeNote: "",
         imageUrl: "",
       },
@@ -99,7 +98,6 @@ describe("toSavePayload + extraSaveSchema", () => {
         price: "2000",
         isActive: true,
         sort: 1,
-        batchCode: "",
         sizeNote: "",
         imageUrl: "",
       },
@@ -125,22 +123,21 @@ describe("toSavePayload + extraSaveSchema", () => {
     expect(extraSaveSchema.safeParse(toSavePayload(d)).success).toBe(true);
   });
 
-  it("batch code ба хэмжээ payload-д орно, бүтэн хэмжээ attrs-д", () => {
+  it("шил: бүтэн хэмжээ, нөхцөл payload-д; ганц хувилбарын хуучин нэр (batch code) хоосорно", () => {
     const d = emptyDraft("local_quantity");
     d.name = "JPG Le Male Elixir";
     d.bottleMl = "125";
-    d.variants[0] = {
-      ...d.variants[0]!,
-      label: "A1234",
-      batchCode: "A1234",
-      price: "15000",
-    };
-    const out = toSavePayload(d);
+    d.condition = { capMissing: true, scratched: false, boxed: true };
+    d.variants[0] = { ...d.variants[0]!, label: "A1234", price: "15000" };
+    const out = toSavePayload(d, { bottle: true });
     expect(out).toMatchObject({
       bottleMl: 125,
-      variants: [{ label: "A1234", batchCode: "A1234", price: 15000 }],
+      condition: { capMissing: true, scratched: false, boxed: true },
+      variants: [{ label: "", price: 15000 }],
     });
     expect(extraSaveSchema.safeParse(out).success).toBe(true);
+    // Шил биш бараа нэрээ хадгална.
+    expect(toSavePayload(d)).toMatchObject({ variants: [{ label: "A1234" }] });
   });
 });
 

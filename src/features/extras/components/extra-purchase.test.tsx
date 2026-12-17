@@ -14,7 +14,6 @@ function variant(over: Partial<ShopExtraVariant>): ShopExtraVariant {
     label: "",
     price: 5000,
     available: 10,
-    batchCode: null,
     sizeNote: null,
     imageUrl: null,
     vialStyle: null,
@@ -48,9 +47,11 @@ function extra(
     description: "",
     images: [],
     variants,
+    condition: { capMissing: false, scratched: false, boxed: false },
     productSlug: null,
     productId: null,
     perfume: null,
+    scent: null,
     updatedAt: "2026-12-01T00:00:00Z",
   };
 }

@@ -1,4 +1,6 @@
 import "server-only";
+import { conditionFromAttrs } from "./lib/condition";
+import { scentFromAttrs } from "./lib/scent";
 import { createClient } from "@/lib/supabase/server";
 import { callRpc } from "@/lib/supabase/rpc";
 import type {
@@ -116,7 +118,6 @@ function toVariant(
       isActive: r.is_active,
       sort: r.sort,
       updatedAt: r.updated_at,
-      batchCode: null,
       sizeNote: null,
       imageUrl: r.image_url,
     };
@@ -132,7 +133,6 @@ function toVariant(
     isActive: r.is_active,
     sort: r.sort,
     updatedAt: r.updated_at,
-    batchCode: r.batch_code,
     sizeNote: r.size_note,
     imageUrl: r.image_url,
   };
@@ -165,6 +165,8 @@ async function loadExtras(
         .from("extra_variants")
         .select("*")
         .in("extra_id", ids)
+        // Хассан (0229) хувилбар түүхэнд л үлдэнэ — маягт, жагсаалтад үгүй.
+        .is("removed_at", null)
         .order("sort")
         .order("label"),
       supabase.from("vials").select("*"),
@@ -254,6 +256,8 @@ async function loadExtras(
       status: p.status,
       bottleMl:
         typeof p.attrs?.bottle_ml === "number" ? p.attrs.bottle_ml : null,
+      condition: conditionFromAttrs(p.attrs),
+      scent: p.product_id ? null : scentFromAttrs(p.attrs),
       sort: p.sort,
       variants,
       leftover:

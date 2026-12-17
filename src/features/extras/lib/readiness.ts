@@ -11,6 +11,10 @@ export function draftMissing(
   vials: readonly VialOption[],
 ): string[] {
   const out: string[] = [];
+  if (d.source === "catalog" && !d.perfume)
+    out.push("Каталогоос үнэртнээ сонгоно уу");
+  if (d.source === "custom" && !d.scent?.brand.trim())
+    out.push("Брэнд сонгоно уу");
   if (!d.name.trim()) out.push("Нэр оруулаагүй байна");
   const priced = (p: string) => {
     const n = Number(p.replace(/[\s,]/g, ""));

@@ -75,6 +75,30 @@ const nextConfig: NextConfig = {
     ];
   },
   /**
+   * Нэмэлт барааны хуучин хаяг (2026-12 UX шинэчлэл): «Бүтэн шил» нь
+   * `/bottles`, бусад нь `/extras`-ийн таб. Хуудсууд ISR тул `searchParams`
+   * уншиж redirect хийхгүй — энд. Түр (307): бүтэц дахин хөдөлж магадгүй.
+   * Query нь destination руу дамждаг (Next-ийн өгөгдмөл).
+   */
+  async redirects() {
+    return [
+      { source: "/accessories", destination: "/extras", permanent: false },
+      {
+        source: "/bottles",
+        has: [{ type: "query", key: "type", value: "(?<kind>empty|leftover)" }],
+        destination: "/extras?type=:kind",
+        permanent: false,
+      },
+      // `/extras?cat=…` → каталогийн хуучин табын redirect (`legacyExtrasHref`).
+      {
+        source: "/extras",
+        has: [{ type: "query", key: "cat" }],
+        destination: "/catalog?tab=extras",
+        permanent: false,
+      },
+    ];
+  },
+  /**
    * Vercel ships only the files its tracer can follow, and the tracer misses
    * libvips' `.so` behind pnpm's symlinks — the linux binary reached the
    * lambda without its shared library and every upload answered a bodyless
@@ -92,33 +116,33 @@ const nextConfig: NextConfig = {
       "./public/mobile.png",
     ],
     ...Object.fromEntries(
-    [
-      "/api/upload",
-      "/api/admin/upload",
-      "/api/admin/products",
-      "/api/admin/products/[id]/images",
-      "/api/admin/products/[id]/generate-image",
-      "/api/admin/products/[id]/regenerate-image",
-      // Нотын зураг (0208): админы оруулсныг sharp-аар 320px webp болгоно.
-      "/api/admin/notes/image",
-      // Нүүрний hero (0182–0183): upload, AI мастерыг webp болгох.
-      "/api/admin/heroes",
-      // OG cards re-encode WebP photos to JPEG (lib/og.tsx). Keys are matched
-      // with picomatch `contains`, where `[slug]` would be a character class —
-      // the bare segment name matches all three routes reliably.
-      "opengraph-image",
-    ].map((route) => [
-      route,
       [
-        // Vercel's runtime is glibc linux-x64 — the musl and wasm variants
-        // sitting next to it would only bloat the function. These resolve to
-        // real directories thanks to `node-linker=hoisted` (.npmrc); through
-        // pnpm's default store they are symlinks, and Vercel rejects a
-        // function bundle that contains one.
-        "./node_modules/@img/sharp-linux-x64/**/*",
-        "./node_modules/@img/sharp-libvips-linux-x64/**/*",
-      ],
-    ]),
+        "/api/upload",
+        "/api/admin/upload",
+        "/api/admin/products",
+        "/api/admin/products/[id]/images",
+        "/api/admin/products/[id]/generate-image",
+        "/api/admin/products/[id]/regenerate-image",
+        // Нотын зураг (0208): админы оруулсныг sharp-аар 320px webp болгоно.
+        "/api/admin/notes/image",
+        // Нүүрний hero (0182–0183): upload, AI мастерыг webp болгох.
+        "/api/admin/heroes",
+        // OG cards re-encode WebP photos to JPEG (lib/og.tsx). Keys are matched
+        // with picomatch `contains`, where `[slug]` would be a character class —
+        // the bare segment name matches all three routes reliably.
+        "opengraph-image",
+      ].map((route) => [
+        route,
+        [
+          // Vercel's runtime is glibc linux-x64 — the musl and wasm variants
+          // sitting next to it would only bloat the function. These resolve to
+          // real directories thanks to `node-linker=hoisted` (.npmrc); through
+          // pnpm's default store they are symlinks, and Vercel rejects a
+          // function bundle that contains one.
+          "./node_modules/@img/sharp-linux-x64/**/*",
+          "./node_modules/@img/sharp-libvips-linux-x64/**/*",
+        ],
+      ]),
     ),
   },
   /**

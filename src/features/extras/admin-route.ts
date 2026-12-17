@@ -1,4 +1,6 @@
 import "server-only";
+import { conditionToAttrs } from "./lib/condition";
+import { scentToJson } from "./lib/scent";
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { getStaffUser } from "@/lib/auth/guard";
@@ -69,7 +71,17 @@ export function savePayload(
     case "local_quantity":
       return {
         ...common,
-        attrs: input.bottleMl ? { bottle_ml: input.bottleMl } : {},
+        // Хоосон шилний нөхцөл (0227) attrs-д — `extras_save` бүтнээр нь
+        // дарж бичдэг тул хоёуланг нь хамт илгээнэ.
+        attrs: {
+          ...(input.bottleMl ? { bottle_ml: input.bottleMl } : {}),
+          ...conditionToAttrs(input.condition),
+          // Каталогт байхгүй бүтэн үнэртэн (0230). Каталогтой холбогдвол
+          // ирэхгүй — attrs бүтнээрээ дарагдах тул хуучин нь арилна.
+          ...(input.scent && !input.productId
+            ? { scent: scentToJson(input.scent) }
+            : {}),
+        },
         // Ирээгүй (undefined) бол SQL холбоосыг хөндөхгүй (0159).
         product_id: input.productId,
         variants: input.variants.map((v) => ({
@@ -79,7 +91,6 @@ export function savePayload(
           is_active: v.isActive,
           sort: v.sort,
           // Ирээгүй (undefined) талбарыг SQL хөндөхгүй — JSON-д орохгүй.
-          batch_code: v.batchCode,
           image_url: v.imageUrl,
           size_note: v.sizeNote,
           initial_purchase: v.initialPurchase

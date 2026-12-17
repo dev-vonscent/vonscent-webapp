@@ -14,7 +14,6 @@ function variant(over: Partial<AdminExtraVariant> = {}): AdminExtraVariant {
     isActive: true,
     sort: 0,
     updatedAt: "2026-10-19T00:00:00Z",
-    batchCode: null,
     sizeNote: null,
     imageUrl: null,
     ...over,
@@ -34,10 +33,12 @@ function extra(over: Partial<AdminExtra> = {}): AdminExtra {
     images: [],
     status: "published",
     bottleMl: null,
+    condition: { capMissing: false, scratched: false, boxed: false },
     sort: 0,
     variants: [variant()],
     leftover: null,
     perfume: null,
+    scent: null,
     fromPrice: 15000,
     readiness: [],
     updatedAt: "2026-10-19T00:00:00Z",
@@ -60,7 +61,7 @@ describe("extraStockLabel", () => {
       ],
     });
     expect(extraStockLabel(e)).toEqual({
-      label: "Цөөхөн үлдсэн: 2 ширхэг",
+      label: "Цөөхөн · 2 ширхэг",
       tone: "low",
     });
   });

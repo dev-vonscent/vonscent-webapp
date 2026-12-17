@@ -22,6 +22,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { NoteColumn } from "@/features/products/components/note-column";
+import { ProductInfoRows } from "@/features/products/components/product-info-rows";
 import { NoteTiers } from "@/features/notes/components/note-tiers";
 import { getNoteImages } from "@/features/notes/server";
 import { ProductGallery } from "@/features/products/components/product-gallery";
@@ -46,12 +47,7 @@ import {
   salePctText,
   summarizeSale,
 } from "@/features/products/sale";
-import {
-  GENDER_LABEL,
-  RELATED_SECTION_ID,
-  SEASON_LABEL,
-  SILLAGE_LABEL,
-} from "@/lib/constants";
+import { RELATED_SECTION_ID } from "@/lib/constants";
 
 /**
  * ISR: public data comes from the cookie-less client, so the page is
@@ -265,54 +261,10 @@ export default async function ProductPage({
             <AccordionItem value="info">
               <AccordionTrigger>Барааны мэдээлэл</AccordionTrigger>
               <AccordionContent>
-                <dl className="space-y-1.5">
-                  <Row label="Брэнд" value={product.brand} />
-                  <Row label="Төрөл" value={product.concentration} />
-                  <Row label="Хүйс" value={GENDER_LABEL[product.gender]} />
-                  {/* Үнэр барилт (0083) — админ гараар бичсэн үед л гарна.
-                      Хоосон утгыг «мэдэгдэхгүй» болгож дүүргэхгүй: бичээгүй
-                      мөр огт байхгүй нь худал баталгаанаас дээр. */}
-                  {product.longevity && (
-                    <Row label="Үнэр барилт" value={product.longevity} />
-                  )}
-                  {/* Тархалт (projection, 0224) — админ тоогоор (метр) бичсэн үед л
-                      гарна. Мөр (sillage, 0078) — quiz-ийн эрчим, бүх бараанд
-                      утгатай тул үргэлж гарна. Шошго нь хэрэглэгчид ойлгомжтой
-                      үг; админд «Үнэрийн тархалт / мөр». */}
-                  {product.projection && (
-                    <Row
-                      label="Үнэр тархах зай"
-                      value={`${product.projection} метр`}
-                    />
-                  )}
-                  <Row
-                    label="Үнэрийн мөр"
-                    value={SILLAGE_LABEL[product.sillage]}
-                  />
-                  {product.originCountry && (
-                    <Row label="Гарал үүсэл" value={product.originCountry} />
-                  )}
-                  {product.releaseYear && (
-                    <Row
-                      label="Гарсан он"
-                      value={String(product.releaseYear)}
-                    />
-                  )}
-                  {familyLabels.length > 0 && (
-                    <Row
-                      label="Үнэрийн төрөл"
-                      value={familyLabels.join(", ")}
-                    />
-                  )}
-                  {product.seasons.length > 0 && (
-                    <Row
-                      label="Улирал"
-                      value={product.seasons
-                        .map((s) => SEASON_LABEL[s])
-                        .join(", ")}
-                    />
-                  )}
-                </dl>
+                <ProductInfoRows
+                  product={product}
+                  familyLabels={familyLabels}
+                />
               </AccordionContent>
             </AccordionItem>
             {/* Four-part description (0022). Parts the admin left blank are
@@ -360,15 +312,6 @@ export default async function ProductPage({
           <ProductCarousel products={related} />
         </section>
       )}
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
     </div>
   );
 }

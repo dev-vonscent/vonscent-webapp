@@ -43,7 +43,6 @@ export function ExtraVialVariants({
           price: "",
           isActive: true,
           sort: variants.length,
-          batchCode: "",
           sizeNote: "",
           imageUrl: "",
         },
@@ -54,8 +53,10 @@ export function ExtraVialVariants({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="text-muted-foreground hidden grid-cols-[1.5rem_3.5rem_1fr_8rem_4rem_5rem_6rem] gap-3 px-3 text-xs sm:grid">
+    // Картын өргөнөөр (container query) — 1024px-д хажуугийн самбартай үед
+    // тоонууд картаас халидаг байв.
+    <div className="@container space-y-2">
+      <div className="text-muted-foreground hidden grid-cols-[1.5rem_3.5rem_1fr_8rem_4rem_5rem_6rem] gap-3 px-3 text-xs @2xl:grid">
         <span />
         <span>Зураг</span>
         <span>Сав</span>
@@ -77,7 +78,7 @@ export function ExtraVialVariants({
             <li
               key={v.id}
               className={cn(
-                "border-border grid grid-cols-[1.5rem_3.5rem_1fr] items-center gap-x-3 gap-y-2 rounded-lg border p-3 sm:grid-cols-[1.5rem_3.5rem_1fr_8rem_4rem_5rem_6rem]",
+                "border-border grid grid-cols-[1.5rem_3.5rem_1fr] items-center gap-x-3 gap-y-2 rounded-lg border p-3 @2xl:grid-cols-[1.5rem_3.5rem_1fr_8rem_4rem_5rem_6rem]",
                 !counted && "bg-muted/30",
               )}
             >
@@ -120,7 +121,7 @@ export function ExtraVialVariants({
                   </span>
                 )}
               </span>
-              <div className="col-start-3 sm:col-start-auto">
+              <div className="col-start-3 @2xl:col-start-auto">
                 <Input
                   inputMode="numeric"
                   autoComplete="off"
@@ -142,21 +143,21 @@ export function ExtraVialVariants({
                   <p className="text-destructive mt-1 text-xs">{priceErr}</p>
                 )}
               </div>
-              <dl className="col-start-3 grid grid-cols-3 gap-2 text-sm tabular-nums sm:col-span-3 sm:col-start-auto sm:grid-cols-subgrid sm:text-right">
+              <dl className="col-start-3 grid grid-cols-3 gap-2 text-sm tabular-nums @2xl:col-span-3 @2xl:col-start-auto @2xl:grid-cols-subgrid @2xl:text-right">
                 <div>
-                  <dt className="text-muted-foreground text-xs sm:sr-only">
+                  <dt className="text-muted-foreground text-xs @2xl:sr-only">
                     Нийт
                   </dt>
                   <dd>{counted ? v.onHand : "—"}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground text-xs sm:sr-only">
+                  <dt className="text-muted-foreground text-xs @2xl:sr-only">
                     Захиалгад
                   </dt>
                   <dd>{v.reserved}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground text-xs sm:sr-only">
+                  <dt className="text-muted-foreground text-xs @2xl:sr-only">
                     Зарах боломжтой
                   </dt>
                   <dd className="font-medium">

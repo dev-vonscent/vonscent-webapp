@@ -16,6 +16,7 @@ import type { ShopExtraCard } from "../types";
 import { BottleGlyph } from "./bottle-glyph";
 import { categoryIcon } from "./category-icon";
 import { ExtraQuickAdd } from "./extra-quick-add";
+import { LeftoverMeter } from "./leftover-meter";
 
 /**
  * Нэмэлт барааны карт — дэлгүүрийн жагсаалт ба админы «Дэлгүүрт ингэж
@@ -23,7 +24,7 @@ import { ExtraQuickAdd } from "./extra-quick-add";
  *
  * Үнэртний карттай нэг хэмнэлтэй: 4:5 зураг, жижиг том үсэгтэй ангилал,
  * serif нэр, намуухан үнэ. Үлдэгдэлтэй шил өөрийн мэдээлэлтэй: ганц ширхэг,
- * ойролцоо ml, 1ml-ийн үнэ — декантын үнэтэй харьцуулах суурь.
+ * хэр үлдсэн нь (тоо + зураас, `LeftoverMeter`).
  */
 export function ExtraCard({
   extra,
@@ -43,11 +44,11 @@ export function ExtraCard({
   quickAdd?: boolean;
   /**
    * Шилний төрлийн badge («Бүтэн», «Хоосон») — төрөл холилдсон газарт
-   * (нүүр, «Хамт авдаг»). «Үнэртний шил» хуудсанд tab нь төрлийг хэлдэг.
+   * (нүүр, «Хамт авдаг»). «Нэмэлт бараа» хуудсанд таб нь төрлийг хэлдэг.
    */
   showKind?: boolean;
   /**
-   * Үнэртний картаас жижиг (`/accessories` — цөөн, нэг дор олныг нь
+   * Үнэртний картаас жижиг (цөөн барааг нэг дор олноор
    * харуулна): булан, зай, нэрийн үсэг багасна. Ангиллын eyebrow-гүй —
    * «Бэлгийн хайрцаг», «Шприц» гэх нэр нь өөрөө төрлөө хэлнэ.
    */
@@ -56,18 +57,16 @@ export function ExtraCard({
   const leftover = extra.leftover;
   const size = bottleSizeText(extra);
   const stock = stockText(extra);
-  const perMl =
-    leftover && leftover.remainingMl > 0
-      ? Math.round(extra.fromPrice / leftover.remainingMl)
-      : null;
   const eyebrow = eyebrowText(extra);
   // «ШПРИЦ / Шприц» — нэртэйгээ ижил ангиллыг давтахгүй. Мөр нь үлдэнэ:
   // эс бөгөөс grid-ийн мөрөнд нэр, үнэ хөрш картаасаа доогуур буудаг.
   const eyebrowRepeats = repeatsName(eyebrow, extra.name);
   const kind = bottleKind(extra.categorySlug, extra.mode);
+  // Хоосон шил үргэлж «Хоосон» — зураг нь бүтэн шилтэй адил харагддаг тул
+  // үнэртэй гэж андуурч авахаас сэргийлнэ (клиент, 2026-12).
   const badge = extra.soldOut
     ? null
-    : showKind && kind
+    : kind === "empty" || (showKind && kind)
       ? BOTTLE_BADGE[kind]
       : leftover
         ? "Ганц ширхэг"
@@ -150,10 +149,11 @@ export function ExtraCard({
           {extra.name}
         </MaybeLink>
         {leftover && (
-          <span className="text-muted-foreground text-xs tabular-nums">
-            ≈{leftover.remainingMl} / {leftover.fullMl}ml
-            {perMl != null && ` · 1ml ≈ ${formatPrice(perMl)}`}
-          </span>
+          <LeftoverMeter
+            remainingMl={leftover.remainingMl}
+            fullMl={leftover.fullMl}
+            className="mt-0.5"
+          />
         )}
         {(size || (stock && !extra.soldOut)) && (
           <span className="text-muted-foreground text-xs tabular-nums">

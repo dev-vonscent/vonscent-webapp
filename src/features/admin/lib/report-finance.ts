@@ -146,6 +146,11 @@ export interface FinanceLine {
   amount: number;
   /** Дэд дүн (Цэвэр борлуулалт, Ашиг). */
   total?: boolean;
+  /**
+   * Мөрийн задаргаа (мэдээлэл) — нийлбэрт дахин орохгүй. Одоогоор зөвхөн
+   * худалдан авалт: үнэртэн / нэмэлт бараа / сав.
+   */
+  parts?: { label: string; amount: number }[];
 }
 
 /** Ашгийн задаргаа — дээрээс доош нэмэхэд `total` мөр бүр гарна. */
@@ -166,7 +171,18 @@ export function financeLines(f: ReportFinance): FinanceLine[] {
     { label: "Цэвэр борлуулалт", amount: f.netSales, total: true },
     { label: "QPay шимтгэл", amount: -f.qpayFee },
     { label: "Буцаалтаас суутгасан шимтгэл", amount: f.refundFee },
-    { label: "Бараа худалдан авалт", amount: -f.purchases },
+    {
+      label: "Бараа худалдан авалт",
+      amount: -f.purchases,
+      // Нэмэлт бараа, сав авсан мужид л задаргаа — эс бөгөөс бүгд үнэртэн.
+      ...(f.extrasPurchases + f.vialPurchases > 0 && {
+        parts: [
+          { label: "Үнэртэн (эх сав, нөхөлт)", amount: -f.perfumePurchases },
+          { label: "Нэмэлт бараа", amount: -f.extrasPurchases },
+          { label: "Сав", amount: -f.vialPurchases },
+        ].filter((p) => p.amount !== 0),
+      }),
+    },
     { label: "Ашиг", amount: f.profit, total: true },
   ];
 }
@@ -197,4 +213,46 @@ export interface ReportVial {
   /** Одоогийнх; null = тоолж эхлээгүй. */
   onHand: number | null;
   reserved: number;
+  /** Чөлөөт тоо энэ хэмжээнд хүрвэл «Бага». */
+  lowThreshold: number;
+  isActive: boolean;
+}
+
+export type VialStockState = "uncounted" | "out" | "low" | "ok";
+
+/** Захиалгад түгжигдээгүй, зарж болох ширхэг. Тоолоогүй бол null. */
+export function vialAvailable(v: Pick<ReportVial, "onHand" | "reserved">) {
+  return v.onHand == null ? null : Math.max(v.onHand - v.reserved, 0);
+}
+
+export function vialStockState(
+  v: Pick<ReportVial, "onHand" | "reserved" | "lowThreshold">,
+): VialStockState {
+  const available = vialAvailable(v);
+  if (available == null) return "uncounted";
+  if (available <= 0) return "out";
+  if (available <= v.lowThreshold) return "low";
+  return "ok";
+}
+
+/** Мужид хүргэгдсэн нийт хэрэглээ (үнэртэнтэй + бэлгийн дээж + дангаар). */
+export function vialUsed(
+  v: Pick<ReportVial, "usedPerfume" | "usedGift" | "soldStandalone">,
+): number {
+  return v.usedPerfume + v.usedGift + v.soldStandalone;
+}
+
+/**
+ * Одоогийн чөлөөт нөөц мужийн дундаж хэрэглээгээр хэдэн хоног хүрэх вэ.
+ * Хэрэглээгүй, эсвэл мужийн урт мэдэгдэхгүй (Бүх хугацаа) бол null.
+ */
+export function daysOfCover(
+  available: number | null,
+  used: number,
+  rangeDays: number | null,
+): number | null {
+  if (available == null || !rangeDays || rangeDays <= 0 || used <= 0) {
+    return null;
+  }
+  return Math.floor(available / (used / rangeDays));
 }

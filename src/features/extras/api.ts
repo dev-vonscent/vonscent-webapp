@@ -11,8 +11,9 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { callRpc } from "@/lib/supabase/rpc";
 import { vialName } from "@/lib/vials";
 import { bottleKind } from "./lib/bottle-kind";
-import { BOTTLE_TABS, type BottleFacets } from "./lib/sections";
+import { BOTTLE_ORDER, type BottleFacets } from "./lib/sections";
 import type { ShopExtraCard, ShopExtraDetail } from "./types";
+import { scentFromJson } from "./lib/scent";
 
 /**
  * Дэлгүүрийн нэмэлт бараа (extras-shop-plan §9). Бүх уншилт SQL-ийн
@@ -55,7 +56,7 @@ export interface ShopExtraListItem extends ShopExtraCard {
   updatedAt: string;
 }
 
-/** «Үнэртний шил»-ийн жагсаалтын мөр — эх үнэртний шинжтэй (шүүлтүүрт). */
+/** «Бүтэн шил»-ийн жагсаалтын мөр — эх үнэртний шинжтэй (шүүлтүүрт). */
 export interface BottleListItem extends ShopExtraListItem {
   facets: BottleFacets | null;
 }
@@ -166,6 +167,10 @@ interface DetailRow {
   description: string;
   product_slug: string | null;
   product_id: string | null;
+  /** 0227 — өмнөх RPC-д байхгүй (migration-аас өмнөх сан). */
+  condition?: { cap_missing: boolean; scratched: boolean; boxed: boolean };
+  /** 0230 — каталогт байхгүй бүтэн үнэртэн; өмнөх санд байхгүй. */
+  scent?: unknown;
   perfume: {
     slug: string | null;
     name: string;
@@ -182,7 +187,8 @@ interface DetailRow {
     available: number | null;
     vial_style: VialStyle | null;
     vial_ml: number | null;
-    batch_code: string | null;
+    /** 0227-оос өмнөх сан л буцаана — batch code дэлгүүрт харагдахгүй. */
+    batch_code?: string | null;
     size_note: string | null;
     image_url: string | null;
   }[];
@@ -226,10 +232,12 @@ export const getShopExtra = cache(async function getShopExtra(
       label:
         v.vial_ml != null
           ? vialName({ style: v.vial_style, ml: v.vial_ml })
-          : v.label,
+          : // Шилний нэр нь batch code байсан (0227-оос өмнөх сан) — хасна.
+            v.batch_code && v.label === v.batch_code
+            ? ""
+            : v.label,
       price: v.price,
       available: v.available,
-      batchCode: v.batch_code,
       sizeNote: v.size_note,
       imageUrl: v.image_url,
       vialStyle: v.vial_style,
@@ -237,6 +245,11 @@ export const getShopExtra = cache(async function getShopExtra(
     })),
     productSlug: data.product_slug,
     productId: data.product_id,
+    condition: {
+      capMissing: data.condition?.cap_missing === true,
+      scratched: data.condition?.scratched === true,
+      boxed: data.condition?.boxed === true,
+    },
     perfume: data.perfume
       ? {
           slug: data.perfume.slug,
@@ -248,6 +261,7 @@ export const getShopExtra = cache(async function getShopExtra(
           notesBase: data.perfume.notes_base,
         }
       : null,
+    scent: data.perfume ? null : scentFromJson(data.scent),
     updatedAt: data.card.updated_at,
   };
 });
@@ -326,7 +340,7 @@ export async function getBottlesFor(
   if (error) throw new Error(`extras_bottles_for failed: ${error.message}`);
   const ids = new Set(data ?? []);
   const order = (e: ShopExtraListItem) =>
-    BOTTLE_TABS.indexOf(bottleKind(e.categorySlug, e.mode) ?? "empty");
+    BOTTLE_ORDER.indexOf(bottleKind(e.categorySlug, e.mode) ?? "empty");
   return all
     .filter((e) => ids.has(e.id))
     .sort(

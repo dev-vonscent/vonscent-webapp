@@ -1,11 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { PackagePlus, Plus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { PackagePlus, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useConfirm } from "@/components/shared/confirm-dialog";
+import { adminFetch } from "@/features/admin/lib/mutate";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { AdminExtraVariant } from "../../types";
 import { newKey, type DraftVariant } from "./extra-draft";
@@ -18,11 +22,12 @@ import { ExtraStockDialog } from "./extra-stock-dialog";
 
 /**
  * Хувилбарын хэлбэр ангиллаас (plan §18.4):
- *   batch — хоосон/бүтэн шил: хувилбар бүр нэг batch code (нэр = code);
+ *   bottle — хоосон/бүтэн шил: ганц мөр, нэргүй (batch code хасагдсан,
+ *            0227) — үнэ, үлдэгдэл л;
  *   gift  — гоёмсог бэлгийн сав: чөлөөт нэр, хэмжээ, өөрийн зураг;
  *   plain — шприц г.м.: нэр, үнэ, өөрийн зураг (5ml / 10ml / 20ml).
  */
-export type LocalVariantKind = "batch" | "gift" | "plain";
+export type LocalVariantKind = "bottle" | "gift" | "plain";
 
 /**
  * Энгийн барааны хувилбар: «Нэр · Үнэ (₮) · Үлдэгдэл · Зарна» хүснэгт (plan §7.2).
@@ -58,43 +63,82 @@ export function ExtraLocalVariants({
   );
   const update = (i: number, patch: Partial<DraftVariant>) =>
     onChange(variants.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+  const router = useRouter();
+  const [confirm, confirmDialog] = useConfirm();
+  const [removing, setRemoving] = React.useState<string | null>(null);
 
-  const nameLabel = kind === "batch" ? "Batch code" : "Нэр";
+  /**
+   * Хадгалсан хувилбарыг хасах (0229) — шууд серверт. Түүхгүй бол бүрмөсөн
+   * устна; захиалга/худалдан авалттай бол тайланд үлдэж, маягт, дэлгүүрээс
+   * алга болно.
+   */
+  async function remove(i: number) {
+    const v = variants[i]!;
+    const stock = v.id ? saved.get(v.id) : undefined;
+    if (!v.id) return;
+    const ok = await confirm({
+      title: `«${v.label || "Хувилбар"}»-ыг хасах уу?`,
+      description:
+        stock && (stock.onHand ?? 0) > 0
+          ? `Үлдэгдэл ${stock.onHand} ширхэг нөөцөөс хасагдана. Захиалга, худалдан авалтын түүх тайланд хэвээр үлдэнэ.`
+          : "Маягт, дэлгүүрээс алга болно. Захиалга, худалдан авалтын түүх тайланд хэвээр үлдэнэ.",
+      confirmLabel: "Хасах",
+      destructive: true,
+    });
+    if (!ok) return;
+    setRemoving(v.id);
+    const res = await adminFetch<{ deleted: boolean }>(
+      `/api/admin/extras/variants/${v.id}`,
+      { method: "DELETE" },
+    );
+    setRemoving(null);
+    if (!res.ok) {
+      toast.error(res.error, "Хувилбар хасаж чадсангүй");
+      return;
+    }
+    onChange(variants.filter((_, j) => j !== i));
+    toast.success("Хувилбар хасагдлаа");
+    router.refresh();
+  }
+
+  const nameLabel = "Нэр";
+  // Шил: нэрийн багана, зураг, «нэмэх» байхгүй — нэг бараа = нэг шил.
+  const bottle = kind === "bottle";
   // Десктопд нэг толгой мөр, мөр бүрт шошгогүй; утсан дээр мөр бүр карт,
-  // шошго талбар бүрийн дээр (sm:sr-only).
-  // Хувилбар бүр өөрийн зурагтай (batch-аас бусад) — мөрийн эхэнд жижиг
+  // шошго талбар бүрийн дээр (@2xl:sr-only).
+  // Хувилбар бүр өөрийн зурагтай (шилнээс бусад) — мөрийн эхэнд жижиг
   // tile. Бэлгийн саванд хоёр мөр (нэр + хэмжээ) эзэлнэ.
   const gift = kind === "gift";
-  const imaged = kind !== "batch";
+  const imaged = !bottle;
   const cols = imaged
-    ? "sm:grid-cols-[5rem_minmax(0,1fr)_8rem_14.5rem_4rem]"
-    : "sm:grid-cols-[minmax(0,1fr)_8rem_14.5rem_4rem]";
+    ? "@2xl:grid-cols-[5rem_minmax(0,1fr)_7rem_15rem_5.5rem]"
+    : "@2xl:grid-cols-[10rem_minmax(0,1fr)_5.5rem]";
 
   return (
-    <div className="space-y-3">
+    // Багана нь картын өргөнөөс (container query) — viewport-оор бол
+    // 1024–1280px-д хажуугийн самбартай үед хүснэгт картаас халидаг байв.
+    <div className="@container space-y-3">
       {imaged && (
         <p className="text-muted-foreground text-xs">
-          Хувилбарын зураг — тухайн хувилбар дангаараа (Ж: 5ml шприц, жижиг
-          хайрцаг). Хэрэглэгч сонгоход галерей энэ зураг руу шилжинэ. Бүгд хамт
-          орсон зургийг дээрх «Зураг»-ийн эхэнд тавибал картад гарна. Заавал
-          биш.
+          Хувилбарын зураг заавал биш — хэрэглэгч тэр хувилбарыг сонгоход
+          галерей түүн рүү шилжинэ.
         </p>
       )}
-      <div className="border-border overflow-hidden rounded-lg sm:border">
+      <div className="border-border overflow-hidden rounded-lg @2xl:border">
         <div
           aria-hidden
           className={cn(
-            "bg-muted/40 text-muted-foreground hidden gap-3 px-3 py-2 text-xs font-medium sm:grid",
+            "bg-muted/40 text-muted-foreground hidden gap-3 px-3 py-2 text-xs font-medium @2xl:grid",
             cols,
           )}
         >
           {imaged && <span>Зураг</span>}
-          <span>{nameLabel}</span>
+          {!bottle && <span>{nameLabel}</span>}
           <span>Зарах үнэ (₮)</span>
           <span>Үлдэгдэл</span>
           <span className="text-center">Зарна</span>
         </div>
-        <ul className="space-y-3 sm:space-y-0 sm:divide-y">
+        <ul className="space-y-3 @2xl:space-y-0 @2xl:divide-y">
           {variants.map((v, i) => {
             const stock = v.id ? saved.get(v.id) : undefined;
             const labelErr = errors[`variants.${i}.label`];
@@ -103,14 +147,11 @@ export function ExtraLocalVariants({
               <li
                 key={v.key}
                 className={cn(
-                  "border-border grid gap-3 rounded-lg border p-3 sm:items-start sm:rounded-none sm:border-0",
+                  "border-border grid gap-3 rounded-lg border p-3 @2xl:items-start @2xl:rounded-none @2xl:border-0",
                   // Бэлгийн сав утсан дээр: зураг зүүн талд, нэр ба үнэ
                   // хажууд нь доошоо; хэмжээ доор бүтэн өргөнөөр.
-                  imaged
-                    ? "grid-cols-[5rem_minmax(0,1fr)]"
-                    : "grid-cols-[minmax(0,1fr)_7rem]",
+                  imaged ? "grid-cols-[5rem_minmax(0,1fr)]" : "grid-cols-2",
                   cols,
-                  !v.isActive && "opacity-60",
                 )}
               >
                 {imaged && (
@@ -118,8 +159,8 @@ export function ExtraLocalVariants({
                   // нэр + хэмжээ, бусдад ганц мөр — tile нь өндрийг дүүргэнэ.
                   <div
                     className={cn(
-                      "row-span-2 self-stretch sm:col-start-1 sm:row-start-1",
-                      gift ? "sm:row-span-2" : "sm:row-span-1 sm:min-h-20",
+                      "row-span-2 self-stretch @2xl:col-start-1 @2xl:row-start-1",
+                      gift ? "@2xl:row-span-2" : "@2xl:row-span-1 @2xl:min-h-20",
                     )}
                   >
                     <span className="sr-only">Хувилбарын зураг</span>
@@ -133,50 +174,42 @@ export function ExtraLocalVariants({
                     />
                   </div>
                 )}
-                <div
-                  className={cn(
-                    "space-y-1.5",
-                    imaged && "sm:col-start-2 sm:row-start-1",
-                  )}
-                >
-                  <Label htmlFor={`${v.key}-label`} className="sm:sr-only">
-                    {nameLabel}
-                  </Label>
-                  <Input
-                    id={`${v.key}-label`}
-                    value={v.label}
-                    maxLength={60}
-                    placeholder={
-                      kind === "batch"
-                        ? "Ж: A1234"
-                        : kind === "gift"
+                {!bottle && (
+                  <div
+                    className={cn(
+                      "space-y-1.5",
+                      imaged && "@2xl:col-start-2 @2xl:row-start-1",
+                    )}
+                  >
+                    <Label htmlFor={`${v.key}-label`} className="@2xl:sr-only">
+                      {nameLabel}
+                    </Label>
+                    <Input
+                      id={`${v.key}-label`}
+                      value={v.label}
+                      maxLength={60}
+                      placeholder={
+                        kind === "gift"
                           ? "Ж: Жижиг хайрцаг"
                           : variants.length > 1
                             ? "Ж: 5ml"
                             : "Заавал биш"
-                    }
-                    aria-invalid={Boolean(labelErr)}
-                    onChange={(e) =>
-                      update(
-                        i,
-                        // Batch code нь хувилбарын нэр ч — ижил code давхардахгүй.
-                        kind === "batch"
-                          ? { label: e.target.value, batchCode: e.target.value }
-                          : { label: e.target.value },
-                      )
-                    }
-                  />
-                  {labelErr && (
-                    <p className="text-destructive text-xs">{labelErr}</p>
-                  )}
-                </div>
+                      }
+                      aria-invalid={Boolean(labelErr)}
+                      onChange={(e) => update(i, { label: e.target.value })}
+                    />
+                    {labelErr && (
+                      <p className="text-destructive text-xs">{labelErr}</p>
+                    )}
+                  </div>
+                )}
                 <div
                   className={cn(
                     "space-y-1.5",
-                    imaged && "sm:col-start-3 sm:row-start-1",
+                    imaged && "@2xl:col-start-3 @2xl:row-start-1",
                   )}
                 >
-                  <Label htmlFor={`${v.key}-price`} className="sm:sr-only">
+                  <Label htmlFor={`${v.key}-price`} className="@2xl:sr-only">
                     Зарах үнэ (₮)
                   </Label>
                   <Input
@@ -194,7 +227,7 @@ export function ExtraLocalVariants({
                 </div>
                 {gift && (
                   // Утсан дээр зураг/нэр/үнийн доор; десктопд нэр, үнийн доор.
-                  <div className="col-span-2 space-y-1.5 sm:col-span-3 sm:col-start-2 sm:row-start-2">
+                  <div className="col-span-2 space-y-1.5 @2xl:col-span-3 @2xl:col-start-2 @2xl:row-start-2">
                     <Label htmlFor={`${v.key}-size`} className="text-xs">
                       Хэмжээ, тохирох сав
                     </Label>
@@ -209,11 +242,11 @@ export function ExtraLocalVariants({
                 )}
                 <div
                   className={cn(
-                    "col-span-2 space-y-1.5 sm:col-span-1",
-                    imaged && "sm:col-start-4 sm:row-start-1",
+                    "col-span-2 space-y-1.5 @2xl:col-span-1",
+                    imaged && "@2xl:col-start-4 @2xl:row-start-1",
                   )}
                 >
-                  <span className="text-sm font-medium sm:sr-only">
+                  <span className="text-sm font-medium @2xl:sr-only">
                     Үлдэгдэл
                   </span>
                   {stock ? (
@@ -221,6 +254,13 @@ export function ExtraLocalVariants({
                       <span className="min-w-0 flex-1 text-sm whitespace-nowrap tabular-nums">
                         <span className="font-medium">{stock.onHand ?? 0}</span>{" "}
                         ширхэг
+                        {!v.isActive && (
+                          // Идэвхгүй мөрийг бүдгэрүүлэхийн оронд үгээр —
+                          // opacity нь талбарыг засагдахгүй мэт харагдуулдаг.
+                          <span className="text-muted-foreground block text-xs whitespace-normal">
+                            Дэлгүүрт зарахгүй
+                          </span>
+                        )}
                         {stock.reserved > 0 && (
                           <span className="text-muted-foreground block text-xs">
                             {stock.reserved} нь захиалгад
@@ -245,22 +285,41 @@ export function ExtraLocalVariants({
                 </div>
                 <div
                   className={cn(
-                    "col-span-2 flex min-h-10 items-center sm:col-span-1 sm:justify-center",
-                    imaged && "sm:col-start-5 sm:row-start-1",
+                    "col-span-2 flex min-h-10 items-center gap-1 @2xl:col-span-1 @2xl:justify-center",
+                    imaged && "@2xl:col-start-5 @2xl:row-start-1",
+                    // Шинэ шилний мөрөнд энд юу ч байхгүй — утсан дээр хоосон
+                    // зай үлддэг байв.
+                    bottle && !v.id && "@max-2xl:hidden",
                   )}
                 >
                   {v.id ? (
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={v.isActive}
-                        onCheckedChange={(c) =>
-                          update(i, { isActive: c === true })
-                        }
-                        aria-label="Дэлгүүрт зарна"
-                      />
-                      <span className="sm:sr-only">Дэлгүүрт зарна</span>
-                    </label>
-                  ) : (
+                    <>
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={v.isActive}
+                          onCheckedChange={(c) =>
+                            update(i, { isActive: c === true })
+                          }
+                          aria-label="Дэлгүүрт зарна"
+                        />
+                        <span className="@2xl:sr-only">Дэлгүүрт зарна</span>
+                      </label>
+                      {!bottle && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={removing != null || variants.length === 1}
+                          onClick={() => void remove(i)}
+                          aria-label={`${v.label || "Хувилбар"} — хасах`}
+                          className="text-muted-foreground hover:text-destructive ml-auto @2xl:ml-0 @2xl:size-9 @2xl:p-0"
+                        >
+                          <Trash2 className="size-4" />
+                          <span className="@2xl:sr-only">Хасах</span>
+                        </Button>
+                      )}
+                    </>
+                  ) : bottle ? null : (
                     // Утсан дээр ганц ✕ мөр эзэлж утгагүй харагддаг байв —
                     // «Хасах» гэж бичсэн товч, баруун талд.
                     <Button
@@ -272,10 +331,10 @@ export function ExtraLocalVariants({
                         onChange(variants.filter((_, j) => j !== i))
                       }
                       aria-label="Хувилбар хасах"
-                      className="text-muted-foreground max-sm:ml-auto sm:size-9 sm:p-0"
+                      className="text-muted-foreground @max-2xl:ml-auto @2xl:size-9 @2xl:p-0"
                     >
                       <X className="size-4" />
-                      <span className="sm:sr-only">Хасах</span>
+                      <span className="@2xl:sr-only">Хасах</span>
                     </Button>
                   )}
                 </div>
@@ -293,28 +352,29 @@ export function ExtraLocalVariants({
           })}
         </ul>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() =>
-          onChange([
-            ...variants,
-            {
-              key: newKey(),
-              label: "",
-              price: "",
-              isActive: true,
-              sort: variants.length,
-              batchCode: "",
-              sizeNote: "",
-              imageUrl: "",
-            },
-          ])
-        }
-      >
-        <Plus className="size-4" />{" "}
-        {kind === "batch" ? "Batch code нэмэх" : "Хувилбар нэмэх"}
-      </Button>
+      {!bottle && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            onChange([
+              ...variants,
+              {
+                key: newKey(),
+                label: "",
+                price: "",
+                isActive: true,
+                sort: variants.length,
+                sizeNote: "",
+                imageUrl: "",
+              },
+            ])
+          }
+        >
+          <Plus className="size-4" /> Хувилбар нэмэх
+        </Button>
+      )}
+      {confirmDialog}
       {stockFor && (
         <ExtraStockDialog
           open
@@ -374,7 +434,7 @@ function InitialStock({
             : " — хадгалахад худалдан авалт болж тайланд орно. Хоосон орхивол дараа «Нөөц нөхөх»-өөр нэмнэ."}
         </span>
       </p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[7rem_9rem_minmax(0,12rem)_1fr] sm:items-start">
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-[7rem_9rem_minmax(0,12rem)_1fr] @2xl:items-start">
         <div className="space-y-1.5">
           <Label htmlFor={`${v.key}-iq`} className="text-xs">
             Ширхэг
@@ -415,7 +475,7 @@ function InitialStock({
               />
               {costErr && <p className="text-destructive text-xs">{costErr}</p>}
             </div>
-            <div className="col-span-2 space-y-1.5 sm:col-span-1">
+            <div className="col-span-2 space-y-1.5 @2xl:col-span-1">
               <span className="text-xs font-medium">Авсан өдөр</span>
               <DatePicker
                 value={v.initialPurchasedOn || ubToday()}
@@ -426,7 +486,7 @@ function InitialStock({
               />
               {dayErr && <p className="text-destructive text-xs">{dayErr}</p>}
             </div>
-            <p className="text-muted-foreground col-span-2 self-center text-xs tabular-nums sm:col-span-1 sm:pt-6">
+            <p className="text-muted-foreground col-span-2 self-center text-xs tabular-nums @2xl:col-span-1 @2xl:pt-6">
               Нийт: {total == null ? "—" : formatPrice(total)}
             </p>
           </>

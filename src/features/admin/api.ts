@@ -64,6 +64,7 @@ import {
   type BottleLockState,
 } from "@/features/products/bottle-stock";
 import { collectionIdsOf } from "@/lib/orders/order-lines";
+import { ubStartOfDay, ubStartOfMonth } from "@/lib/time";
 import { getBaseCollections } from "@/features/collections/api";
 import { grandPrizeState } from "@/features/lucky-wheel/prize-state";
 import type { GrandPrizeState, MissTip } from "@/features/lucky-wheel/types";
@@ -82,9 +83,12 @@ interface RevenueWindows {
 }
 
 export interface DashboardData {
+  /** УБ-ын өнөөдрийн 00:00-оос хойш. */
   salesToday: number;
-  sales7d: number;
-  sales30d: number;
+  /** УБ-ын энэ сарын 1-ний 00:00-оос хойш. */
+  salesMonth: number;
+  /** Бүх цаг үеийн. */
+  salesTotal: number;
   statusCounts: Record<OrderStatus, number>;
   recentOrders: OrderRow[];
   /** Product ids ranked by paid sales volume (best first). */
@@ -103,10 +107,8 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   const supabase = await createClient();
   if (!supabase) return null;
 
-  const now = Date.now();
-  const startToday = new Date();
-  startToday.setHours(0, 0, 0, 0);
-  const since30d = new Date(now - 30 * 864e5).toISOString();
+  // Хил нь УБ-ын хуанлиар (сервер UTC-д ажилладаг тул host-ын цаг биш).
+  const now = new Date();
 
   // Previously this was one `select("*").limit(500)` and everything below was
   // computed from that slice — so past 500 lifetime orders the revenue figures
@@ -116,9 +118,10 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   const [{ data: revenue }, { data: recent }, ...statusResults] =
     await Promise.all([
       callRpc<RevenueWindows[]>(supabase, "admin_revenue_windows", {
-        p_today: startToday.toISOString(),
-        p_7d: new Date(now - 7 * 864e5).toISOString(),
-        p_30d: since30d,
+        // RPC-ийн гурван хил нь чөлөөтэй: өнөөдөр / энэ сар / бүх цаг үе.
+        p_today: ubStartOfDay(now).toISOString(),
+        p_7d: ubStartOfMonth(now).toISOString(),
+        p_30d: new Date(0).toISOString(),
       }),
       supabase
         .from("orders")
@@ -143,7 +146,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     ORDER_STATUSES.map((s, i) => [s, statusResults[i]?.count ?? 0]),
   ) as Record<OrderStatus, number>;
 
-  const hasPaidSales = windows.sales_30d > 0;
+  const hasPaidSales = windows.sales_30d > 0; // sales_30d = бүх цаг үе
 
   // Top sellers by actual paid volume — the same top_seller_products RPC the
   // storefront uses (audit R4: it excludes free gift lines and aggregates in
@@ -163,8 +166,8 @@ export async function getDashboardData(): Promise<DashboardData | null> {
 
   return {
     salesToday: windows.sales_today,
-    sales7d: windows.sales_7d,
-    sales30d: windows.sales_30d,
+    salesMonth: windows.sales_7d,
+    salesTotal: windows.sales_30d,
     statusCounts,
     recentOrders: (recent as OrderRow[] | null) ?? [],
     topSellerIds,
@@ -1455,6 +1458,7 @@ export async function getReportData(
     { data: statuses },
     { data: extraRows },
     { data: vialRows },
+    { data: vialSettings },
   ] = await Promise.all([
     callRpc<FinanceRow[]>(supabase, "admin_report_finance", {
       p_from,
@@ -1509,7 +1513,18 @@ export async function getReportData(
           }[]
         >(supabase, "admin_report_vials", { p_from, p_to })
       : Promise.resolve({ data: null }),
+    // «Бага» босго ба идэвх нь RPC-д байхгүй — савны хүснэгтээс шууд.
+    opts.vials
+      ? supabase.from("vials").select("id, low_threshold, is_active")
+      : Promise.resolve({ data: null }),
   ]);
+  const vialSetting = new Map(
+    (
+      (vialSettings as
+        | { id: string; low_threshold: number; is_active: boolean }[]
+        | null) ?? []
+    ).map((v) => [v.id, v]),
+  );
 
   const t = totals?.[0];
   if (!t) {
@@ -1550,6 +1565,8 @@ export async function getReportData(
       soldStandalone: Number(r.sold_standalone),
       onHand: r.on_hand,
       reserved: r.reserved,
+      lowThreshold: vialSetting.get(r.vial_id)?.low_threshold ?? 0,
+      isActive: vialSetting.get(r.vial_id)?.is_active ?? true,
     })),
   };
 }
