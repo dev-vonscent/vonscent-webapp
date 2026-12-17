@@ -190,6 +190,7 @@ export async function getSidebarBadges(): Promise<SidebarBadges> {
     supabase
       .from("orders")
       .select("id", { count: "exact", head: true })
+      .eq("order_type", "goods")
       .eq("status", "pending"),
     supabase
       .from("inventory")
