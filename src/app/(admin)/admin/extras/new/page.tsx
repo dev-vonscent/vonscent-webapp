@@ -13,6 +13,12 @@ import {
   MODE_TITLE,
 } from "@/features/extras/components/admin/extra-category-tiles";
 import { ExtraForm } from "@/features/extras/components/admin/extra-form";
+import { SealedSourcePicker } from "@/features/extras/components/admin/sealed-source-picker";
+import {
+  getActiveBrands,
+  getActiveConcentrations,
+  getScentFamilies,
+} from "@/features/taxonomy/api";
 import { BOTTLE_KIND, bottleKind } from "@/features/extras/lib/bottle-kind";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +33,23 @@ export const metadata = { title: "Нэмэлт бараа нэмэх" };
 export default async function NewExtraPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cat?: string; mode?: string; from?: string }>;
+  searchParams: Promise<{
+    cat?: string;
+    mode?: string;
+    from?: string;
+    group?: string;
+    source?: string;
+  }>;
 }) {
   if (!(await isFeatureEnabled("extras_shop"))) notFound();
-  const { cat, mode: modeParam, from } = await searchParams;
+  const {
+    cat,
+    mode: modeParam,
+    from,
+    group,
+    source: sourceParam,
+  } = await searchParams;
+  const accessoriesOnly = group === "accessory";
   // «Дахин нийтлэх»: зөвхөн зарагдсан үлдэгдэлтэй шилээс (plan §18.4).
   const source =
     from && /^[0-9a-f-]{36}$/i.test(from) ? await getAdminExtra(from) : null;
@@ -51,6 +70,21 @@ export default async function NewExtraPage({
   // Грамын сав нь савны тоон нөөцтэй л утгатай (plan §7.2).
   const blocked = mode === "shared_vial" && !vialsOn;
   const kind = category && mode ? bottleKind(category.slug, mode) : null;
+  // Бүтэн үнэртэн: эхлээд «каталогт байгаа / байхгүй» (0230).
+  const sealedSource =
+    sourceParam === "catalog" || sourceParam === "custom"
+      ? sourceParam
+      : undefined;
+  const pickSource =
+    kind === "sealed" && !sealedSource && !relistFrom && !blocked;
+  const [brands, concentrations, families] =
+    kind === "sealed" && sealedSource === "custom"
+      ? await Promise.all([
+          getActiveBrands(),
+          getActiveConcentrations(),
+          getScentFamilies(),
+        ])
+      : [[], [], []];
 
   return (
     <div className="space-y-6">
@@ -60,13 +94,25 @@ export default async function NewExtraPage({
       >
         <ArrowLeft className="size-4" /> Нэмэлт бараа
       </Link>
-      {!category || !mode || blocked ? (
+      {pickSource ? (
+        <>
+          <PageHeader title="Бүтэн үнэртэн нэмэх" />
+          <SealedSourcePicker />
+        </>
+      ) : !category || !mode || blocked ? (
         <>
           <PageHeader
-            title="Ямар бараа нэмэх вэ?"
-            description="Ангиллаа сонгоход тухайн барааны маягт нээгдэнэ."
+            title={
+              accessoriesOnly
+                ? "Ямар дагалдах хэрэгсэл нэмэх вэ?"
+                : "Ямар бараа нэмэх вэ?"
+            }
           />
-          <ExtraCategoryTiles categories={categories} vialsOn={vialsOn} />
+          <ExtraCategoryTiles
+            categories={categories}
+            vialsOn={vialsOn}
+            accessoriesOnly={accessoriesOnly}
+          />
         </>
       ) : (
         <>
@@ -77,14 +123,30 @@ export default async function NewExtraPage({
                 : `${kind ? BOTTLE_KIND[kind].title : category.modes.length > 1 ? MODE_TITLE[mode] : category.name} нэмэх`
             }
             description={
-              relistFrom
-                ? "Өмнөх шилний мэдээллийг хуулсан. Үлдсэн хэмжээ, үнээ шинээр бичнэ үү — хадгалахад хуучин шил архивлагдана."
-                : undefined
+              relistFrom ? (
+                "Өмнөх шилний мэдээллийг хуулсан. Үлдсэн хэмжээ, үнээ шинээр бичнэ үү — хадгалахад хуучин шил архивлагдана."
+              ) : sealedSource ? (
+                <>
+                  {sealedSource === "catalog"
+                    ? "Каталогт байгаа үнэртэн."
+                    : "Каталогт байхгүй үнэртэн."}{" "}
+                  <Link
+                    href="/admin/extras/new?cat=bottled&mode=local_quantity"
+                    className="text-foreground underline underline-offset-4"
+                  >
+                    Солих
+                  </Link>
+                </>
+              ) : undefined
             }
           />
           <ExtraForm
             category={category}
             mode={mode}
+            source={sealedSource}
+            brands={brands}
+            concentrations={concentrations}
+            families={families}
             extra={null}
             relistFrom={relistFrom}
             vials={mode === "shared_vial" ? await getVialOptions() : []}

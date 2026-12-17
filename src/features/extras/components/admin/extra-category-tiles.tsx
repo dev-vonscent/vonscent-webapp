@@ -33,9 +33,12 @@ interface Tile {
 export function ExtraCategoryTiles({
   categories,
   vialsOn,
+  accessoriesOnly = false,
 }: {
   categories: ExtraCategory[];
   vialsOn: boolean;
+  /** «Дагалдах хэрэгсэл» табаас ирсэн — үнэртний шилгүй. */
+  accessoriesOnly?: boolean;
 }) {
   const tiles: Tile[] = categories.flatMap((c) =>
     c.modes.map((m) => ({
@@ -56,7 +59,7 @@ export function ExtraCategoryTiles({
 
   return (
     <div className="space-y-8">
-      {bottles.length > 0 && (
+      {bottles.length > 0 && !accessoriesOnly && (
         <section className="space-y-3">
           <h2 className="text-muted-foreground text-xs font-medium tracking-[0.15em] uppercase">
             Үнэртний шил
@@ -71,9 +74,11 @@ export function ExtraCategoryTiles({
         </section>
       )}
       <section className="space-y-3">
-        <h2 className="text-muted-foreground text-xs font-medium tracking-[0.15em] uppercase">
-          Бусад
-        </h2>
+        {!accessoriesOnly && (
+          <h2 className="text-muted-foreground text-xs font-medium tracking-[0.15em] uppercase">
+            Дагалдах хэрэгсэл
+          </h2>
+        )}
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {others.map((t) => (
             <li key={`${t.category.id}:${t.mode}`}>
@@ -130,7 +135,7 @@ function OtherTile({
   const body = (
     <>
       <Icon className="text-muted-foreground size-6" aria-hidden />
-      <span className="font-medium">
+      <span className="mt-1 font-medium">
         {c.name}
         {multi && (
           <span className="text-muted-foreground block text-sm font-normal">
@@ -138,12 +143,14 @@ function OtherTile({
           </span>
         )}
       </span>
-      <span className="text-muted-foreground text-xs">
+      <span className="text-muted-foreground mt-auto pt-2 text-xs">
         {disabled ? "Савны тоон нөөц нээгдсэний дараа" : HINT[mode]}
       </span>
     </>
   );
-  const cls = cn(TILE, "min-h-32 flex-col items-start justify-between gap-2");
+  // Гарчиг дүрсний доор тогтмол байрлалд, тайлбар доод талд — урт
+  // тайлбартай tile-ийн гарчиг бусдаасаа доош унадаг байв.
+  const cls = cn(TILE, "min-h-32 flex-col items-start gap-2");
   return disabled ? (
     <div className={cn(cls, "opacity-60")} aria-disabled>
       {body}

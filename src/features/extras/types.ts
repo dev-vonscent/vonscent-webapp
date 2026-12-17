@@ -5,6 +5,7 @@ import type {
   VialStyle,
 } from "@/db/types";
 import type { BottleCondition } from "./lib/condition";
+import type { ExtraScent } from "./lib/scent";
 
 /**
  * Нэмэлт бараа (extras-shop-plan §4, §18). Нөөцийн горим нь барааны
@@ -109,6 +110,8 @@ export interface AdminExtra {
    * шилнийх `leftover`-т.
    */
   perfume: { id: string; name: string; brand: string } | null;
+  /** Каталогт байхгүй бүтэн үнэртний брэнд, мэдээлэл, нот (0230). */
+  scent: ExtraScent | null;
   /** Идэвхтэй хувилбаруудын хамгийн бага үнэ. */
   fromPrice: number | null;
   readiness: ExtraReadinessCode[];
@@ -183,6 +186,8 @@ export interface ShopExtraDetail {
   productId: string | null;
   /** Эх үнэртэн (0159) — тайлбар, ноот, хуудасны холбоос. */
   perfume: ShopExtraPerfume | null;
+  /** Каталогт байхгүй бүтэн үнэртний мэдээлэл, нот (0230). */
+  scent: ExtraScent | null;
   /** Хоосон шилний нөхцөл (0227). Хэвийн / мэдэгдэхгүй бол бүгд false. */
   condition: BottleCondition;
   updatedAt: string;

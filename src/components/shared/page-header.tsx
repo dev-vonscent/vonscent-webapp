@@ -15,6 +15,7 @@ import { InfoTip } from "@/components/shared/info-tip";
 export function PageHeader({
   title,
   count,
+  badge,
   description,
   tip,
   actions,
@@ -25,6 +26,8 @@ export function PageHeader({
   tip?: React.ReactNode;
   /** Гарчгийн хажуугийн тоолуур (нийт мөрийн тоо г.м.). */
   count?: number;
+  /** Гарчгийн хажуугийн төлөв (ж: «Ноорог») — утсан дээр ч дээд талд. */
+  badge?: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
@@ -39,6 +42,7 @@ export function PageHeader({
           <h1 className="font-serif text-2xl font-semibold">{title}</h1>
           {tip && <InfoTip>{tip}</InfoTip>}
           {count !== undefined && <CountBadge value={count} />}
+          {badge}
         </div>
         {actions && (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>

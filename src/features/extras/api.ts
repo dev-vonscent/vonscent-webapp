@@ -13,6 +13,7 @@ import { vialName } from "@/lib/vials";
 import { bottleKind } from "./lib/bottle-kind";
 import { BOTTLE_ORDER, type BottleFacets } from "./lib/sections";
 import type { ShopExtraCard, ShopExtraDetail } from "./types";
+import { scentFromJson } from "./lib/scent";
 
 /**
  * Дэлгүүрийн нэмэлт бараа (extras-shop-plan §9). Бүх уншилт SQL-ийн
@@ -168,6 +169,8 @@ interface DetailRow {
   product_id: string | null;
   /** 0227 — өмнөх RPC-д байхгүй (migration-аас өмнөх сан). */
   condition?: { cap_missing: boolean; scratched: boolean; boxed: boolean };
+  /** 0230 — каталогт байхгүй бүтэн үнэртэн; өмнөх санд байхгүй. */
+  scent?: unknown;
   perfume: {
     slug: string | null;
     name: string;
@@ -258,6 +261,7 @@ export const getShopExtra = cache(async function getShopExtra(
           notesBase: data.perfume.notes_base,
         }
       : null,
+    scent: data.perfume ? null : scentFromJson(data.scent),
     updatedAt: data.card.updated_at,
   };
 });

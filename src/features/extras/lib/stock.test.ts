@@ -38,6 +38,7 @@ function extra(over: Partial<AdminExtra> = {}): AdminExtra {
     variants: [variant()],
     leftover: null,
     perfume: null,
+    scent: null,
     fromPrice: 15000,
     readiness: [],
     updatedAt: "2026-10-19T00:00:00Z",
@@ -60,7 +61,7 @@ describe("extraStockLabel", () => {
       ],
     });
     expect(extraStockLabel(e)).toEqual({
-      label: "Цөөхөн үлдсэн: 2 ширхэг",
+      label: "Цөөхөн · 2 ширхэг",
       tone: "low",
     });
   });

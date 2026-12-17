@@ -2,6 +2,9 @@ import { ubToday } from "@/lib/time";
 import type { ExtraSaveInput } from "@/lib/validators/extras";
 import type { AdminExtra, ExtraMode } from "../../types";
 import { NORMAL_CONDITION, type BottleCondition } from "../../lib/condition";
+import { bottleKind } from "../../lib/bottle-kind";
+import { splitNotes, type ExtraScent } from "../../lib/scent";
+import { DEFAULT_CONCENTRATION } from "@/lib/constants";
 
 /**
  * Маягтын төлөв. Тоон талбарууд мөр (string) — хоосон талбарыг «0» гэж
@@ -39,8 +42,56 @@ export interface DraftLeftover {
   fullMl: string;
 }
 
+/** Бүтэн үнэртэн: каталогийн үнэртэн эсвэл өөрөө бичсэн (0230). */
+export type SealedSource = "catalog" | "custom";
+
+/** `ExtraScent`-ийн маягтын хэлбэр — нот, он мөрөөр. */
+export interface ScentDraft
+  extends Omit<
+    ExtraScent,
+    "releaseYear" | "notesTop" | "notesHeart" | "notesBase"
+  > {
+  releaseYear: string;
+  notesTop: string;
+  notesHeart: string;
+  notesBase: string;
+}
+
+export function emptyScentDraft(): ScentDraft {
+  return {
+    brand: "",
+    concentration: DEFAULT_CONCENTRATION,
+    gender: "unisex",
+    sillage: "medium",
+    longevity: "",
+    projection: "",
+    originCountry: "",
+    releaseYear: "",
+    scentFamilies: [],
+    seasons: [],
+    notesTop: "",
+    notesHeart: "",
+    notesBase: "",
+  };
+}
+
+function scentDraftOf(s: ExtraScent | null): ScentDraft {
+  if (!s) return emptyScentDraft();
+  return {
+    ...s,
+    releaseYear: s.releaseYear != null ? String(s.releaseYear) : "",
+    notesTop: s.notesTop.join(", "),
+    notesHeart: s.notesHeart.join(", "),
+    notesBase: s.notesBase.join(", "),
+  };
+}
+
 export interface ExtraDraft {
   mode: ExtraMode;
+  /** Зөвхөн бүтэн үнэртэнд; бусад нь null. */
+  source: SealedSource | null;
+  /** Каталогт байхгүй бүтэн үнэртний брэнд, мэдээлэл, нот. */
+  scent: ScentDraft | null;
   name: string;
   description: string;
   images: string[];
@@ -64,9 +115,14 @@ export function newKey() {
   return `new-${seq}`;
 }
 
-export function emptyDraft(mode: ExtraMode): ExtraDraft {
+export function emptyDraft(
+  mode: ExtraMode,
+  source: SealedSource | null = null,
+): ExtraDraft {
   return {
     mode,
+    source,
+    scent: source === "custom" ? emptyScentDraft() : null,
     name: "",
     description: "",
     images: [],
@@ -96,8 +152,17 @@ export function emptyDraft(mode: ExtraMode): ExtraDraft {
 export function draftOf(extra: AdminExtra): ExtraDraft {
   const leftoverVariant =
     extra.mode === "leftover_liquid" ? extra.variants[0] : undefined;
+  // Холбоосгүй хуучин бүтэн шил ч «каталогт байхгүй» — брэндээ бөглөнө.
+  const source: SealedSource | null =
+    bottleKind(extra.categorySlug, extra.mode) === "sealed"
+      ? extra.perfume
+        ? "catalog"
+        : "custom"
+      : null;
   return {
     mode: extra.mode,
+    source,
+    scent: source === "custom" ? scentDraftOf(extra.scent) : null,
     name: extra.name,
     description: extra.description,
     images: extra.images,
@@ -179,7 +244,8 @@ export function toSavePayload(
         mode: "local_quantity",
         ...base,
         bottleMl: d.bottleMl.trim() ? num(d.bottleMl) : null,
-        productId: d.perfume?.id ?? null,
+        productId: d.source === "custom" ? null : (d.perfume?.id ?? null),
+        scent: d.source === "custom" && d.scent ? toScent(d.scent) : null,
         condition: d.condition,
         variants: d.variants.map((v, i) => ({
           id: v.id,
@@ -223,4 +289,14 @@ export function toSavePayload(
         price: num(d.leftoverPrice),
       };
   }
+}
+
+function toScent(d: ScentDraft): ExtraScent {
+  return {
+    ...d,
+    releaseYear: d.releaseYear.trim() ? num(d.releaseYear) : null,
+    notesTop: splitNotes(d.notesTop),
+    notesHeart: splitNotes(d.notesHeart),
+    notesBase: splitNotes(d.notesBase),
+  };
 }

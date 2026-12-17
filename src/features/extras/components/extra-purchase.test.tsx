@@ -51,6 +51,7 @@ function extra(
     productSlug: null,
     productId: null,
     perfume: null,
+    scent: null,
     updatedAt: "2026-12-01T00:00:00Z",
   };
 }
