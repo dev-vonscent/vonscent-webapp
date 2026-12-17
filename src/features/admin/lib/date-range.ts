@@ -308,6 +308,52 @@ export function seriesBucket(
   return days <= DAY_BUCKET_MAX_DAYS ? "day" : "month";
 }
 
+/**
+ * Мужид хэдэн хуанлийн өдөр өнгөрсөн бэ (хоёр захаа оруулаад). Дээд хил нь
+ * өнөөдрөөс хэтэрвэл өнөөдрөөр таслана — «Энэ сар»-ын үлдсэн өдрүүд хараахан
+ * болоогүй. Эхлэлгүй муж (Бүх хугацаа) → null.
+ */
+export function elapsedRangeDays(
+  from: string | undefined,
+  to: string | undefined,
+  today: string,
+): number | null {
+  const a = dateKeyOf(from);
+  if (!a) return null;
+  const rawB = dateKeyOf(to) || today;
+  const b = rawB > today ? today : rawB;
+  if (b < a) return null;
+  return (
+    (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000 +
+    1
+  );
+}
+
+/**
+ * Өдрөөр бүлэглэсэн цувааны хоосон өдрүүдийг 0-ээр нөхнө. SQL зөвхөн
+ * борлуулалттай өдрийг буцаадаг тул график шугам хоосон өдрүүдийг алгасаж,
+ * 7 хоног зарагдаагүйг харуулахын оронд жигд муруй зурдаг байв.
+ * `rows` нь хуучнаас шинэ рүү, `bucket` нь `YYYY-MM-DD`.
+ */
+export function fillDaySeries<T extends { bucket: string }>(
+  rows: T[],
+  from: string | undefined,
+  to: string | undefined,
+  today: string,
+  empty: (bucket: string) => T,
+): T[] {
+  const a = dateKeyOf(from) || rows[0]?.bucket;
+  const rawB = dateKeyOf(to) || today;
+  const b = rawB > today ? today : rawB;
+  if (!a || b < a) return rows;
+  const byDay = new Map(rows.map((r) => [r.bucket, r]));
+  const out: T[] = [];
+  for (let d = a; d <= b; d = addDaysKey(d, 1)) {
+    out.push(byDay.get(d) ?? empty(d));
+  }
+  return out;
+}
+
 /** `2026-09` → «9-р сар», `2026-09-13` → «9/13». Графикийн тэнхлэгт. */
 export function bucketLabel(bucket: string): string {
   const parts = bucket.split("-");

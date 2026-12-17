@@ -21,7 +21,7 @@ export function FinanceBreakdown({
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <tbody>
-          {financeLines(finance).map((line) => (
+          {financeLines(finance).flatMap((line) => [
             <tr
               key={line.label}
               className={cn(line.total && "border-border border-t")}
@@ -48,8 +48,24 @@ export function FinanceBreakdown({
                   ? `−${formatPrice(-line.amount)}`
                   : formatPrice(line.amount)}
               </td>
-            </tr>
-          ))}
+            </tr>,
+            // Задаргаа (мэдээлэл) — нийлбэрт дахин орохгүй.
+            ...(line.parts ?? []).map((part) => (
+              <tr key={`${line.label}:${part.label}`} className="text-xs">
+                <th
+                  scope="row"
+                  className="text-muted-foreground py-0.5 pl-4 text-left font-normal"
+                >
+                  {part.label}
+                </th>
+                <td className="text-muted-foreground py-0.5 text-right tabular-nums">
+                  {part.amount < 0
+                    ? `−${formatPrice(-part.amount)}`
+                    : formatPrice(part.amount)}
+                </td>
+              </tr>
+            )),
+          ])}
         </tbody>
       </table>
       <ul className="text-muted-foreground space-y-1 text-xs">
@@ -75,9 +91,9 @@ export function FinanceBreakdown({
             {finance.giftCardSold > 0
               ? ` (энэ мужид ${finance.giftCardSold} карт)`
               : ""}
-            , хожим оноогоор авсан бараа «V-point» мөрөөр хасагдана.
-            Захиалгын тоонд ордоггүй. Энэ мужид{" "}
-            {formatPrice(finance.giftCardRedeemed)} оноо болсон
+            , хожим оноогоор авсан бараа «V-point» мөрөөр хасагдана. Захиалгын
+            тоонд ордоггүй. Энэ мужид {formatPrice(finance.giftCardRedeemed)}{" "}
+            оноо болсон
             {finance.giftCardExpired > 0
               ? `, ${formatPrice(finance.giftCardExpired)}-ийн хугацаа дууссан`
               : ""}

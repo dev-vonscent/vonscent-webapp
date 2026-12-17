@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Download, FileText } from "lucide-react";
+import { ArrowRight, Download, FileText } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,17 +14,22 @@ import {
 } from "@/features/admin/components/report-charts";
 import { DateRangeFilter } from "@/features/admin/components/date-range-filter";
 import { FinanceBreakdown } from "@/features/admin/components/finance-breakdown";
-import { ReportExtras } from "@/features/admin/components/report-extras";
+import {
+  ReportExtras,
+  ReportVials,
+} from "@/features/admin/components/report-extras";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import {
   REPORT_DATE_PRESETS,
   bucketLabel,
+  elapsedRangeDays,
+  fillDaySeries,
   presetIsAmbiguous,
   rangeSummary,
   ubToday,
 } from "@/features/admin/lib/date-range";
 import { PageHeader } from "@/components/shared/page-header";
-import { formatPrice } from "@/lib/format";
+import { formatNumber, formatPrice } from "@/lib/format";
 
 /** Графикт харуулах «хамгийн бага үлдэгдэлтэй» барааны тоо. */
 const REPORT_STOCK_LIMIT = 10;
@@ -58,9 +63,11 @@ export default async function AdminReportsPage({
   // харин хуудас дээр тэр хоёр блок нь хугацааны шүүлтэд захирагддаггүйг
   // бичиж хэлнэ.
   // «Нэмэлт бараа» хэсэг тугаар (§14) — хаалттай үед prod дээр харагдахгүй.
-  const [extrasOn, vialsOn] = await Promise.all([
+  const [extrasOn, vialsOn, packagingOn, financeOn] = await Promise.all([
     isFeatureEnabled("extras_shop"),
     isFeatureEnabled("vial_inventory"),
+    isFeatureEnabled("packaging_options"),
+    isFeatureEnabled("finance_report"),
   ]);
   const [report, stock] = await Promise.all([
     getReportData(range, { extras: extrasOn, vials: vialsOn }),
@@ -68,8 +75,21 @@ export default async function AdminReportsPage({
   ]);
   const totalMl = stock.totalAvailableMl;
   const { finance } = report;
+  const today = ubToday();
   // `admin_report_series` шинэ нь түрүүлж өгдөг; цагийн тэнхлэг эсрэгээр.
-  const seriesAsc = [...report.series].reverse().map((d) => ({
+  // Өдрөөр бол борлуулалтгүй өдрийг 0-ээр нөхнө — эс бөгөөс шугам хоосон
+  // өдрүүдийг алгасаж, зарагдаагүй 7 хоногийг жигд муруйгаар нууна.
+  const seriesRows = [...report.series].reverse();
+  const seriesFilled =
+    report.bucket === "day"
+      ? fillDaySeries(seriesRows, from, to, today, (bucket) => ({
+          bucket,
+          revenue: 0,
+          orders: 0,
+          ml: 0,
+        }))
+      : seriesRows;
+  const seriesAsc = seriesFilled.map((d) => ({
     label: bucketLabel(d.bucket),
     revenue: d.revenue,
     orders: d.orders,
@@ -139,7 +159,10 @@ export default async function AdminReportsPage({
         <Stat value={String(finance.saleOrders)} label="Төлсөн захиалга" />
         {/* Үлдэгдэл нь ОДООГИЙНХ — доорх тэмдэглэгээ нь хугацааны шүүлт
             үүнд хамаарахгүйг хэлнэ. */}
-        <Stat value={`${totalMl}ml`} label="Нийт үлдэгдэл (одоо)" />
+        <Stat
+          value={`${formatNumber(totalMl)}ml`}
+          label="Нийт үлдэгдэл (одоо)"
+        />
       </div>
 
       <Card>
@@ -155,11 +178,32 @@ export default async function AdminReportsPage({
       {extrasOn && (
         <Card>
           <CardContent className="p-5">
-            <h2 className="mb-4 font-medium">Нэмэлт бараа ба сав</h2>
+            <h2 className="mb-4 font-medium">Нэмэлт бараа</h2>
             <ReportExtras
-              finance={finance}
               categories={report.extras}
+              summary={summary}
+              packagingHref={
+                packagingOn && financeOn ? "/admin/finance" : undefined
+              }
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {extrasOn && report.vials.length > 0 && (
+        <Card>
+          <CardContent className="p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="font-medium">Сав</h2>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/bottles">
+                  Савны нөөц <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
+            </div>
+            <ReportVials
               vials={report.vials}
+              rangeDays={elapsedRangeDays(from, to, today)}
               summary={summary}
             />
           </CardContent>
