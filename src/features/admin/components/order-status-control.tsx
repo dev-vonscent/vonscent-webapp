@@ -7,13 +7,6 @@ import { LoadingButton } from "@/components/shared/loading-button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   ORDER_STATUS_LABEL,
   PAYMENT_STATUS_LABEL,
   type OrderStatus,
@@ -167,8 +160,8 @@ export function OrderStatusControl({
   const router = useRouter();
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  /** Empty until the operator picks a destination — never the current status. */
-  const [target, setTarget] = React.useState<OrderStatus | "">("");
+  /** Аль үйлдэл явж байгаа — зөвхөн тэр товч «ачаалж» байна, бусад нь түгжигдэнэ. */
+  const [activeTo, setActiveTo] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
   const steps = TRANSITIONS[current];
@@ -197,7 +190,6 @@ export function OrderStatusControl({
       if (!ok) return;
       toast.success(successText);
       setNote("");
-      setTarget("");
       router.refresh();
     } finally {
       setBusy(false);
@@ -217,11 +209,16 @@ export function OrderStatusControl({
       });
       if (!ok) return;
     }
-    await post(
-      { status: t.to, note },
-      `Төлөв «${ORDER_STATUS_LABEL[t.to]}» боллоо.`,
-      "Төлөв солигдсонгүй",
-    );
+    setActiveTo(`${t.to}:${t.label}`);
+    try {
+      await post(
+        { status: t.to, note },
+        `Төлөв «${ORDER_STATUS_LABEL[t.to]}» боллоо.`,
+        "Төлөв солигдсонгүй",
+      );
+    } finally {
+      setActiveTo(null);
+    }
   }
 
   async function refund() {
@@ -268,7 +265,6 @@ export function OrderStatusControl({
   }
 
   const all = [...steps, ...recovery];
-  const selected = all.find((t) => t.to === target) ?? null;
 
   return (
     <div className="space-y-5">
@@ -287,40 +283,37 @@ export function OrderStatusControl({
           </p>
         ) : (
           <>
-            {/* The current status is NOT an option: the Select answers «хаашаа
-                шилжих вэ», so a no-op choice would only be a dead end. */}
-            <Select
-              value={target || undefined}
-              onValueChange={(v) => setTarget(v as OrderStatus)}
-            >
-              <SelectTrigger aria-label="Шилжих төлөв">
-                <SelectValue placeholder="Шилжих төлөвөө сонгоно уу" />
-              </SelectTrigger>
-              <SelectContent>
-                {all.map((t) => (
-                  <SelectItem key={t.to} value={t.to}>
-                    {ORDER_STATUS_LABEL[t.to]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
+            {/* Шилжилт бүр өөрийн товчтой: «Хүргэлтэд гаргах» гэх мэт хамгийн
+                түгээмэл үйлдэл өмнө нь «сонголт нээх → төлөв сонгох → товч дарах»
+                гурван алхам байв. Ихэнх төлөвөөс 2–3 л шилжилт гарна, тиймээс
+                сонголтын жагсаалт хэрэггүй. Одоогийн төлөв товч болохгүй. */}
             <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
               aria-label="Төлөв солих тэмдэглэл"
               placeholder="Тэмдэглэл (заавал биш)"
             />
-
-            <LoadingButton
-              variant={selected?.tone ?? "default"}
-              className="h-11 w-full md:h-10"
-              loading={busy}
-              disabled={!selected}
-              onClick={() => selected && run(selected)}
-            >
-              {selected?.label ?? "Төлөв сонгоно уу"}
-            </LoadingButton>
+            <div className="space-y-3">
+              {all.map((t) => {
+                const key = `${t.to}:${t.label}`;
+                return (
+                  <div key={key} className="space-y-1">
+                    <LoadingButton
+                      variant={t.tone}
+                      className="h-11 w-full md:h-10"
+                      loading={busy && activeTo === key}
+                      disabled={busy}
+                      onClick={() => run(t)}
+                    >
+                      {t.label}
+                    </LoadingButton>
+                    {t.hint && (
+                      <p className="text-muted-foreground text-xs">{t.hint}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </>
         )}
       </section>

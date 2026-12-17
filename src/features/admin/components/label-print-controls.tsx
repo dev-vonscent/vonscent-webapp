@@ -140,12 +140,16 @@ export function LabelPrintButton({
       </Button>
     );
   }
+  const off = Boolean(disabled) || p.busy !== null;
   return (
     <Button
       size="sm"
-      variant={kind === "address" ? "default" : "secondary"}
+      // Идэвхгүй үед хоёр товч ижил (secondary): үндсэн (хар/цагаан) товч 50%
+      // тунгалаг болоход цайвар theme дээр «идэвхтэй саарал» шиг харагдаж,
+      // нөгөө товчтойгоо зөрдөг байв.
+      variant={kind === "address" && !off ? "default" : "secondary"}
       onClick={onPrint}
-      disabled={disabled || p.busy !== null}
+      disabled={off}
       className={cn(className)}
       title={`${paper.widthMm}×${paper.heightMm} мм цаас`}
     >

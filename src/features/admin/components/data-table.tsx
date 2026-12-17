@@ -117,6 +117,19 @@ interface DataTableProps<TData> {
    * mechanisms and disagreed with each other.
    */
   phoneSort?: boolean;
+  /**
+   * Эрэмбийг сервер хийдэг үед (жишээ нь URL-ээр). Багана дарах эсвэл утасны
+   * «Эрэмбэ» сонголт `onSortingChange`-ийг дуудна; мөрүүдийг энд дахин
+   * эрэмбэлэхгүй — тэгвэл зөвхөн ачаалагдсан нэг хуудсыг эрэмбэлээд, нийт
+   * жагсаалттай зөрчилдөнө. `resetLabel` нь эрэмбэгүй (анхдагч) сонголтын нэр.
+   */
+  manualSort?: {
+    sorting: SortingState;
+    onSortingChange: (next: SortingState) => void;
+    resetLabel?: string;
+  };
+  /** Нягт хүснэгт: нүдний хажуугийн зай 16px биш 12px (олон баганатай жагсаалт). */
+  dense?: boolean;
 }
 
 export function DataTable<TData>({
@@ -129,9 +142,20 @@ export function DataTable<TData>({
   renderCard,
   rowHref,
   phoneSort = true,
+  manualSort,
+  dense = false,
 }: DataTableProps<TData>) {
   const router = useRouter();
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [localSorting, setLocalSorting] = useState<SortingState>([]);
+  const sorting = manualSort ? manualSort.sorting : localSorting;
+  const setSorting = (
+    updater: SortingState | ((old: SortingState) => SortingState),
+  ) => {
+    const next = typeof updater === "function" ? updater(sorting) : updater;
+    if (manualSort) manualSort.onSortingChange(next);
+    else setLocalSorting(next);
+  };
+  const cellPad = dense ? "px-3" : undefined;
   const [globalFilter, setGlobalFilter] = useState("");
   const searchId = useId();
   const sortId = useId();
@@ -145,6 +169,7 @@ export function DataTable<TData>({
     columns,
     state: { sorting, globalFilter },
     onSortingChange: setSorting,
+    manualSorting: Boolean(manualSort),
     onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -238,7 +263,9 @@ export function DataTable<TData>({
                   </span>
                 </SelectTrigger>
                 <SelectContent align="end">
-                  <SelectItem value="none">Эрэмбэлэхгүй</SelectItem>
+                  <SelectItem value="none">
+                    {manualSort?.resetLabel ?? "Эрэмбэлэхгүй"}
+                  </SelectItem>
                   {sortableColumns.map((c) => [
                     <SelectItem key={`${c.id}:asc`} value={`${c.id}:asc`}>
                       {c.label} — өсөхөөр
@@ -283,7 +310,10 @@ export function DataTable<TData>({
                     return (
                       <TableHead
                         key={header.id}
-                        className={cn(align === "right" && "text-right")}
+                        className={cn(
+                          cellPad,
+                          align === "right" && "text-right",
+                        )}
                         aria-sort={
                           !canSort
                             ? undefined
@@ -374,6 +404,7 @@ export function DataTable<TData>({
                         <TableCell
                           key={cell.id}
                           className={cn(
+                            cellPad,
                             alignOf(cell.column.columnDef.meta) === "right" &&
                               "text-right",
                           )}
