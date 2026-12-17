@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_FINANCE,
   financeFromRow,
+  daysOfCover,
   financeLines,
+  vialStockState,
   type ReportFinance,
 } from "./report-finance";
 
@@ -107,5 +109,48 @@ describe("plan §7.1 жишээ: карт 11-р сард, оноогоор 12-р
     const net = (f: ReportFinance) =>
       financeLines(f).find((l) => l.label === "Цэвэр борлуулалт")!.amount;
     expect(net(nov) + net(dec)).toBe(120_000);
+  });
+});
+
+describe("худалдан авалтын задаргаа", () => {
+  it("нэмэлт бараа, сав аваагүй бол задаргаа байхгүй", () => {
+    const line = financeLines(sample()).find(
+      (l) => l.label === "Бараа худалдан авалт",
+    );
+    expect(line?.parts).toBeUndefined();
+  });
+
+  it("задаргааны нийлбэр мөрийн дүнтэй таарна, тэг мөр гарахгүй", () => {
+    const f = {
+      ...sample(),
+      perfumePurchases: 350_000,
+      extrasPurchases: 50_000,
+      vialPurchases: 0,
+    };
+    const line = financeLines(f).find(
+      (l) => l.label === "Бараа худалдан авалт",
+    )!;
+    expect(line.parts?.map((p) => p.label)).toEqual([
+      "Үнэртэн (эх сав, нөхөлт)",
+      "Нэмэлт бараа",
+    ]);
+    expect(line.parts!.reduce((a, p) => a + p.amount, 0)).toBe(line.amount);
+  });
+});
+
+describe("савны төлөв", () => {
+  const base = { onHand: 40, reserved: 0, lowThreshold: 10 };
+  it("захиалгад түгжигдсэнийг хасаж босготой харьцуулна", () => {
+    expect(vialStockState(base)).toBe("ok");
+    expect(vialStockState({ ...base, reserved: 30 })).toBe("low");
+    expect(vialStockState({ ...base, reserved: 40 })).toBe("out");
+    expect(vialStockState({ ...base, onHand: null })).toBe("uncounted");
+  });
+
+  it("хүрэх хоног — хэрэглээгүй эсвэл муж мэдэгдэхгүй бол null", () => {
+    expect(daysOfCover(30, 15, 15)).toBe(30);
+    expect(daysOfCover(30, 0, 15)).toBeNull();
+    expect(daysOfCover(30, 5, null)).toBeNull();
+    expect(daysOfCover(null, 5, 10)).toBeNull();
   });
 });

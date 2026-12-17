@@ -1458,6 +1458,7 @@ export async function getReportData(
     { data: statuses },
     { data: extraRows },
     { data: vialRows },
+    { data: vialSettings },
   ] = await Promise.all([
     callRpc<FinanceRow[]>(supabase, "admin_report_finance", {
       p_from,
@@ -1512,7 +1513,18 @@ export async function getReportData(
           }[]
         >(supabase, "admin_report_vials", { p_from, p_to })
       : Promise.resolve({ data: null }),
+    // «Бага» босго ба идэвх нь RPC-д байхгүй — савны хүснэгтээс шууд.
+    opts.vials
+      ? supabase.from("vials").select("id, low_threshold, is_active")
+      : Promise.resolve({ data: null }),
   ]);
+  const vialSetting = new Map(
+    (
+      (vialSettings as
+        | { id: string; low_threshold: number; is_active: boolean }[]
+        | null) ?? []
+    ).map((v) => [v.id, v]),
+  );
 
   const t = totals?.[0];
   if (!t) {
@@ -1553,6 +1565,8 @@ export async function getReportData(
       soldStandalone: Number(r.sold_standalone),
       onHand: r.on_hand,
       reserved: r.reserved,
+      lowThreshold: vialSetting.get(r.vial_id)?.low_threshold ?? 0,
+      isActive: vialSetting.get(r.vial_id)?.is_active ?? true,
     })),
   };
 }

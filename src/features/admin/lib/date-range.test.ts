@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  elapsedRangeDays,
+  fillDaySeries,
   addDaysKey,
   activePreset,
   presetIsAmbiguous,
@@ -297,5 +299,36 @@ describe("өдрөөр сонгох хугацаа", () => {
     expect(dayEndIso("")).toBeNull();
     expect(isoToDay(null)).toBe("");
     expect(isoEndToDay("бишээ")).toBe("");
+  });
+});
+
+describe("elapsedRangeDays", () => {
+  it("хоёр захаа оруулна, ирээдүйг өнөөдрөөр таслана", () => {
+    expect(
+      elapsedRangeDays("2026-12-01T00:00", "2026-12-31T23:59", "2026-12-17"),
+    ).toBe(17);
+    expect(
+      elapsedRangeDays("2026-11-01T00:00", "2026-11-30T23:59", "2026-12-17"),
+    ).toBe(30);
+  });
+  it("эхлэлгүй муж → null", () => {
+    expect(elapsedRangeDays(undefined, undefined, "2026-12-17")).toBeNull();
+  });
+});
+
+describe("fillDaySeries", () => {
+  it("хоосон өдрийг 0-ээр нөхнө", () => {
+    const rows = [
+      { bucket: "2026-12-02", v: 5 },
+      { bucket: "2026-12-04", v: 7 },
+    ];
+    const out = fillDaySeries(
+      rows,
+      "2026-12-01T00:00",
+      "2026-12-31T23:59",
+      "2026-12-05",
+      (bucket) => ({ bucket, v: 0 }),
+    );
+    expect(out.map((r) => r.v)).toEqual([0, 5, 0, 7, 0]);
   });
 });

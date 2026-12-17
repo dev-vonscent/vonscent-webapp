@@ -147,8 +147,10 @@ export function SalesSeriesChart({
             }
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
+          {/* linear: хоосон өдрийг 0-ээр нөхсөн тул monotone нь өдөр бүрийг
+              бөмбөлөг толгод болгодог; шулуун хэрчим нь бодит өөрчлөлт. */}
           <Line
-            type="monotone"
+            type="linear"
             dataKey="revenue"
             name="Борлуулалт"
             stroke="var(--chart-1)"
@@ -156,7 +158,7 @@ export function SalesSeriesChart({
             dot={{ r: 3, fill: "var(--chart-1)" }}
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="orders"
             name="Захиалга"
             stroke="var(--chart-3)"
