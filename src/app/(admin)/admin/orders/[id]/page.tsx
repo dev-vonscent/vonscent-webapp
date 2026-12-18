@@ -148,6 +148,15 @@ export default async function AdminOrderDetail({
           >
             {PAYMENT_STATUS_LABEL[order.payment_status]}
           </Badge>
+          {/* Слайд 15: буцаалтын хүсэлтийн түр тэмдэглэгээ — «Санхүү» хэсэг
+              доод талд тул толгойд ч харагдана. */}
+          {financeOn &&
+            order.return_requested_at &&
+            order.payment_status === "paid" && (
+              <Badge variant="sale" className="shrink-0 px-3 py-1 text-sm">
+                Буцаалтын хүсэлт
+              </Badge>
+            )}
         </div>
         {/* Хоёр огноо шошготой, зэрэгцээ — нэг урт мөрөнд « · »-ээр
             нийлж мобайлд тасарч байсныг засав. */}

@@ -6,7 +6,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { getStaffUser } from "@/lib/auth/guard";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { formatPrice } from "@/lib/format";
 import { ubToday } from "@/features/admin/lib/date-range";
 import {
   getFinanceExpenses,
@@ -18,6 +17,7 @@ import {
   isMonthKey,
   monthLabel,
   shiftMonth,
+  signedPrice,
   type MonthKey,
 } from "@/features/finance/lib/report";
 import {
@@ -26,6 +26,7 @@ import {
   FinanceLinesTable,
   MarketingBreakdown,
   ProductProfitTable,
+  UnpricedNotice,
 } from "@/features/finance/components/finance-tables";
 import { ExpenseManager } from "@/features/finance/components/expense-manager";
 
@@ -117,6 +118,8 @@ export default async function AdminFinancePage({
             <Stat label="Боломжит ашиг" value={report.potentialProfit} />
           </div>
 
+          <UnpricedNotice items={report.unpriced ?? []} />
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardContent className="space-y-3 p-5">
@@ -201,10 +204,16 @@ export default async function AdminFinancePage({
                   (жагсаалтын үнээр, бэлэг ба шагналгүй)
                 </span>
               </h2>
-              <ProductProfitTable
-                products={products}
-                caption={`Барааны ашиг — ${label}`}
-              />
+              {products ? (
+                <ProductProfitTable
+                  products={products}
+                  caption={`Барааны ашиг — ${label}`}
+                />
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  Барааны ашгийг ачаалж чадсангүй. Хуудсаа дахин ачаална уу.
+                </p>
+              )}
             </CardContent>
           </Card>
         </>
@@ -222,7 +231,7 @@ function Stat({ label, value }: { label: string; value: number }) {
             value < 0 ? "text-destructive" : ""
           }`}
         >
-          {formatPrice(value)}
+          {signedPrice(value)}
         </p>
         <p className="text-muted-foreground text-sm">{label}</p>
       </CardContent>

@@ -1,4 +1,5 @@
 import { formatPrice } from "@/lib/format";
+import { signedPrice } from "../lib/report";
 import type { PackagingReport } from "../api";
 
 /**
@@ -23,16 +24,24 @@ export function PackagingReportTable({ report }: { report: PackagingReport }) {
     { orders: 0, revenue: 0, cost: 0 },
   );
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Бэлгийн боолт</caption>
         <thead>
           <tr className="text-muted-foreground text-xs">
             <th className="py-2 text-left font-medium">Боолт</th>
-            <th className="py-2 text-right font-medium">Тоо</th>
-            <th className="py-2 text-right font-medium">Орлого</th>
-            <th className="py-2 text-right font-medium">Өртөг</th>
-            <th className="py-2 text-right font-medium">Ашиг</th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap sm:pl-3">
+              Тоо
+            </th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap sm:pl-3">
+              Орлого
+            </th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap sm:pl-3">
+              Өртөг
+            </th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap sm:pl-3">
+              Ашиг
+            </th>
           </tr>
         </thead>
         <tbody className="tabular-nums">
@@ -49,21 +58,33 @@ export function PackagingReportTable({ report }: { report: PackagingReport }) {
                   {o.isSeasonal && " · баярын"}
                 </span>
               </td>
-              <td className="py-2 text-right">{o.orders}</td>
-              <td className="py-2 text-right">{formatPrice(o.revenue)}</td>
-              <td className="py-2 text-right">{formatPrice(o.cost)}</td>
-              <td className="py-2 text-right">
-                {formatPrice(o.revenue - o.cost)}
+              <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+                {o.orders}
+              </td>
+              <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+                {formatPrice(o.revenue)}
+              </td>
+              <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+                {formatPrice(o.cost)}
+              </td>
+              <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+                {signedPrice(o.revenue - o.cost)}
               </td>
             </tr>
           ))}
           <tr className="border-border border-t font-medium">
-            <td className="py-2">Нийт</td>
-            <td className="py-2 text-right">{total.orders}</td>
-            <td className="py-2 text-right">{formatPrice(total.revenue)}</td>
-            <td className="py-2 text-right">{formatPrice(total.cost)}</td>
-            <td className="py-2 text-right">
-              {formatPrice(total.revenue - total.cost)}
+            <td className="py-2 pr-3">Нийт</td>
+            <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+              {total.orders}
+            </td>
+            <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+              {formatPrice(total.revenue)}
+            </td>
+            <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+              {formatPrice(total.cost)}
+            </td>
+            <td className="py-2 pl-2 text-right whitespace-nowrap sm:pl-3">
+              {signedPrice(total.revenue - total.cost)}
             </td>
           </tr>
         </tbody>
