@@ -5,6 +5,17 @@
  */
 
 import { MONTH_NAMES, ubIso, ubIsoEnd } from "@/features/admin/lib/date-range";
+import { formatPrice } from "@/lib/format";
+
+/**
+ * Тэмдэгтэй мөнгөн дүн: сөрөг бол «−» (хасах тэмдэг, зураас биш), `plus`
+ * үед эерэг нь «+». 0 үргэлж тэмдэггүй — `-r.ads` г.м. −0 «-0₮» болохгүй.
+ */
+export function signedPrice(amount: number, plus = false): string {
+  if (amount < 0) return `−${formatPrice(-amount)}`;
+  if (amount > 0 && plus) return `+${formatPrice(amount)}`;
+  return formatPrice(Math.abs(amount));
+}
 
 /** `YYYY-MM` — тайлан сараар (слайд 12: «сараар гаргана»). */
 export type MonthKey = string;
@@ -62,6 +73,13 @@ export interface ExpenseLine {
   total: number;
 }
 
+/** Өртөггүй зарагдсан бараа (0231) — өртгийг нь оруулаагүй байх магадлалтай. */
+export interface UnpricedLine {
+  name: string;
+  qty: number;
+  revenue: number;
+}
+
 export interface FinanceReport {
   sales: number;
   qpayFee: number;
@@ -85,6 +103,8 @@ export interface FinanceReport {
   sms: number;
   other: number;
   expenses: ExpenseLine[];
+  /** 0231-ээс өмнөх сан буцаахгүй. */
+  unpriced?: UnpricedLine[];
   variableCost: number;
   fixedCost: number;
   profit: number;

@@ -23,47 +23,52 @@ import {
  */
 export async function getFinanceReport(month: MonthKey): Promise<{
   report: FinanceReport | null;
-  products: ProductProfit[];
+  /** null = ачаалж чадсангүй (хоосон жагсаалтаас ялгана). */
+  products: ProductProfit[] | null;
 }> {
   const supabase = await createClient();
   if (!supabase) return { report: null, products: [] };
   const { from, to } = monthRange(month);
 
-  const [{ data: report, error }, { data: rows }] = await Promise.all([
-    callRpc<FinanceReport>(supabase, "admin_finance_report", {
-      p_from: from,
-      p_to: to,
-      p_qpay_pct: QPAY_FEE_PCT,
-      p_salary_pct: FINANCE_SALARY_PCT,
-      p_delivery_cost: FINANCE_DELIVERY_COST_DEFAULT,
-    }),
-    callRpc<
-      {
-        product_id: string;
-        brand: string;
-        name: string;
-        ml: number;
-        qty: number;
-        revenue: number;
-        cost: number;
-      }[]
-    >(supabase, "admin_finance_products", { p_from: from, p_to: to }),
-  ]);
+  const [{ data: report, error }, { data: rows, error: rowsError }] =
+    await Promise.all([
+      callRpc<FinanceReport>(supabase, "admin_finance_report", {
+        p_from: from,
+        p_to: to,
+        p_qpay_pct: QPAY_FEE_PCT,
+        p_salary_pct: FINANCE_SALARY_PCT,
+        p_delivery_cost: FINANCE_DELIVERY_COST_DEFAULT,
+      }),
+      callRpc<
+        {
+          product_id: string;
+          brand: string;
+          name: string;
+          ml: number;
+          qty: number;
+          revenue: number;
+          cost: number;
+        }[]
+      >(supabase, "admin_finance_products", { p_from: from, p_to: to }),
+    ]);
   if (error) Sentry.captureException(new Error(error.message));
+  if (rowsError) Sentry.captureException(new Error(rowsError.message));
 
   return {
     report: report ?? null,
-    products: productProfits(
-      (rows ?? []).map((r) => ({
-        productId: r.product_id,
-        brand: r.brand,
-        name: r.name,
-        ml: r.ml,
-        qty: Number(r.qty),
-        revenue: Number(r.revenue),
-        cost: Number(r.cost),
-      })),
-    ),
+    products: rowsError
+      ? null
+      : productProfits(
+          (rows ?? []).map((r) => ({
+            productId: r.product_id,
+            brand: r.brand,
+            name: r.name,
+            ml: r.ml,
+            qty: Number(r.qty),
+            revenue: Number(r.revenue),
+            cost: Number(r.cost),
+          })),
+        ),
   };
 }
 
@@ -193,6 +198,8 @@ export interface UnitCostRow {
   label: string;
   /** Админы оруулсан үндсэн өртөг. */
   unitCost: number | null;
+  /** Нэмэлт барааны ангилал («Хоосон шил», «Шилтэй ус» …) — ижил нэртэйг ялгана. */
+  category: string | null;
 }
 
 /** Сав ба нэмэлт барааны (тоон нөөцтэй) үндсэн нэгжийн өртөг. */
@@ -207,7 +214,9 @@ export async function getUnitCosts(): Promise<UnitCostRow[]> {
       .order("style"),
     supabase
       .from("extra_variants")
-      .select("id, label, unit_cost, extra_products(name)")
+      .select(
+        "id, label, unit_cost, extra_products(name, extra_categories(name))",
+      )
       .eq("inventory_mode", "local_quantity")
       .eq("is_active", true)
       .limit(500),
@@ -230,13 +239,17 @@ export async function getUnitCosts(): Promise<UnitCostRow[]> {
       id: v.id,
       label: `Сав ${v.ml}ml${v.style ? ` · ${STYLE[v.style] ?? v.style}` : ""}`,
       unitCost: v.unit_cost === null ? null : Number(v.unit_cost),
+      category: null,
     })),
     ...(
       (variants ?? []) as unknown as {
         id: string;
         label: string;
         unit_cost: number | string | null;
-        extra_products: { name: string } | null;
+        extra_products: {
+          name: string;
+          extra_categories: { name: string } | null;
+        } | null;
       }[]
     )
       .map((v) => ({
@@ -244,6 +257,7 @@ export async function getUnitCosts(): Promise<UnitCostRow[]> {
         id: v.id,
         label: [v.extra_products?.name, v.label].filter(Boolean).join(" · "),
         unitCost: v.unit_cost === null ? null : Number(v.unit_cost),
+        category: v.extra_products?.extra_categories?.name ?? null,
       }))
       .sort((a, b) => a.label.localeCompare(b.label, "mn")),
   ];

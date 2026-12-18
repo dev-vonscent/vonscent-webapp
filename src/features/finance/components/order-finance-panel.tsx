@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { mutateJson } from "@/features/admin/lib/mutate";
 import { FINANCE_DELIVERY_COST_DEFAULT } from "@/lib/constants";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { signedPrice } from "@/features/finance/lib/report";
 import { toast } from "@/lib/toast";
 
 /**
@@ -38,13 +39,43 @@ export function OrderFinancePanel({
   materialCost: number | null;
 }) {
   const router = useRouter();
+  // Хадгалсан утга — хүсэлт амжилттай болмогц шинэчлэгдэнэ. Серверийн
+  // refresh хоцорч ирж болох тул (өмнөх үйлдлийнх) зөвхөн өөрчлөгдсөн
+  // талбарыг л авна — эс бөгөөс «+»-ийг хурдан хоёр дарахад хуучин тоо
+  // сэргэж, хоёр хүсэлт ижил утга илгээдэг байв.
+  const server = { deliveryCost, redeliveryCount, returnRequestedAt };
+  const [prev, setPrev] = React.useState(server);
+  const [saved, setSaved] = React.useState(server);
   const [cost, setCost] = React.useState(
     deliveryCost === null ? "" : String(deliveryCost),
   );
   const [busy, setBusy] = React.useState(false);
-  const effective = deliveryCost ?? FINANCE_DELIVERY_COST_DEFAULT;
+  if (
+    prev.deliveryCost !== deliveryCost ||
+    prev.redeliveryCount !== redeliveryCount ||
+    prev.returnRequestedAt !== returnRequestedAt
+  ) {
+    setPrev(server);
+    setSaved((s) => ({
+      deliveryCost:
+        prev.deliveryCost !== deliveryCost ? deliveryCost : s.deliveryCost,
+      redeliveryCount:
+        prev.redeliveryCount !== redeliveryCount
+          ? redeliveryCount
+          : s.redeliveryCount,
+      returnRequestedAt:
+        prev.returnRequestedAt !== returnRequestedAt
+          ? returnRequestedAt
+          : s.returnRequestedAt,
+    }));
+  }
+  const effective = saved.deliveryCost ?? FINANCE_DELIVERY_COST_DEFAULT;
 
-  async function patch(body: Record<string, unknown>, success: string) {
+  async function patch(
+    body: Record<string, unknown>,
+    success: string,
+    next: Partial<typeof saved>,
+  ) {
     setBusy(true);
     const ok = await mutateJson(
       `/api/admin/orders/${orderId}/finance`,
@@ -54,11 +85,13 @@ export function OrderFinancePanel({
     );
     setBusy(false);
     if (!ok) return;
+    setSaved((s) => ({ ...s, ...next }));
     toast.success(success);
     router.refresh();
   }
 
-  const dirty = cost !== (deliveryCost === null ? "" : String(deliveryCost));
+  const dirty =
+    cost !== (saved.deliveryCost === null ? "" : String(saved.deliveryCost));
 
   return (
     <div className="space-y-4">
@@ -68,9 +101,11 @@ export function OrderFinancePanel({
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault();
+          const value = cost === "" ? null : Number(cost);
           void patch(
-            { deliveryCost: cost === "" ? null : Number(cost) },
+            { deliveryCost: value },
             "Хүргэлтийн зардал хадгалагдлаа.",
+            { deliveryCost: value },
           );
         }}
       >
@@ -97,7 +132,7 @@ export function OrderFinancePanel({
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Хүргэлтийн цэвэр зардал</dt>
           <dd className="tabular-nums">
-            {formatPrice(effective - shippingFee)}
+            {signedPrice(effective - shippingFee)}
           </dd>
         </div>
         <div className="flex justify-between gap-3">
@@ -123,18 +158,19 @@ export function OrderFinancePanel({
               size="icon"
               className="size-9"
               aria-label="Дахин хүргэлтийг хасах"
-              disabled={busy || redeliveryCount === 0}
+              disabled={busy || saved.redeliveryCount === 0}
               onClick={() =>
                 void patch(
-                  { redeliveryCount: redeliveryCount - 1 },
+                  { redeliveryCount: saved.redeliveryCount - 1 },
                   "Хадгалагдлаа.",
+                  { redeliveryCount: saved.redeliveryCount - 1 },
                 )
               }
             >
               <Minus />
             </Button>
             <span className="w-6 text-center tabular-nums">
-              {redeliveryCount}
+              {saved.redeliveryCount}
             </span>
             <Button
               variant="ghost"
@@ -144,8 +180,9 @@ export function OrderFinancePanel({
               disabled={busy}
               onClick={() =>
                 void patch(
-                  { redeliveryCount: redeliveryCount + 1 },
+                  { redeliveryCount: saved.redeliveryCount + 1 },
                   "Хадгалагдлаа.",
+                  { redeliveryCount: saved.redeliveryCount + 1 },
                 )
               }
             >
@@ -154,12 +191,12 @@ export function OrderFinancePanel({
           </div>
         </div>
 
-        {returnRequestedAt ? (
+        {saved.returnRequestedAt ? (
           <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-lg p-3 text-sm">
             <span>
               Буцаалтын хүсэлт
               <span className="text-muted-foreground block text-xs">
-                {formatDateTime(returnRequestedAt)}
+                {formatDateTime(saved.returnRequestedAt)}
               </span>
             </span>
             <Button
@@ -167,7 +204,9 @@ export function OrderFinancePanel({
               size="sm"
               disabled={busy}
               onClick={() =>
-                void patch({ returnRequested: false }, "Хүсэлтийг цуцаллаа.")
+                void patch({ returnRequested: false }, "Хүсэлтийг цуцаллаа.", {
+                  returnRequestedAt: null,
+                })
               }
             >
               Цуцлах
@@ -183,6 +222,7 @@ export function OrderFinancePanel({
               void patch(
                 { returnRequested: true },
                 "Буцаалтын хүсэлт тэмдэглэгдлээ.",
+                { returnRequestedAt: new Date().toISOString() },
               )
             }
           >

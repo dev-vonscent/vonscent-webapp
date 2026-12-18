@@ -58,7 +58,9 @@ export function ExpenseManager({
     const yes = await confirm({
       title: "Энэ зардлыг устгах уу?",
       description: `«${e.label}» · ${formatPrice(e.amount)}${
-        e.monthTo === null ? " — бүх сараас хасагдана" : ""
+        e.monthFrom !== e.monthTo
+          ? " — бүх сараас хасагдана. Өнгөрсөн сарыг хэвээр үлдээх бол «Засах»-аас дуусах сар сонгоно уу"
+          : ""
       }.`,
       confirmLabel: "Устгах",
       destructive: true,
@@ -172,6 +174,8 @@ function monthOptions(around: MonthKey): MonthKey[] {
 
 const ONE_MONTH = "one";
 const RECURRING = "recurring";
+/** «Дуусах сар»-гүй (Radix Select хоосон утга авахгүй). */
+const OPEN_END = "open";
 
 function ExpenseForm({
   entry,
@@ -189,12 +193,25 @@ function ExpenseForm({
   const [amount, setAmount] = React.useState(entry ? String(entry.amount) : "");
   const [monthFrom, setMonthFrom] = React.useState(entry?.monthFrom ?? month);
   const [repeat, setRepeat] = React.useState(
-    entry ? (entry.monthTo === null ? RECURRING : ONE_MONTH) : ONE_MONTH,
+    entry && entry.monthTo !== entry.monthFrom ? RECURRING : ONE_MONTH,
+  );
+  // Давтагдах зардлын сүүлийн сар — дүн өөрчлөгдөхөд хуучныг дуусгаж,
+  // шинийг нэмбэл өнгөрсөн сарууд хөдлөхгүй.
+  const [monthTo, setMonthTo] = React.useState<string>(
+    entry && entry.monthTo !== null && entry.monthTo !== entry.monthFrom
+      ? entry.monthTo
+      : OPEN_END,
   );
   const [note, setNote] = React.useState(entry?.note ?? "");
   const [error, setError] = React.useState<string>();
   const [busy, setBusy] = React.useState(false);
-  const options = monthOptions(month);
+  // Засаж буй мөрийн сарууд цонхноос гадуур байж болно (2 жилийн өмнөх г.м.).
+  const options = [
+    ...new Set([
+      ...monthOptions(month),
+      ...(entry ? [entry.monthFrom, entry.monthTo ?? entry.monthFrom] : []),
+    ]),
+  ].sort((a, b) => b.localeCompare(a));
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -203,17 +220,20 @@ function ExpenseForm({
       label,
       amount: Number(amount),
       monthFrom,
-      // Нэг сарынх: тэр сар. Олон сарын мөрийг засахад дуусах сар хэвээр.
       monthTo:
-        repeat === RECURRING
-          ? null
-          : entry && entry.monthTo && entry.monthTo !== entry.monthFrom
-            ? entry.monthTo
-            : monthFrom,
+        repeat === ONE_MONTH
+          ? monthFrom
+          : monthTo === OPEN_END
+            ? null
+            : monthTo,
       note,
     });
     if (!parsed.success || !amount) {
-      setError("Ангилал, нэр, дүн, сараа бөглөнө үү.");
+      setError(
+        parsed.error?.issues.some((i) => i.path[0] === "monthTo")
+          ? "Дуусах сар эхлэх сараас өмнө байна."
+          : "Ангилал, нэр, дүн, сараа бөглөнө үү.",
+      );
       return;
     }
     setError(undefined);
@@ -294,6 +314,29 @@ function ExpenseForm({
           </Select>
         </Field>
       </div>
+      {repeat === RECURRING && (
+        <Field
+          label="Дуусах сар"
+          hint="Дүн өөрчлөгдвөл: хуучныг өмнөх сараар дуусгаад шинээр нэмнэ — өнгөрсөн сарууд хөдлөхгүй."
+        >
+          <Select value={monthTo} onValueChange={setMonthTo}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={OPEN_END}>Хугацаагүй</SelectItem>
+              {options
+                .filter((m) => m > monthFrom)
+                .reverse()
+                .map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {monthLabel(m)}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
       <Field label="Тэмдэглэл (заавал биш)">
         <Input
           value={note}
