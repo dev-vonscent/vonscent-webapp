@@ -40,11 +40,17 @@ export function recipientEmail(
     doc: {
       preheader: `${amount}-ийн үнэрийн бэлэг таныг хүлээж байна`,
       hero: {
+        // Нүүр = анхдагч `/image` (OG-той нэг URL — CDN кэш давхардахгүй).
         src: emailAssetUrl(siteUrl, `/api/gift-cards/${card.token}/image`),
         alt: `Vonscent бэлгийн карт — ${amount}`,
         width: 504,
         height: 318,
         href: link,
+        // Мэндчилгээний ар тал (код, QR-гүй — код доор тусдаа HTML-ээр).
+        secondary: {
+          src: emailAssetUrl(siteUrl, `/api/gift-cards/${card.token}/image?side=back`),
+          alt: `${card.from_name}-ийн мэндчилгээ: ${card.message || "бэлгийн карт"}`,
+        },
       },
       heading: `${card.recipient_name}, танд бэлэг ирлээ`,
       paragraphs: [

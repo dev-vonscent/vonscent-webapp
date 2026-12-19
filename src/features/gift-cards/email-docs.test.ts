@@ -24,6 +24,12 @@ describe("recipientEmail", () => {
     expect(subject).toBe("Болд танд Vonscent-ийн бэлгийн карт илгээлээ");
     expect(html).toContain(`https://vonscent.mn/gift/${card.token}`);
     expect(html).toContain(`https://vonscent.mn/api/gift-cards/${card.token}/qr`);
+    // Нүүр ба мэндчилгээний ар тал — хоёр зураг, хоёулаа картын холбоостой.
+    expect(html).toContain(`https://vonscent.mn/api/gift-cards/${card.token}/image"`);
+    expect(html).toContain(
+      `https://vonscent.mn/api/gift-cards/${card.token}/image?side=back`,
+    );
+    expect(doc.hero?.secondary?.alt).toBe("Болд-ийн мэндчилгээ: Төрсөн өдрийн мэнд!");
     expect(html).toContain("VON-7K4P-Q9XM");
     expect(text).toContain("«Төрсөн өдрийн мэнд!» — Болд");
     expect(text).toMatch(/хүртэл оноо болгох боломжтой/u);
