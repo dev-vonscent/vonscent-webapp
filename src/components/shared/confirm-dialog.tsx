@@ -9,6 +9,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { LoadingButton } from "@/components/shared/loading-button";
 
 /**
@@ -100,6 +101,12 @@ export interface ConfirmOptions {
    * Амжилтгүй болсон ч цонх хаагдана; алдааг дуудагч тал өөрөө харуулна.
    */
   action?: () => Promise<void>;
+  /**
+   * Буцаах боломжгүй устгалтад: хэрэглэгч яг энэ үгийг (жишээ нь «Устга»)
+   * бичсэн үед л баталгаажуулах товч идэвхжинэ. Хоосон зай тайрч, том
+   * жижиг үсгийг ялгаж харьцуулна.
+   */
+  confirmText?: string;
 }
 
 /**
@@ -117,10 +124,13 @@ export function useConfirm(): [
 ] {
   const [state, setState] = React.useState<ConfirmOptions | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [typed, setTyped] = React.useState("");
+  const typedId = React.useId();
   // Held in a ref so resolving doesn't depend on a re-render landing first.
   const resolver = React.useRef<((ok: boolean) => void) | null>(null);
 
   const confirm = React.useCallback((options: ConfirmOptions) => {
+    setTyped("");
     setState(options);
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve;
@@ -133,7 +143,11 @@ export function useConfirm(): [
     resolver.current = null;
   }, []);
 
+  const needsText = state?.confirmText;
+  const textOk = !needsText || typed.trim() === needsText;
+
   async function accept() {
+    if (!textOk) return;
     const action = state?.action;
     if (!action) return settle(true);
     setBusy(true);
@@ -161,6 +175,27 @@ export function useConfirm(): [
         {state?.description && (
           <DialogDescription>{state.description}</DialogDescription>
         )}
+        {needsText && (
+          <form
+            className="space-y-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void accept();
+            }}
+          >
+            <label htmlFor={typedId} className="text-sm">
+              Баталгаажуулахын тулд <strong>{needsText}</strong> гэж бичнэ үү.
+            </label>
+            <Input
+              id={typedId}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              autoFocus
+              disabled={busy}
+            />
+          </form>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <Button
             variant="outline"
@@ -173,6 +208,7 @@ export function useConfirm(): [
             variant={state?.destructive ? "destructive" : "default"}
             onClick={accept}
             loading={busy}
+            disabled={!textOk}
           >
             {state?.confirmLabel ?? "Тийм"}
           </LoadingButton>

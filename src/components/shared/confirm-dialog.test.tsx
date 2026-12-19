@@ -67,3 +67,31 @@ describe("useConfirm action", () => {
     expect(results).toEqual([true]);
   });
 });
+
+describe("useConfirm confirmText", () => {
+  it("enables the confirm button only when the exact word is typed", async () => {
+    const results: boolean[] = [];
+    render(
+      <Harness
+        options={{ title: "Устгах уу?", confirmLabel: "Устгах", confirmText: "Устга" }}
+        onResult={(ok) => results.push(ok)}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "open" }));
+    const confirmBtn = await screen.findByRole("button", { name: "Устгах" });
+    expect(confirmBtn.hasAttribute("disabled")).toBe(true);
+
+    const input = screen.getByRole("textbox");
+    await userEvent.type(input, "устга");
+    expect(confirmBtn.hasAttribute("disabled")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(results).toEqual([]);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, " Устга ");
+    expect(confirmBtn.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(confirmBtn);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(results).toEqual([true]);
+  });
+});
