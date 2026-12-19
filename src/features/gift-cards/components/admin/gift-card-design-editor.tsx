@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { mutateJson } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
 import { GiftCardFace, GiftCardMessageBackFace } from "../gift-card-face";
@@ -91,6 +92,7 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
   const [v, setV] = React.useState(design);
   const [showSafe, setShowSafe] = React.useState(false);
   const [side, setSide] = React.useState<CardSide>("front");
+  const [confirm, confirmDialog] = useConfirm();
   const set = <K extends keyof AdminGiftCardDesign>(k: K, value: AdminGiftCardDesign[K]) =>
     setV((prev) => ({ ...prev, [k]: value }));
   // Элемент бүрийн өнгө — тохируулаагүй нь хуучин fallback-аар эхэлнэ.
@@ -137,8 +139,34 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
     }
   }
 
+  async function remove() {
+    let deleted = false;
+    await confirm({
+      title: `«${design.title}» загварыг устгах уу?`,
+      description:
+        "Загвар болон түүний дэвсгэр зургууд бүрмөсөн устна. Энэ загвараар карт үүссэн бол устгах боломжгүй — оронд нь нууна уу.",
+      confirmLabel: "Устгах",
+      destructive: true,
+      confirmText: "Устга",
+      action: async () => {
+        deleted = await mutateJson(
+          `/api/admin/gift-card-designs/${design.id}`,
+          "DELETE",
+          {},
+          "Устгаж чадсангүй",
+        );
+      },
+    });
+    if (deleted) {
+      toast.success("Загвар устгагдлаа.");
+      setOpen(false);
+      router.refresh();
+    }
+  }
+
   return (
     <>
+      {confirmDialog}
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         <Pencil className="size-4" aria-hidden="true" /> Засах
       </Button>
@@ -149,9 +177,20 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
         className="md:max-w-3xl"
         // Товч доор тайрагдахгүй: зөвхөн дунд хэсэг гүйнэ.
         footer={
-          <LoadingButton type="submit" form={formId} loading={pending} className="w-full">
-            Хадгалах
-          </LoadingButton>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={remove}
+              disabled={pending}
+              aria-label="Загвар устгах"
+            >
+              <Trash2 className="size-4" aria-hidden="true" /> Устгах
+            </Button>
+            <LoadingButton type="submit" form={formId} loading={pending} className="flex-1">
+              Хадгалах
+            </LoadingButton>
+          </div>
         }
       >
         <form id={formId} onSubmit={save} className="grid gap-5 md:grid-cols-2">
