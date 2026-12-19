@@ -23,8 +23,10 @@ import {
 } from "@/lib/validators/gift-card";
 import { GENERIC_ERROR, ORDER_MESSAGES } from "../messages";
 import { GIFT_CARD_DRAFT_KEY, formatGiftAmount } from "../lib";
+import type { CardSide } from "../layout";
 import type { GiftCardDesign } from "../types";
 import { GiftCardFace } from "./gift-card-face";
+import { GiftCardSides } from "./gift-card-sides";
 
 
 const DELIVERY_OPTIONS = [
@@ -59,10 +61,11 @@ const RULES = [
 
 /**
  * Утсан дээр карт дээд талд наалттай тул focus авсан талбар түүний ард
- * нуугдахгүй: толгой + картын өндөр (өргөн × 756/1200, max-w-sm) + зай.
+ * нуугдахгүй: толгой + картын өндөр (өргөн × 756/1200, max-w-sm) + «Нүүр /
+ * Мэндчилгээ» сонголт (2.25rem + mt-2) + зай.
  */
 const STICKY_SCROLL_MARGIN =
-  "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,24rem)*0.63+1.5rem)]";
+  "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,24rem)*0.63+4.25rem)]";
 
 function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
   return (
@@ -105,6 +108,10 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
   const router = useRouter();
   const { profile, loading: profileLoading } = useProfileSummary();
   const [serverError, setServerError] = React.useState<string | null>(null);
+  // Preview-ийн аль тал: загвар/дүн сонгоход нүүр, мэндчилгээ бичихэд ар тал
+  // руу өөрөө эргэнэ — бичсэн үг шууд харагдана. Сонголтоор гараар ч болно.
+  const [side, setSide] = React.useState<CardSide>("front");
+  const showBack = () => setSide("back");
   // Идемпотентын түлхүүр: давхар дарахад нэг захиалга; алдааны дараа шинэ.
   const [requestId, setRequestId] = React.useState(() => crypto.randomUUID());
   const renewRequestId = () => setRequestId(crypto.randomUUID());
@@ -258,7 +265,13 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
       {/* Компьютер: баруун баганад наалттай. */}
       <div className="hidden md:order-2 md:block">
         <div className="space-y-3 md:sticky md:top-(--header-offset) md:transition-[top] md:duration-300 md:ease-out">
-          <GiftCardFace design={design} priority text={faceText} />
+          <GiftCardSides
+            design={design}
+            text={faceText}
+            side={side}
+            onSideChange={setSide}
+            priority
+          />
           {pointsNote}
         </div>
       </div>
@@ -273,11 +286,14 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
             энэ wrapper дуусаж карт өөрөө гүйж гарна. */}
         <div className="space-y-10">
           <div className="bg-background sticky top-(--header-offset) z-20 -mx-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out md:hidden">
-            <GiftCardFace
+            <GiftCardSides
               design={design}
-              priority
               text={faceText}
-              className="mx-auto max-w-sm shadow-md"
+              side={side}
+              onSideChange={setSide}
+              priority
+              className="mx-auto max-w-sm"
+              cardClassName="shadow-md"
             />
           </div>
 
@@ -293,6 +309,7 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                     aria-pressed={selected}
                     onClick={(e) => {
                       setValue("designId", d.id);
+                      setSide("front");
                       // Утсан дээрх хэвтээ эгнээнд хагас харагдаж байсан бол.
                       e.currentTarget.scrollIntoView({
                         behavior: "smooth",
@@ -348,7 +365,10 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                     key={amount}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => setValue("amount", amount)}
+                    onClick={() => {
+                      setValue("amount", amount);
+                      setSide("front");
+                    }}
                     className={cn(
                       "h-12 rounded-xl text-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
@@ -376,6 +396,7 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                   className={STICKY_SCROLL_MARGIN}
                   {...fieldErrorProps("recipientName", errors.recipientName?.message)}
                   {...register("recipientName")}
+                  onFocus={showBack}
                 />
                 <FieldError
                   id="recipientName"
@@ -391,6 +412,7 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                   className={STICKY_SCROLL_MARGIN}
                   {...fieldErrorProps("fromName", errors.fromName?.message)}
                   {...register("fromName")}
+                  onFocus={showBack}
                 />
                 <FieldError id="fromName" message={errors.fromName?.message} />
               </div>
@@ -412,6 +434,7 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                 )}
                 {...fieldErrorProps("message", errors.message?.message)}
                 {...register("message")}
+                onFocus={showBack}
               />
               <FieldError id="message" message={errors.message?.message} />
               {!values.message && design.defaultMessage && (

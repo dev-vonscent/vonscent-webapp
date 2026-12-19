@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { env } from "@/lib/env";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
-import { GiftCardFace } from "@/features/gift-cards/components/gift-card-face";
+import { GiftCardSides } from "@/features/gift-cards/components/gift-card-sides";
 import { GiftCardRedeemAction } from "@/features/gift-cards/components/gift-card-redeem";
 import {
   GiftCardFaq,
@@ -107,11 +107,18 @@ export default async function GiftPage({
         {card.amount.toLocaleString("mn-MN")}₮-ийн бэлгийн карт
       </h1>
 
-      <GiftCardFace
+      {/* Нүүр ба мэндчилгээ (имэйлийн хоёр зурагтай ижил renderer). */}
+      <GiftCardSides
         className="mt-6"
         priority
         design={card.design}
-        text={card}
+        // Client component-д зөвхөн картын текст (бүх view биш).
+        text={{
+          amount: card.amount,
+          recipientName: card.recipientName,
+          message: card.message,
+          fromName: card.fromName,
+        }}
       />
 
       <div className="mt-6">
