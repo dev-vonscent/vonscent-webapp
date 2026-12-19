@@ -3,6 +3,7 @@ import { revalidatePublic } from "@/lib/cache";
 import { storagePath } from "@/lib/storage/storage";
 import { giftCardDesignSchema } from "@/lib/validators/gift-card";
 import { giftCardsAdminGate } from "@/features/gift-cards/admin-api";
+import { isDesignImagePath } from "@/features/gift-cards/design-image";
 
 /**
  * Админ: загвар засах (нэр, гарчиг, мэндчилгээ, дэвсгэр зураг, өнгө, идэвх,
@@ -27,7 +28,9 @@ export async function PATCH(
   }
   const v = parsed.data;
   const imagePath = v.imageUrl ? storagePath(v.imageUrl) : null;
-  if (v.imageUrl && !imagePath) {
+  // Зөвхөн энэ загварын upload (`/image` route) эсвэл хуучин `gift-cards/`
+  // — өөр хавтсын (бараа, баннер) зургийг картын дэвсгэр болгохгүй.
+  if (v.imageUrl && (!imagePath || !isDesignImagePath(id, imagePath))) {
     return NextResponse.json(
       { error: "Зургийг энэ хуудаснаас байршуулна уу." },
       { status: 400 },

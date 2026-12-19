@@ -9,10 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
-import { ImageUpload } from "@/features/admin/components/image-upload";
 import { mutateJson } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
 import { GiftCardFace } from "../gift-card-face";
+import { GiftCardDesignImageField } from "./gift-card-design-image-field";
 import type { AdminGiftCardDesign } from "../../admin-api";
 
 const HEX = /^#[0-9a-fA-F]{6}$/u;
@@ -120,17 +120,11 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
               }}
               text={{ amount: 100000 }}
             />
-            <ImageUpload
-              compact
-              folder="gift-cards"
-              label="Зураг"
+            <GiftCardDesignImageField
+              designId={design.id}
               value={v.imageUrl}
               onChange={(url) => set("imageUrl", url)}
             />
-            <p className="text-muted-foreground text-xs">
-              1536×1024-ээс том, текстгүй зураг. Чимэглэл зөвхөн баруун талд —
-              бичгийг систем тавина.
-            </p>
           </div>
           <div className="space-y-3 md:order-1">
             <div className="space-y-1.5">
