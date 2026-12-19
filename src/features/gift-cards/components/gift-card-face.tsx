@@ -51,7 +51,9 @@ function BrandMark({ height }: { height: number }) {
 }
 
 /**
- * Бэлгийн картын нүүр (gift-cards-plan §9.1) — DOM wrapper.
+ * Бэлгийн картын нүүр (gift-cards-plan §9.1) — DOM wrapper. Загварын cover:
+ * лого, дүн, гарчиг, ерөнхий текст, чимэглэл. Хэрэглэгчийн нэр, мэндчилгээ,
+ * илгээгч ЭНД ГАРАХГҮЙ — ар тал (`GiftCardMessageBackFace`).
  *
  * Зураг нь `GiftCardFront` (`card-render.tsx`) — PNG route-тэй НЭГ renderer,
  * байрлал нь `layout.ts`. Энд зөвхөн DOM-д хамаарах зүйл: хүрээ,
@@ -67,17 +69,16 @@ export function GiftCardFace({
   priority = false,
 }: {
   design: GiftCardDesign;
-  text: GiftCardFaceText;
+  /** Нүүр нь cover — зөвхөн дүн (нэр/мэндчилгээ нь `GiftCardMessageBackFace`). */
+  text: Pick<GiftCardFaceText, "amount">;
   className?: string;
   priority?: boolean;
 }) {
-  const recipient = text.recipientName.trim();
-
   return (
     <CardFrame
       bgColor={design.bgColor}
       className={className}
-      label={`Vonscent бэлгийн карт, ${formatGiftAmount(text.amount)}${recipient ? `, ${recipient}-д` : ""}`}
+      label={`Vonscent бэлгийн карт, ${formatGiftAmount(text.amount)}, ${design.heading}`}
     >
       <GiftCardFront
         design={design}

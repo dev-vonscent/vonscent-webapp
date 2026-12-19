@@ -118,12 +118,7 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
                 defaultMessage: v.defaultMessage,
                 accentColor: v.accentColor,
               }}
-              text={{
-                amount: 100000,
-                recipientName: "Сараа",
-                message: "",
-                fromName: "Болд",
-              }}
+              text={{ amount: 100000 }}
             />
             <ImageUpload
               compact

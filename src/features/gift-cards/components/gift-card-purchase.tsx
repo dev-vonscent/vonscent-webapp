@@ -323,12 +323,7 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                       <GiftCardFace
                         design={d}
                         className="rounded-lg shadow-none group-focus-visible:ring-2 group-focus-visible:ring-ring"
-                        text={{
-                          amount: values.amount,
-                          recipientName: "",
-                          message: " ",
-                          fromName: "",
-                        }}
+                        text={{ amount: values.amount }}
                       />
                       {/* Хүрээ биш: карт бүр өөр өнгөтэй тул хүрээ нь
                           зарим дээр уусаж, заримд хэт хүнд харагддаг.
