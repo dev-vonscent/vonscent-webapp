@@ -8,6 +8,7 @@ import type {
   GiftCardPublicView,
   MyGiftCard,
 } from "./types";
+import { parseOverlayColors } from "./layout";
 
 /**
  * Бэлгийн картын уншилт (0179). `gift_cards`-д RLS эрх байхгүй — бүгд service
@@ -15,7 +16,7 @@ import type {
  */
 
 const DESIGN_SELECT =
-  "id, title, heading, default_message, image_path, back_image_path, bg_color, text_color, muted_color, accent_color, sort_order, is_active";
+  "id, title, heading, default_message, image_path, back_image_path, bg_color, text_color, muted_color, accent_color, overlay_colors, sort_order, is_active";
 
 function toDesign(row: GiftCardDesignRow): GiftCardDesign {
   return {
@@ -29,6 +30,7 @@ function toDesign(row: GiftCardDesignRow): GiftCardDesign {
     textColor: row.text_color,
     mutedColor: row.muted_color,
     accentColor: row.accent_color,
+    overlayColors: parseOverlayColors(row.overlay_colors),
   };
 }
 
@@ -79,6 +81,7 @@ const FALLBACK_DESIGN: GiftCardDesign = {
   textColor: "#FFFFFF",
   mutedColor: "#B8C0D6",
   accentColor: "#C9A86A",
+  overlayColors: null,
 };
 
 /**

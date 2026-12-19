@@ -15,6 +15,7 @@ import {
   BACK_LAYOUT,
   CARD_SIDES,
   FRONT_LAYOUT,
+  resolveOverlayColors,
   type CardSide,
   type CardUnit,
 } from "@/features/gift-cards/layout";
@@ -66,7 +67,8 @@ export async function GET(
     interFonts(),
     // Мэндчилгээний фонт зөвхөн ар талд.
     side === "back" ? caveatFonts() : [],
-    brandMarkDataUrl(new URL(req.url).origin, d.textColor),
+    // Лого тал бүрт өөрийн өнгөөр (`overlay_colors.<side>.logo`).
+    brandMarkDataUrl(new URL(req.url).origin, resolveOverlayColors(d)[side].logo),
     // Тал бүр өөрийн дэвсгэртэй: нүүр `imageUrl`, ар `backImageUrl`;
     // байхгүй бол загварын цул өнгө (+ чимэглэл/хүрээ).
     bgUrl ? designBackgroundDataUrl(bgUrl, x(CARD_W), x(CARD_H)) : null,

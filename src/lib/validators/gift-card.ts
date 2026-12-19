@@ -5,6 +5,7 @@ import {
   GIFT_CARD_LIMITS,
   type GiftCardAmount,
 } from "@/lib/constants";
+import { OVERLAY_COLOR_KEYS } from "@/features/gift-cards/layout";
 
 /**
  * Бэлгийн карт (0179, gift-cards-plan §2.1). Client form (zodResolver) ба
@@ -134,6 +135,24 @@ const hex = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/u, "Өнгийг #RRGGBB хэлбэрээр бичнэ үү.");
 
+/** Overlay элемент бүрийн өнгө (0233) — мэдэгдэх түлхүүр л, HEX заавал. */
+const overlaySide = <K extends string>(keys: readonly K[]) =>
+  z
+    .object(
+      Object.fromEntries(keys.map((k) => [k, hex.optional()])) as Record<
+        K,
+        z.ZodOptional<typeof hex>
+      >,
+    )
+    .strict();
+
+export const giftCardOverlayColorsSchema = z
+  .object({
+    front: overlaySide(OVERLAY_COLOR_KEYS.front).optional(),
+    back: overlaySide(OVERLAY_COLOR_KEYS.back).optional(),
+  })
+  .strict();
+
 export const giftCardDesignSchema = z.object({
   title: z.string().trim().min(1, "Нэрээ бичнэ үү.").max(40),
   heading: z.string().trim().min(1, "Гарчгаа бичнэ үү.").max(60),
@@ -145,10 +164,16 @@ export const giftCardDesignSchema = z.object({
    * null бол хасна.
    */
   backImageUrl: z.string().trim().url().nullable().optional(),
-  bgColor: hex,
-  textColor: hex,
-  mutedColor: hex,
-  accentColor: hex.nullable(),
+  /**
+   * Хуучин 3 өнгө — админ UI-гаас хассан (BG picker байхгүй). Орхивол
+   * (шинэ client) баганыг хөндөхгүй: зураггүй загварын fallback хэвээр.
+   */
+  bgColor: hex.optional(),
+  textColor: hex.optional(),
+  mutedColor: hex.optional(),
+  accentColor: hex.nullable().optional(),
+  /** Орхивол (хуучин client) `overlay_colors` хөндөгдөхгүй. */
+  overlayColors: giftCardOverlayColorsSchema.optional(),
   sortOrder: z.number().int().min(0).max(10000),
   isActive: z.boolean(),
 });

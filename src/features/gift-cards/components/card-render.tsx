@@ -2,19 +2,23 @@ import type { CSSProperties, ReactNode } from "react";
 import type { GiftCardDesign, GiftCardFaceText } from "../types";
 import {
   BACK_LAYOUT as B,
-  FRONT_FALLBACK_SUBTEXT,
+  BACK_PAPER,
+  CARD_W,
   FRONT_LAYOUT as L,
   clampText,
   money,
   ornamentColor,
+  resolveOverlayColors,
   type CardUnit,
 } from "../layout";
 import { GiftCardOrnament } from "./card-ornaments";
 
 /**
- * Бэлгийн картын нүүр (`GiftCardFront`, загварын cover — хувийн текстгүй) ба
- * мэндчилгээний ар тал (`GiftCardMessageBack`, нэр/мэндчилгээ/илгээгч)-ын НЭГ renderer — DOM preview (`GiftCardFace`) ба PNG
- * (`/api/gift-cards/[token]/image`, satori) хоёулаа үүнийг зурна.
+ * Бэлгийн картын нүүр (`GiftCardFront`, загварын cover — лого, дүн,
+ * vonscent.mn л) ба мэндчилгээний ар тал (`GiftCardMessageBack`, Хэнд /
+ * Хэнээс / мэндчилгээ)-ын НЭГ renderer — DOM preview (`GiftCardFace`), админ
+ * preview ба PNG (`/api/gift-cards/[token]/image`, satori → имэйл) бүгд
+ * үүнийг зурна. Элемент бүрийн өнгө `resolveOverlayColors(design)`-оос.
  *
  * Satori-д тохирох байх ёстой тул: зөвхөн inline style (Tailwind класс,
  * `next/image`, browser API, hook-гүй), олон хүүхэдтэй div бүр
@@ -29,7 +33,8 @@ import { GiftCardOrnament } from "./card-ornaments";
  * Орчноос хамаарах хоёр хэсэг slot-оор ирнэ:
  *   background — DOM `next/image`, PNG sharp-аар бэлдсэн JPEG data URL
  *                (нүүр `design.imageUrl`, ар `design.backImageUrl`)
- *   logo       — DOM `.brand-mark` (CSS mask), PNG будсан PNG data URL
+ *   logo       — DOM `.brand-mark` (CSS mask, wrapper-ийн `color`-оос),
+ *                PNG `overlay.<side>.logo` өнгөөр будсан PNG data URL
  *
  * Код ХЭЗЭЭ Ч энд гарахгүй: карт хуваалцагдана, код нь нууц (§5.3).
  */
@@ -67,11 +72,9 @@ export function GiftCardFront({
   /** PNG-д заавал (satori-д удамшил байхгүй); DOM сайтын фонтоос удамшина. */
   fontFamily?: string;
 }) {
-  const heading = clampText(design.heading, L.heading.maxChars);
-  const subtext = clampText(
-    design.defaultMessage?.trim() || FRONT_FALLBACK_SUBTEXT,
-    L.subtext.maxChars,
-  );
+  // Загварын гарчиг/тайлбар (`heading`, `defaultMessage`) нүүрэнд зурагдахгүй —
+  // зурагт шингэсэн бичигтэй давхардана. Систем: лого, дүн, vonscent.mn л.
+  const c = resolveOverlayColors(design).front;
 
   return (
     <div
@@ -101,6 +104,7 @@ export function GiftCardFront({
           left: u(L.padX),
           top: u(L.padTop),
           height: u(L.logo.height),
+          color: c.logo,
           display: "flex",
         }}
       >
@@ -112,85 +116,15 @@ export function GiftCardFront({
           position: "absolute",
           right: u(L.padX),
           top: u(L.padTop),
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-end",
-          textAlign: "right",
+          fontSize: u(L.amount.fontSize),
+          fontWeight: L.amount.weight,
           fontVariantNumeric: "tabular-nums",
-        }}
-      >
-        <div
-          style={{
-            fontSize: u(L.amount.fontSize),
-            fontWeight: L.amount.weight,
-            lineHeight: 1,
-          }}
-        >
-          {money(text.amount)}
-        </div>
-        <div
-          style={{
-            marginTop: u(L.points.marginTop),
-            fontSize: u(L.points.fontSize),
-            fontWeight: L.points.weight,
-            color: design.mutedColor,
-          }}
-        >
-          {`= ${text.amount.toLocaleString("en-US")} V point`}
-        </div>
-      </div>
-
-      <div
-        style={{
-          position: "absolute",
-          left: u(L.padX),
-          top: u(L.body.top),
-          height: u(L.body.height),
-          width: u(L.body.width),
+          lineHeight: 1,
+          color: c.amount,
           display: "flex",
-          flexDirection: "column",
-          // Safe area-д босоогоор голлоно — богино гарчиг дээш наалдахгүй.
-          justifyContent: "center",
         }}
       >
-        <div
-          style={{
-            marginBottom: u(L.eyebrow.marginBottom),
-            fontSize: u(L.eyebrow.fontSize),
-            fontWeight: L.eyebrow.weight,
-            letterSpacing: u(L.eyebrow.letterSpacing),
-            // Дэвсгэр зурагтай бол өргөлт зурагтай зөрж магадгүй — бүдэг текст.
-            color: background ? design.mutedColor : ornamentColor(design),
-            display: "flex",
-          }}
-        >
-          БЭЛГИЙН КАРТ
-        </div>
-        <div
-          style={{
-            ...clampLines(L.heading.maxLines),
-            fontSize: u(L.heading.fontSize),
-            lineHeight: L.heading.lineHeight,
-            fontWeight: L.heading.weight,
-            letterSpacing: u(L.heading.letterSpacing),
-          }}
-        >
-          {heading}
-        </div>
-        <div
-          style={{
-            ...clampLines(L.subtext.maxLines),
-            marginTop: u(L.subtext.marginTop),
-            maxWidth: u(L.subtext.maxWidth),
-            fontSize: u(L.subtext.fontSize),
-            lineHeight: L.subtext.lineHeight,
-            color: design.mutedColor,
-            overflowWrap: "break-word",
-            wordBreak: "break-word",
-          }}
-        >
-          {subtext}
-        </div>
+        {money(text.amount)}
       </div>
 
       <div
@@ -201,7 +135,7 @@ export function GiftCardFront({
           fontSize: u(L.footer.fontSize),
           fontWeight: L.footer.weight,
           letterSpacing: u(L.footer.letterSpacing),
-          color: design.mutedColor,
+          color: c.footer,
           display: "flex",
         }}
       >
@@ -213,11 +147,15 @@ export function GiftCardFront({
 
 /**
  * Ар тал — захидал маягийн мэндчилгээ. Дэвсгэр нь `design.backImageUrl`
- * (байхгүй бол цул өнгө + давхар нимгэн хүрээ), «Сараа танд,» → мэндчилгээ
- * (4 мөр хүртэл) → «— Болд». Код, QR, token ХЭЗЭЭ Ч энд орохгүй — PNG нь
- * хуваалцагдана. Хоосон нэр (preview-д бичиж амжаагүй) бол тэр мөр
- * зурагдахгүй. Гар бичмэлийг хазайлгахгүй (rotate) — satori ба браузерын
- * transform-origin/мөр таслалт зөрдөг.
+ * (бүх загварт ижил цаасан самбартай — `BACK_PAPER`; байхгүй бол цул өнгө +
+ * давхар нимгэн хүрээ). Тасархайд том лого, цаасны баруун дээд дүн, цаасны
+ * голд «Хэнд: Номин» / «Хэнээс: Тэмүүлэн» блок → нимгэн шугам → мэндчилгээ
+ * (Caveat, зүүн тийш, бага зэрэг хазайсан, мөр шилжилт хадгална, 5 мөр
+ * хүртэл), цаасны доор vonscent.mn. Илгээгч зөвхөн блокт —
+ * баруун доод гарын үсэг байхгүй. Код, QR, token ХЭЗЭЭ Ч энд орохгүй — PNG нь
+ * хуваалцагдана. Нэр хоосон (preview-д бичиж амжаагүй) бол label үлдэж нэр
+ * хоосон. Мэндчилгээний хазайлт `rotate` + `transformOrigin: 0 0` — эргэлт
+ * layout-ын дараа тул мөр таслалт DOM, satori хоёрт ижил.
  */
 export function GiftCardMessageBack({
   design,
@@ -240,17 +178,19 @@ export function GiftCardMessageBack({
   logo: ReactNode;
   fontFamily?: string;
   /**
-   * Гар бичмэл хэсгийн (мэндчилгээ, хаяглалт, гарын үсэг) фонт (Caveat →
-   * Inter). DOM `GIFT_MESSAGE_FONT_FAMILY`, PNG `GIFT_MESSAGE_OG_FONT_FAMILY`.
+   * Гар бичмэл хэсгийн (нэрс, мэндчилгээ) фонт (Caveat → Inter). DOM
+   * `GIFT_MESSAGE_FONT_FAMILY`, PNG `GIFT_MESSAGE_OG_FONT_FAMILY`.
    */
   messageFontFamily?: string;
 }) {
-  const recipient = clampText(text.recipientName, B.salutation.maxChars);
-  const from = clampText(text.fromName, B.signature.maxChars);
+  const recipient = clampText(text.recipientName, B.names.name.maxChars);
+  const from = clampText(text.fromName, B.names.name.maxChars);
   const message = clampText(
-    text.message.trim() || design.defaultMessage || "",
+    (text.message.trim() || design.defaultMessage || "").replace(/\r\n?/gu, "\n"),
     B.message.maxChars,
   );
+  const c = resolveOverlayColors(design).back;
+  // Хүрээ нь зураггүй үеийн fallback чимэглэл — overlay биш.
   const ink = ornamentColor(design);
   const hand: CSSProperties = messageFontFamily
     ? { fontFamily: messageFontFamily }
@@ -270,6 +210,49 @@ export function GiftCardMessageBack({
         display: "flex",
       }}
     />
+  );
+
+  /** «Хэнд: Номин» — label + нэр нэг өнгөөр, нэр нь `labelWidth`-ээс эхэлнэ. */
+  const row = (label: string, name: string, color: string, first: boolean) => (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "baseline",
+        color,
+        ...(!first && { marginTop: u(B.names.rowGap) }),
+      }}
+    >
+      <div
+        style={{
+          width: u(B.names.labelWidth),
+          flexShrink: 0,
+          fontSize: u(B.names.label.fontSize),
+          fontWeight: B.names.label.weight,
+          letterSpacing: u(B.names.label.letterSpacing),
+          opacity: B.names.label.opacity,
+          display: "flex",
+        }}
+      >
+        {label}
+      </div>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          fontSize: u(B.names.name.fontSize),
+          lineHeight: B.names.name.lineHeight,
+          // Хоосон нэртэй мөр ч ижил өндөртэй (preview бичиж эхлэхээс өмнө).
+          minHeight: u(B.names.name.fontSize * B.names.name.lineHeight),
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          display: "flex",
+          ...hand,
+        }}
+      >
+        {name}
+      </div>
+    </div>
   );
 
   return (
@@ -295,9 +278,10 @@ export function GiftCardMessageBack({
       <div
         style={{
           position: "absolute",
-          left: u(B.padX),
-          top: u(B.padY),
+          left: u(B.logo.left),
+          top: u(B.logo.top),
           height: u(B.logo.height),
+          color: c.logo,
           display: "flex",
         }}
       >
@@ -307,72 +291,62 @@ export function GiftCardMessageBack({
       <div
         style={{
           position: "absolute",
-          right: u(B.padX),
-          top: u(B.padY),
+          right: u(CARD_W - BACK_PAPER.x - BACK_PAPER.w + B.amount.right),
+          top: u(B.amount.top),
+          fontSize: u(B.amount.fontSize),
+          fontWeight: B.amount.weight,
+          fontVariantNumeric: "tabular-nums",
+          lineHeight: 1,
+          color: c.amount,
           display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-end",
         }}
       >
-        <div
-          style={{
-            fontSize: u(B.eyebrow.fontSize),
-            fontWeight: B.eyebrow.weight,
-            letterSpacing: u(B.eyebrow.letterSpacing),
-            color: ink,
-            display: "flex",
-          }}
-        >
-          БЭЛГИЙН КАРТ
-        </div>
-        <div
-          style={{
-            marginTop: u(B.amount.marginTop),
-            fontSize: u(B.amount.fontSize),
-            fontWeight: B.amount.weight,
-            fontVariantNumeric: "tabular-nums",
-            lineHeight: 1,
-            display: "flex",
-          }}
-        >
-          {money(text.amount)}
-        </div>
+        {money(text.amount)}
       </div>
 
       <div
         style={{
           position: "absolute",
-          left: u(B.padX),
+          left: u(B.letter.left),
           top: u(B.letter.top),
           bottom: u(B.letter.bottom),
           width: u(B.letter.width),
           display: "flex",
           flexDirection: "column",
+          // Цаасан дээр босоогоор голлоно — богино мэндчилгээ дээш наалдахгүй.
           justifyContent: "center",
-          ...hand,
+          alignItems: "stretch",
         }}
       >
-        {recipient ? (
-          <div
-            style={{
-              ...clampLines(B.salutation.maxLines),
-              fontSize: u(B.salutation.fontSize),
-              lineHeight: B.salutation.lineHeight,
-            }}
-          >
-            {`${recipient} танд,`}
-          </div>
-        ) : null}
+        {row("Хэнд:", recipient, c.to, true)}
+        {row("Хэнээс:", from, c.from, false)}
+        <div
+          style={{
+            marginTop: u(B.divider.marginTop),
+            height: u(B.divider.stroke),
+            backgroundColor: c.divider,
+            display: "flex",
+          }}
+        />
         {message ? (
           <div
             style={{
               ...clampLines(B.message.maxLines),
-              ...(recipient && { marginTop: u(B.message.marginTop) }),
+              marginTop: u(B.message.marginTop),
               fontSize: u(B.message.fontSize),
               lineHeight: B.message.lineHeight,
               fontWeight: B.message.weight,
+              color: c.message,
+              textAlign: "left",
+              // Хэрэглэгчийн мөр шилжилт хадгалагдана (давхар зай нэг болно),
+              // урт мөр өргөндөө нугарна — satori ч `pre-line`-ийг дэмждэг.
+              whiteSpace: "pre-line",
               overflowWrap: "break-word",
               wordBreak: "break-word",
+              // Гараар бичсэн мэт бага зэрэг өгсүүлнэ (layout-ын дараа эргэнэ).
+              transform: `rotate(${B.message.rotate}deg)`,
+              transformOrigin: "0 0",
+              ...hand,
             }}
           >
             {message}
@@ -380,35 +354,15 @@ export function GiftCardMessageBack({
         ) : null}
       </div>
 
-      {from ? (
-        <div
-          style={{
-            position: "absolute",
-            right: u(B.padX),
-            bottom: u(B.signature.bottom),
-            maxWidth: u(B.signature.maxWidth),
-            fontSize: u(B.signature.fontSize),
-            lineHeight: B.signature.lineHeight,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            display: "flex",
-            ...hand,
-          }}
-        >
-          {`— ${from}`}
-        </div>
-      ) : null}
-
       <div
         style={{
           position: "absolute",
-          left: u(B.padX),
-          bottom: u(B.padY),
+          left: u(B.footer.left),
+          bottom: u(B.footer.bottom),
           fontSize: u(B.footer.fontSize),
           fontWeight: B.footer.weight,
           letterSpacing: u(B.footer.letterSpacing),
-          color: design.mutedColor,
+          color: c.footer,
           display: "flex",
         }}
       >

@@ -5,6 +5,10 @@ import { getStaffUser } from "@/lib/auth/guard";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicUrl } from "@/lib/storage/storage";
+import {
+  parseOverlayColors,
+  type StoredOverlayColors,
+} from "./layout";
 import type {
   GiftCardDesignRow,
   GiftCardRow,
@@ -220,6 +224,7 @@ export interface AdminGiftCardDesign {
   textColor: string;
   mutedColor: string;
   accentColor: string | null;
+  overlayColors: StoredOverlayColors | null;
   sortOrder: number;
   isActive: boolean;
 }
@@ -243,6 +248,7 @@ export async function getAdminGiftCardDesigns(): Promise<AdminGiftCardDesign[]> 
     textColor: r.text_color,
     mutedColor: r.muted_color,
     accentColor: r.accent_color,
+    overlayColors: parseOverlayColors(r.overlay_colors),
     sortOrder: r.sort_order,
     isActive: r.is_active,
   }));

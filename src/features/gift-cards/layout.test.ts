@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BACK_LAYOUT,
+  BACK_PAPER,
   BACK_SAFE_AREAS,
   CARD_H,
   CARD_W,
@@ -11,6 +12,8 @@ import {
   contrastRatio,
   money,
   ornamentColor,
+  parseOverlayColors,
+  resolveOverlayColors,
 } from "./layout";
 
 describe("clampText", () => {
@@ -52,24 +55,12 @@ describe("FRONT_SAFE_AREAS", () => {
     const h = L.logo.height;
     inside({ x: L.padX, y: L.padTop, w: Math.round(h * (233 / 240)), h }, A.logo);
   });
-  it("дүн + V point баруун дээд safe area дотор (1,000,000₮ ~0.56em/тэмдэгт)", () => {
+  it("дүн баруун дээд safe area дотор (1,000,000₮ ~0.56em/тэмдэгт)", () => {
     const w = Math.ceil("1,000,000₮".length * L.amount.fontSize * 0.56);
-    const h = L.amount.fontSize + L.points.marginTop + L.points.fontSize * 1.25;
-    inside({ x: CARD_W - L.padX - w, y: L.padTop, w, h }, A.amount);
+    inside({ x: CARD_W - L.padX - w, y: L.padTop, w, h: L.amount.fontSize }, A.amount);
   });
-  it("гарчиг + ерөнхий текст зүүн дунд safe area дотор", () => {
-    const need =
-      L.eyebrow.fontSize +
-      L.eyebrow.marginBottom +
-      L.heading.fontSize * L.heading.lineHeight * L.heading.maxLines +
-      L.subtext.marginTop +
-      L.subtext.fontSize * L.subtext.lineHeight * L.subtext.maxLines;
-    expect(need).toBeLessThanOrEqual(L.body.height);
-    inside(
-      { x: L.padX, y: L.body.top + 1, w: L.body.width, h: L.body.height - 2 },
-      A.text,
-    );
-    expect(L.subtext.maxWidth).toBeLessThanOrEqual(L.body.width);
+  it("нүүр зөвхөн лого, дүн, вэб хаягийн safe area-тай (гарчиг/текст байхгүй)", () => {
+    expect(Object.keys(A).sort()).toEqual(["amount", "footer", "logo"]);
   });
   it("vonscent.mn зүүн доод safe area дотор", () => {
     const h = L.footer.fontSize * 1.25;
@@ -81,14 +72,7 @@ describe("FRONT_SAFE_AREAS", () => {
   it("зураггүй загварын тойрог дүнгийн хэсэгт орохгүй", () => {
     const { cx, cy, outer } = L.rings;
     expect(cy - outer.r).toBeGreaterThan(A.amount.y + A.amount.h);
-    expect(cx - outer.r).toBeGreaterThan(A.text.x + A.text.w);
-  });
-});
-
-describe("FRONT_LAYOUT", () => {
-  it("тэмдэгтийн хязгаар нь DB check-тэй ижил (0179)", () => {
-    expect(FRONT_LAYOUT.heading.maxChars).toBe(60);
-    expect(FRONT_LAYOUT.subtext.maxChars).toBe(120);
+    expect(cx - outer.r).toBeGreaterThan(A.logo.x + A.logo.w);
   });
 });
 
@@ -118,80 +102,133 @@ describe("ornamentColor", () => {
 describe("BACK_SAFE_AREAS", () => {
   const B = BACK_LAYOUT;
   const A = BACK_SAFE_AREAS;
+  const P = BACK_PAPER;
+  const rowH = B.names.name.fontSize * B.names.name.lineHeight;
+  /** Хамгийн урт (5 мөр) захидлын өндөр. */
+  const letterH =
+    rowH * 2 +
+    B.names.rowGap +
+    B.divider.marginTop +
+    B.divider.stroke +
+    B.message.marginTop +
+    B.message.fontSize * B.message.lineHeight * B.message.maxLines;
+  const box = CARD_H - B.letter.top - B.letter.bottom;
 
-  it("лого зүүн дээд safe area дотор", () => {
+  it("том лого цаасны тасархай дотор", () => {
     const h = B.logo.height;
-    inside({ x: B.padX, y: B.padY, w: Math.round(h * (233 / 240)), h }, A.logo);
+    inside({ x: B.logo.left, y: B.logo.top, w: Math.round(h * (233 / 240)), h }, A.logo);
+    expect(h).toBeGreaterThanOrEqual(100);
   });
-  it("«БЭЛГИЙН КАРТ» + 1,000,000₮ баруун дээд safe area дотор", () => {
-    const eyebrowW = Math.ceil(12 * (B.eyebrow.fontSize * 0.62 + B.eyebrow.letterSpacing));
-    const amountW = Math.ceil("1,000,000₮".length * B.amount.fontSize * 0.56);
-    const w = Math.max(eyebrowW, amountW);
-    const h = B.eyebrow.fontSize * 1.25 + B.amount.marginTop + B.amount.fontSize;
-    inside({ x: CARD_W - B.padX - w, y: B.padY, w, h }, A.amount);
+  it("дүн цаасны баруун дээд, тасархайн өндөрт", () => {
+    const w = Math.ceil("1,000,000₮".length * B.amount.fontSize * 0.56);
+    const right = P.x + P.w - B.amount.right;
+    inside({ x: right - w, y: B.amount.top, w, h: B.amount.fontSize }, A.amount);
+    expect(right).toBeLessThan(P.x + P.w);
   });
-  it("нүүр, ар хоёр баруун дээд буланг дүнд ижил үлдээнэ", () => {
-    expect(A.amount).toEqual(FRONT_SAFE_AREAS.amount);
+  it("нүүр, ар хоёр дүнгээ баруун дээд буланд", () => {
+    expect(A.amount.x).toBeGreaterThan(CARD_W / 2);
+    expect(FRONT_SAFE_AREAS.amount.x).toBeGreaterThan(CARD_W / 2);
   });
-  it("хаяглалт + мэндчилгээний хайрцаг letter safe area дотор", () => {
-    inside(
-      {
-        x: B.padX,
-        y: B.letter.top,
-        w: B.letter.width,
-        h: CARD_H - B.letter.top - B.letter.bottom,
-      },
-      A.letter,
-    );
+  it("захидлын блок цаасан дээр хэвтээ тэнхлэгээр голлосон", () => {
+    const center = B.letter.left + B.letter.width / 2;
+    expect(center).toBe(P.x + P.w / 2);
   });
-  it("гарын үсэг signature safe area дотор", () => {
-    const h = B.signature.fontSize * B.signature.lineHeight;
-    inside(
-      {
-        x: CARD_W - B.padX - B.signature.maxWidth,
-        y: CARD_H - B.signature.bottom - h,
-        w: B.signature.maxWidth,
-        h,
-      },
-      A.signature,
-    );
+  it("захидлын хайрцаг тасархайн доор, цаасан дотор, letter safe area дотор", () => {
+    expect(B.letter.top).toBeGreaterThan(P.y + P.notch.h);
+    expect(CARD_H - B.letter.bottom).toBeLessThan(P.y + P.h);
+    inside({ x: B.letter.left, y: B.letter.top, w: B.letter.width, h: box }, A.letter);
+    inside(A.letter, { x: P.x, y: P.y, w: P.w, h: P.h });
   });
-  it("vonscent.mn зүүн доод safe area дотор", () => {
+  it("5 мөр мэндчилгээ + хазайлт хайрцагт багтана", () => {
+    const lift = B.letter.width * Math.tan((Math.abs(B.message.rotate) * Math.PI) / 180);
+    expect(letterH).toBeLessThanOrEqual(box);
+    // Голлосон үед дээд/доод зай (box − letterH)/2 ≥ 0; баруун үзүүр өгсөнө.
+    expect(lift).toBeLessThan(B.message.marginTop + B.divider.marginTop);
+  });
+  it("нэрс label-ийн баганаас хойш нэг x-ээс эхэлнэ, label багтана", () => {
+    // «Хэнээс:» ~7 тэмдэгт × 0.62em.
+    const labelW = 7 * B.names.label.fontSize * 0.62;
+    expect(labelW).toBeLessThan(B.names.labelWidth);
+    // Нэр label-аас тод: том кегль.
+    expect(B.names.name.fontSize).toBeGreaterThan(B.names.label.fontSize * 2);
+  });
+  it("vonscent.mn цаасны доорх зурваст, safe area дотор", () => {
     const h = B.footer.fontSize * 1.25;
-    inside(
-      { x: B.padX, y: CARD_H - B.padY - h, w: 11 * B.footer.fontSize * 0.6, h },
-      A.footer,
-    );
+    const y = CARD_H - B.footer.bottom - h;
+    expect(y).toBeGreaterThan(P.y + P.h);
+    inside({ x: B.footer.left, y, w: 11 * B.footer.fontSize * 0.6, h }, A.footer);
   });
-  it("баруун талд чимэглэлийн зай үлдэнэ (letter-ийн баруун ирмэгээс ≥ 280px)", () => {
-    expect(CARD_W - (A.letter.x + A.letter.w)).toBeGreaterThanOrEqual(280);
+  it("баруун ирмэгийн чимэглэлд (тууз) ≥ 100px зай", () => {
+    expect(P.x + P.w - (B.letter.left + B.letter.width)).toBeGreaterThanOrEqual(100);
+  });
+  it("баруун доод илгээгчийн (гарын үсэг) хэсэг байхгүй", () => {
+    expect(Object.keys(A)).not.toContain("signature");
   });
 });
 
 describe("BACK_LAYOUT", () => {
-  it("хаяглалт + 4 мөр мэндчилгээ захидлын хайрцагт багтана", () => {
-    const { letter, salutation, message } = BACK_LAYOUT;
-    const box = CARD_H - letter.top - letter.bottom;
-    const need =
-      salutation.fontSize * salutation.lineHeight +
-      message.marginTop +
-      message.fontSize * message.lineHeight * message.maxLines;
-    expect(need).toBeLessThanOrEqual(box);
-  });
-  it("урт мэндчилгээ гарын үсгийн дээд ирмэгээс дээр дуусна", () => {
-    const { letter, signature } = BACK_LAYOUT;
-    const signatureTop = CARD_H - signature.bottom - signature.fontSize * signature.lineHeight;
-    expect(CARD_H - letter.bottom).toBeLessThan(signatureTop);
-  });
-  it("урт илгээгч «…»-аар тасарна", () => {
-    const out = clampText("Батмэндийн Энхтүвшин, Оюунчимэг нар", BACK_LAYOUT.signature.maxChars);
-    expect(out.endsWith("…")).toBe(true);
-    expect(Array.from(out)).toHaveLength(BACK_LAYOUT.signature.maxChars);
-  });
   it("тэмдэгтийн хязгаар нь DB check-тэй ижил (0179)", () => {
     expect(BACK_LAYOUT.message.maxChars).toBe(120);
-    expect(BACK_LAYOUT.salutation.maxChars).toBe(40);
-    // Гарын үсэг нь DB-ийн 40-өөс богино — «…»-аар тасарна.
-    expect(BACK_LAYOUT.signature.maxChars).toBeLessThan(40);
+    expect(BACK_LAYOUT.names.name.maxChars).toBe(40);
+  });
+});
+
+describe("overlay өнгө", () => {
+  const legacy = {
+    bgColor: "#0E1B3B",
+    textColor: "#FFFFFF",
+    mutedColor: "#B8C0D6",
+    accentColor: "#C9A86A",
+  };
+
+  it("тохируулаагүй загвар хуучин өнгөөрөө (fallback)", () => {
+    const c = resolveOverlayColors({ ...legacy, overlayColors: null });
+    expect(c.front).toEqual({ logo: "#FFFFFF", amount: "#FFFFFF", footer: "#B8C0D6" });
+    expect(c.back).toEqual({
+      logo: "#FFFFFF",
+      amount: "#FFFFFF",
+      to: "#FFFFFF",
+      from: "#FFFFFF",
+      divider: "#C9A86A",
+      message: "#FFFFFF",
+      footer: "#B8C0D6",
+    });
+  });
+
+  it("нүүрний логоны өнгө зөвхөн нүүрний логод — ар, дүн, мэндчилгээ хөдлөхгүй", () => {
+    const base = resolveOverlayColors(legacy);
+    const c = resolveOverlayColors({
+      ...legacy,
+      overlayColors: { front: { logo: "#FF0000" } },
+    });
+    expect(c.front.logo).toBe("#FF0000");
+    expect({ ...c.front, logo: base.front.logo }).toEqual(base.front);
+    expect(c.back).toEqual(base.back);
+  });
+
+  it("ар талын элемент тус бүр бие даасан", () => {
+    const base = resolveOverlayColors(legacy);
+    const c = resolveOverlayColors({
+      ...legacy,
+      overlayColors: { back: { to: "#111111", divider: "#222222" } },
+    });
+    expect(c.back.to).toBe("#111111");
+    expect(c.back.from).toBe(base.back.from);
+    expect(c.back.divider).toBe("#222222");
+    expect(c.back.message).toBe(base.back.message);
+    expect(c.front).toEqual(base.front);
+  });
+
+  it("parseOverlayColors: буруу HEX, мэдэгдэхгүй түлхүүр, буруу бүтцийг хаяна", () => {
+    expect(parseOverlayColors(null)).toBeNull();
+    expect(parseOverlayColors([])).toBeNull();
+    expect(parseOverlayColors({ front: "#FFFFFF" })).toBeNull();
+    expect(
+      parseOverlayColors({
+        front: { logo: "#ABCDEF", amount: "red", x: "#000000" },
+        back: { to: "#000000" },
+        side: { logo: "#000000" },
+      }),
+    ).toEqual({ front: { logo: "#ABCDEF" }, back: { to: "#000000" } });
   });
 });

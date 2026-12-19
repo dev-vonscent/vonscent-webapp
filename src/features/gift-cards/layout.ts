@@ -25,63 +25,37 @@ export interface CardRect {
 
 /**
  * Нүүрний safe area — дэвсгэр зурагт (admin upload, AI) эдгээр хэсэг ХООСОН
- * байх ёстой: систем лого, дүн, гарчиг, vonscent.mn-ийг энд тавина. Зургийн
- * чимэглэл баруун талд, дүнгийн хэсэгт орохгүй. `FRONT_LAYOUT`-ын элемент бүр
- * өөрийн хэсэг дотор багтана (`layout.test.ts`), admin editor-т давхарлаж
- * харуулна, зураг үүсгэх заавар (gift-cards-plan §9.2) мөн эндээс.
+ * байх ёстой: систем зөвхөн лого, дүн, vonscent.mn-ийг энд тавина. Нүүрний
+ * гарчиг/мэндчилгээ кодоор ГАРАХГҮЙ — хэрэгтэй бол зурагт өөрт нь шингэнэ.
+ * `FRONT_LAYOUT`-ын элемент бүр өөрийн хэсэг дотор багтана (`layout.test.ts`),
+ * admin editor-т давхарлаж харуулна, зураг үүсгэх заавар (gift-cards-plan §9.2)
+ * мөн эндээс.
  */
 export const FRONT_SAFE_AREAS = {
-  logo: { x: 0, y: 0, w: 220, h: 130 },
-  amount: { x: CARD_W - 360, y: 0, w: 360, h: 150 },
-  text: { x: 48, y: 248, w: 560, h: 260 },
+  logo: { x: 0, y: 0, w: 220, h: 180 },
+  amount: { x: CARD_W - 360, y: 0, w: 360, h: 130 },
   footer: { x: 0, y: CARD_H - 80, w: 240, h: 80 },
 } as const satisfies Record<string, CardRect>;
 
+/**
+ * Нүүр = загварын cover: лого, сонгосон дүн, vonscent.mn — өөр системийн бичиг
+ * (шошго, гарчиг, тайлбар, V point) БАЙХГҮЙ. Хэрэглэгчийн нэр, мэндчилгээ,
+ * илгээгч ч ХЭЗЭЭ Ч энд биш — ар талд.
+ */
 export const FRONT_LAYOUT = {
-  /** Зүүн/баруун ирмэгээс — лого, дүн, текст, footer нэг босоо шугамд. */
+  /** Зүүн/баруун ирмэгээс — лого, дүн, footer нэг босоо шугамд. */
   padX: 60,
   /** Лого ба дүнгийн дээд ирмэг. */
   padTop: 40,
   /** Footer-ийн доод ирмэг — зургийн доод хүрээ/чимэглэлээс дээш. */
   padBottom: 50,
-  /** Лого: 60…134 × 40…116 — logo safe area (220×130) дотор. */
-  logo: { height: 76 },
+  /** Том лого (ар талынхтай ижил): 60…167 × 40…150 — logo safe area (220×180) дотор. */
+  logo: { height: 110 },
   /**
-   * Дүн: 48px-ээр «1,000,000₮» ~260px — amount safe area-ийн зүүн ирмэг
-   * (840px)-ээс баруун тийш (1140 − 260 = 880). Доод ирмэг ~122px < 150.
+   * Дүн: 48px-ээр «1,000,000₮» ~270px — amount safe area-ийн зүүн ирмэг
+   * (840px)-ээс баруун тийш (1140 − 270 = 870). Доод ирмэг ~88px < 130.
    */
   amount: { fontSize: 48, weight: 700 },
-  points: { marginTop: 8, fontSize: 20, weight: 600 },
-  /**
-   * Зүүн дунд текстийн блок — `FRONT_SAFE_AREAS.text` (48…608 × 248…508)
-   * дотор босоогоор голлоно. Агуулга ~250px ≤ 260.
-   */
-  body: { top: 248, height: 260, width: 540 },
-  /** Гарчгийн дээрх «БЭЛГИЙН КАРТ» шошго (чимэглэлийн өнгөөр). */
-  eyebrow: { fontSize: 16, weight: 600, letterSpacing: 3, marginBottom: 12 },
-  heading: {
-    // «Сар шинэдээ сайхан» ~515px — 540px-д мөрөндөө багтана.
-    fontSize: 52,
-    lineHeight: 1.08,
-    weight: 600,
-    letterSpacing: -1.3, // -0.025em @52
-    maxLines: 2,
-    maxChars: 60, // 0179 `gift_card_designs.heading`
-  },
-  /**
-   * Нүүр нь зөвхөн cover: гарчгийн доор загварын ерөнхий текст
-   * (`design.defaultMessage`, байхгүй бол `FRONT_FALLBACK_SUBTEXT`).
-   * Хэрэглэгчийн нэр, мэндчилгээ, илгээгч нүүрэнд ХЭЗЭЭ Ч гарахгүй — ар талд.
-   */
-  subtext: {
-    marginTop: 14,
-    // 22px-ээр 120 тэмдэгт 3 мөрөнд.
-    maxWidth: 520,
-    fontSize: 22,
-    lineHeight: 1.45,
-    maxLines: 3,
-    maxChars: 120, // 0179 `gift_card_designs.default_message`
-  },
   /** vonscent.mn: 60…~165 × ~684…706 — footer safe area (240×80) дотор. */
   footer: { fontSize: 18, weight: 500, letterSpacing: 1 },
   /**
@@ -96,27 +70,39 @@ export const FRONT_LAYOUT = {
   },
 } as const;
 
-/** Загварт `defaultMessage` байхгүй үеийн нүүрний ерөнхий текст. */
-export const FRONT_FALLBACK_SUBTEXT = "Өөрт тохирох үнэрээ өөрөө сонгоорой.";
-
 /** Аль тал: нүүр (загвар, дүн) эсвэл ар (мэндчилгээ). */
 export const CARD_SIDES = ["front", "back"] as const;
 export type CardSide = (typeof CARD_SIDES)[number];
 
 /**
+ * Ар талын дэвсгэр зураг (`back_image_path`) бүх загварт НЭГ бүтэцтэй:
+ * бараан дэвсгэр дээр цайвар «захидлын цаас» самбар, зүүн дээд булан нь
+ * тасархай (тэнд лого). Тоо нь admin-д оруулсан загварын зургаас хэмжсэн
+ * canvas px. Текст бүр үүн дээр байрлана — зургийн бүтэц өөрчлөгдвөл ЗӨВХӨН
+ * энд засна.
+ */
+export const BACK_PAPER = {
+  x: 81,
+  y: 79,
+  w: 1058,
+  h: 600,
+  /** Зүүн дээд тасархай (самбарын зүүн дээд булангаас). */
+  notch: { w: 176, h: 105 },
+} as const;
+
+/**
  * Ар талын (мэндчилгээ) safe area — `back_image_path` зурагт эдгээр хэсэг
- * ХООСОН (бүдэг хээ л): систем лого, «БЭЛГИЙН КАРТ · дүн», «Сараа танд,» +
- * мэндчилгээ, «— Болд», vonscent.mn-ийг энд тавина. Дүнгийн хэсэг нүүртэй ижил
- * (бүх карт баруун дээд буланг дүнд үлдээнэ). Чимэглэл зах, булан, баруун
- * талд (~x 900–1170, y 160–600). `BACK_LAYOUT`-ын элемент бүр өөрийн хэсэг
- * дотор (`layout.test.ts`), admin editor-т давхарлаж харуулна.
+ * ХООСОН (бүдэг хээ л): тасархай дахь лого, цаасны баруун дээд дүн, цаасны
+ * голд «Хэнд / Хэнээс» блок + шугам + мэндчилгээ, цаасны доорх бараан
+ * зурваст vonscent.mn. Чимэглэл (тууз, гялбаа) баруун ирмэг, баруун доод
+ * буланд. `BACK_LAYOUT`-ын элемент бүр өөрийн хэсэг дотор (`layout.test.ts`),
+ * admin editor-т давхарлаж харуулна.
  */
 export const BACK_SAFE_AREAS = {
-  logo: { x: 0, y: 0, w: 220, h: 150 },
-  amount: { x: CARD_W - 360, y: 0, w: 360, h: 150 },
-  letter: { x: 60, y: 150, w: 820, h: 440 },
-  signature: { x: 560, y: 610, w: CARD_W - 560, h: CARD_H - 610 },
-  footer: { x: 0, y: CARD_H - 100, w: 260, h: 100 },
+  logo: { x: 0, y: 0, w: BACK_PAPER.x + BACK_PAPER.notch.w, h: BACK_PAPER.y + BACK_PAPER.notch.h },
+  amount: { x: 760, y: BACK_PAPER.y, w: BACK_PAPER.x + BACK_PAPER.w - 760, h: BACK_PAPER.notch.h },
+  letter: { x: 160, y: 190, w: 900, h: 460 },
+  footer: { x: 0, y: BACK_PAPER.y + BACK_PAPER.h, w: 360, h: CARD_H - BACK_PAPER.y - BACK_PAPER.h },
 } as const satisfies Record<string, CardRect>;
 
 /** Тал бүрийн safe area (admin overlay, зураг үүсгэх заавар). */
@@ -126,67 +112,183 @@ export const SAFE_AREAS = {
 } as const;
 
 /**
- * Ар тал — захидал маягийн мэндчилгээ: «Сараа танд,» → мэндчилгээ → баруун
- * доод буланд «— Болд» (бүгд Caveat), дээр нь лого ба «БЭЛГИЙН КАРТ · дүн».
+ * Ар тал — `BACK_PAPER` цаасан самбар дээрх захидал:
+ *
+ *   [лого — тасархайд]                         100,000₮
+ *        Хэнд:      Номин
+ *        Хэнээс:    Тэмүүлэн
+ *        ──────────────────────────
+ *        мэндчилгээ (Caveat, бага зэрэг хазайсан)
+ *   vonscent.mn (цаасны доорх зурваст)
+ *
+ * Захидлын блок цаасан дээр хэвтээ тэнхлэгээр голлож, босоогоор цаасны
+ * тасархайн доорх хэсэгт голлоно; дотор нь зүүн тийш зэрэгцэнэ. Label нь
+ * Inter жижиг/бүдэг, нэр нь Caveat том — нэр тод. Хоёр нэр нэг босоо
+ * шугамаас (`names.labelWidth`) эхэлнэ. Илгээгч зөвхөн энэ блокт нэг удаа.
+ *
  * Код, QR, token ХЭЗЭЭ Ч орохгүй: энэ тал ч PNG болж имэйл, Messenger-ээр
  * хуваалцагдана. Код+QR-тай ар тал нь зөвхөн бүртгэлийн «Миний бэлгийн карт»-д
  * (`my-gift-card.tsx`).
  */
 export const BACK_LAYOUT = {
-  /** Дотоод хүрээ (38px)-ээс ~50px зайтай — текст зах руу шахагдахгүй. */
-  padX: 88,
-  padY: 60,
   /**
    * Давхар нимгэн хүрээ (ирмэгээс) — захидлын цаас шиг. Зөвхөн зураггүй үед:
-   * `back_image_path` өөрөө хүрээ/чимэглэлтэй.
+   * `back_image_path` өөрөө самбар/чимэглэлтэй.
    */
   frame: { inset: 28, radius: 36, stroke: 1.5, opacity: 0.4 },
   frameInner: { inset: 38, radius: 28, stroke: 1, opacity: 0.18 },
-  logo: { height: 60 },
-  /** Баруун дээд: «БЭЛГИЙН КАРТ» шошго + дүн. */
-  eyebrow: { fontSize: 16, weight: 600, letterSpacing: 3 },
-  amount: { marginTop: 6, fontSize: 30, weight: 700 },
   /**
-   * Захидлын блок (хаяглалт + мэндчилгээ) энэ хайрцагт босоогоор голлоно —
-   * богино мэндчилгээ дээд хэсэгт наалдаж доор нь хоосон үлдэхгүй.
-   * Доод ирмэг (756 − 176 = 580px) нь гарын үсгийн дээд ирмэг (~647px)-ээс
-   * дээш — урт мэндчилгээ гарын үсэгтэй шахалдахгүй. Өргөн 88…848 —
-   * `BACK_SAFE_AREAS.letter` дотор, баруун тал (~900+) зургийн чимэглэлд.
+   * Том лого тасархайн голд: 74…181 × 37…147 (тасархай 0…257 × 0…184).
    */
-  letter: { top: 160, bottom: 176, width: 760 },
-  /** Caveat-ийн x-өндөр Inter-ээс бага — тиймээс том кегль. */
-  salutation: {
-    fontSize: 52,
-    lineHeight: 1.2,
-    maxLines: 1,
-    maxChars: GIFT_CARD_LIMITS.recipientName,
+  logo: { height: 110, left: 74, top: 37 },
+  /**
+   * Дүн — цаасны баруун дээд, тасархайн өндрийн (79…184) голд: баруун ирмэг
+   * нь цаасны ирмэгээс 56px.
+   */
+  amount: { fontSize: 34, weight: 700, right: 56, top: 114 },
+  /**
+   * Захидлын блок: цаасны голд 840px өргөн (190…1030 — баруун ирмэгийн
+   * туузнаас зайтай), босоогоор 205…640 хайрцагт голлоно.
+   */
+  letter: { left: 190, width: 840, top: 205, bottom: CARD_H - 640 },
+  /** «Хэнд» / «Хэнээс» мөр — label (Inter) + нэр (Caveat), baseline-аар. */
+  names: {
+    /** Label-ийн багана — хоёр нэр нэг x-ээс эхэлнэ. */
+    labelWidth: 128,
+    rowGap: 4,
+    label: { fontSize: 22, weight: 500, letterSpacing: 0.5, opacity: 0.72 },
+    /** Caveat-ийн x-өндөр Inter-ээс бага — тиймээс том кегль. */
+    name: {
+      fontSize: 50,
+      lineHeight: 1.15,
+      maxChars: GIFT_CARD_LIMITS.recipientName,
+    },
   },
+  /** Нэрсийн доорх нимгэн хөндлөн шугам (захидлын өргөнөөр). */
+  divider: { marginTop: 16, stroke: 1.5 },
   message: {
-    marginTop: 8,
+    marginTop: 22,
     /**
-     * 120 тэмдэгт 42px-ээр (760px өргөнд) ~3 мөр; 4 мөр × 1.45 = ~244px +
-     * хаяглалт 62px + 8 = ~314px < хайрцаг (756 − 160 − 176 = 420px).
+     * 120 тэмдэгт 42px-ээр (840px өргөнд) ~3 мөр; хэрэглэгчийн мөр
+     * шилжилттэй бол 5 мөр хүртэл (`layout.test.ts`: хайрцагт багтана).
      */
     fontSize: 42,
-    lineHeight: 1.45,
+    lineHeight: 1.3,
     weight: 400,
-    maxLines: 4,
+    maxLines: 5,
     maxChars: GIFT_CARD_LIMITS.message,
+    /**
+     * Гараар бичсэн мэт бага зэрэг өгсүүлж хазайлгана (зүүн дээд булангаас
+     * эргэнэ — мөр таслалт эргэлтээс өмнө тул DOM, satori ижил). 840px
+     * өргөнд баруун үзүүр ~22px дээш.
+     */
+    rotate: -1.5,
   },
-  /**
-   * Баруун доод — «— Болд». 40 тэмдэгт Caveat-аар хүрээ хүртэл сунадаг тул
-   * 32 тэмдэгтээр «…» тасална (`clampText`), өргөн нь мөн хязгаартай —
-   * `BACK_SAFE_AREAS.signature` (x ≥ 560) дотор, footer-оос зайтай.
-   */
-  signature: {
-    fontSize: 46,
-    lineHeight: 1.2,
-    bottom: 54,
-    maxWidth: 500,
-    maxChars: 32,
-  },
-  footer: { fontSize: 20, weight: 500, letterSpacing: 1 },
+  /** vonscent.mn — цаасны доорх бараан зурваст, цаасны зүүн ирмэгтэй нэг шугамд. */
+  footer: { fontSize: 20, weight: 500, letterSpacing: 1, left: BACK_PAPER.x, bottom: 28 },
 } as const;
+
+/**
+ * Кодоор давхарлаж зурагддаг элемент бүрийн өнгө — загвар тус бүрт, тал
+ * тусдаа (`gift_card_designs.overlay_colors`, 0233). Нэг элементийн өнгийг
+ * солиход бусад нь хөдлөхгүй; нүүр ба ар бие биеэ дагахгүй.
+ *
+ * «Хэнд» / «Хэнээс» мөрийн өнгө нь label ба нэр хоёуланд үйлчилнэ.
+ */
+export const OVERLAY_COLOR_KEYS = {
+  front: ["logo", "amount", "footer"],
+  back: ["logo", "amount", "to", "from", "divider", "message", "footer"],
+} as const;
+
+export type FrontOverlayKey = (typeof OVERLAY_COLOR_KEYS.front)[number];
+export type BackOverlayKey = (typeof OVERLAY_COLOR_KEYS.back)[number];
+
+/** Бүрэн шийдэгдсэн өнгө (renderer уншина). */
+export interface OverlayColors {
+  front: Record<FrontOverlayKey, string>;
+  back: Record<BackOverlayKey, string>;
+}
+
+/** Санд хадгалсан хэлбэр — түлхүүр бүр заавал биш (null/орхисон → fallback). */
+export interface StoredOverlayColors {
+  front?: Partial<Record<FrontOverlayKey, string>>;
+  back?: Partial<Record<BackOverlayKey, string>>;
+}
+
+/** Админы өнгө сонгогчийн нэр. */
+export const OVERLAY_COLOR_LABELS: {
+  front: Record<FrontOverlayKey, string>;
+  back: Record<BackOverlayKey, string>;
+} = {
+  front: { logo: "Лого", amount: "Дүн", footer: "vonscent.mn" },
+  back: {
+    logo: "Лого",
+    amount: "Дүн",
+    to: "«Хэнд» мөр",
+    from: "«Хэнээс» мөр",
+    divider: "Тусгаарлах шугам",
+    message: "Мэндчилгээ",
+    footer: "vonscent.mn",
+  },
+};
+
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/u;
+
+/**
+ * Сангийн `overlay_colors` (jsonb, итгэлгүй) → зөвхөн мэдэгдэх түлхүүр ба
+ * зөв HEX. Буруу/хоосон бол null — fallback ажиллана.
+ */
+export function parseOverlayColors(raw: unknown): StoredOverlayColors | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: StoredOverlayColors = {};
+  for (const side of CARD_SIDES) {
+    const src = (raw as Record<string, unknown>)[side];
+    if (!src || typeof src !== "object" || Array.isArray(src)) continue;
+    const picked: Record<string, string> = {};
+    for (const key of OVERLAY_COLOR_KEYS[side]) {
+      const v = (src as Record<string, unknown>)[key];
+      if (typeof v === "string" && HEX_COLOR.test(v)) picked[key] = v;
+    }
+    if (Object.keys(picked).length > 0) out[side] = picked;
+  }
+  return out.front || out.back ? out : null;
+}
+
+/**
+ * Элемент бүрийн өнгө. Тохируулаагүй түлхүүр нь өмнөх (0233-аас өмнөх)
+ * дүрмээрээ: лого/дүн/нэр/мэндчилгээ = текстийн өнгө, vonscent.mn = бүдэг,
+ * ар талын шошго/шугам = чимэглэлийн өнгө — хуучин загвар өөрчлөгдөхгүй.
+ */
+export function resolveOverlayColors(design: {
+  bgColor: string;
+  textColor: string;
+  mutedColor: string;
+  accentColor: string | null;
+  overlayColors?: StoredOverlayColors | null;
+}): OverlayColors {
+  const text = design.textColor;
+  const muted = design.mutedColor;
+  const ink = ornamentColor(design);
+  const saved = design.overlayColors ?? {};
+  return {
+    front: {
+      logo: text,
+      amount: text,
+      footer: muted,
+      ...saved.front,
+    },
+    back: {
+      logo: text,
+      amount: text,
+      to: text,
+      from: text,
+      divider: ink,
+      message: text,
+      footer: muted,
+      ...saved.back,
+    },
+  };
+}
 
 /** sRGB харьцангуй гэрэлтэлт (WCAG). `#RRGGBB` л хүлээн авна. */
 function luminance(hex: string): number {

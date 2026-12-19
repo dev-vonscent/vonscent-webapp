@@ -3,9 +3,7 @@ import { CARD_H, CARD_W, SAFE_AREAS, type CardSide } from "../../layout";
 const LABELS: Record<string, string> = {
   logo: "Лого",
   amount: "Дүн",
-  text: "Гарчиг",
-  letter: "Нэр + мэндчилгээ",
-  signature: "Илгээгч",
+  letter: "Хэнд / Хэнээс + мэндчилгээ",
   footer: "Вэб",
 };
 
