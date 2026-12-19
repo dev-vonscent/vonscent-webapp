@@ -23,9 +23,11 @@ async function fetchInter(weight: number): Promise<ArrayBuffer | null> {
 }
 
 export async function interFonts(): Promise<
-  { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" }[]
+  { name: string; data: ArrayBuffer; weight: 400 | 600 | 700; style: "normal" }[]
 > {
-  const weights = [400, 700] as const;
+  // 600 — preview-ийн semibold (heading, «= N V point»): байхгүй бол satori
+  // 700-гаар орлуулж PNG preview-ээс бүдүүн гардаг байв (`layout.ts`).
+  const weights = [400, 600, 700] as const;
   const loaded = await Promise.all(
     weights.map((w) => {
       let p = cache.get(w);

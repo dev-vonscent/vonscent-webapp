@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { GiftCardDesign, GiftCardFaceText } from "../types";
 import {
+  BACK_LAYOUT as B,
   FRONT_LAYOUT as L,
   clampText,
   money,
@@ -8,7 +9,8 @@ import {
 } from "../layout";
 
 /**
- * Бэлгийн картын нүүрний НЭГ renderer — DOM preview (`GiftCardFace`) ба PNG
+ * Бэлгийн картын нүүр (`GiftCardFront`) ба мэндчилгээний ар тал
+ * (`GiftCardMessageBack`)-ын НЭГ renderer — DOM preview (`GiftCardFace`) ба PNG
  * (`/api/gift-cards/[token]/image`, satori) хоёулаа үүнийг зурна.
  *
  * Satori-д тохирох байх ёстой тул: зөвхөн inline style (Tailwind класс,
@@ -262,6 +264,202 @@ export function GiftCardFront({
           bottom: u(L.padY),
           fontSize: u(L.footer.fontSize),
           fontWeight: L.footer.weight,
+          color: design.mutedColor,
+          display: "flex",
+        }}
+      >
+        vonscent.mn
+      </div>
+    </div>
+  );
+}
+
+function BackRow({
+  label,
+  value,
+  design,
+  u,
+}: {
+  label: string;
+  value: string;
+  design: GiftCardDesign;
+  u: CardUnit;
+}) {
+  const r = B.rows;
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "baseline",
+        whiteSpace: "nowrap",
+        lineHeight: r.lineHeight,
+        minWidth: 0,
+      }}
+    >
+      <span
+        style={{
+          width: u(r.labelWidth),
+          flexShrink: 0,
+          fontSize: u(r.labelSize),
+          color: design.mutedColor,
+        }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
+          fontSize: u(r.valueSize),
+          fontWeight: r.valueWeight,
+          // Хоосон (preview-д бичиж амжаагүй) бол зураасыг бүдэг.
+          color: value ? design.textColor : design.mutedColor,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          minWidth: 0,
+        }}
+      >
+        {value || "—"}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Ар тал — мэндчилгээ. Загварын цул өнгө (дэвсгэр зураг нь нүүрнийх), нимгэн
+ * хүрээ, Хэнд / Хэнээс, мэндчилгээ (5 мөр хүртэл). Код, QR, token ХЭЗЭЭ Ч
+ * энд орохгүй — PNG нь хуваалцагдана.
+ */
+export function GiftCardMessageBack({
+  design,
+  text,
+  u,
+  logo,
+  fontFamily,
+}: {
+  design: GiftCardDesign;
+  text: GiftCardFaceText;
+  u: CardUnit;
+  /** `BACK_LAYOUT.logo.height` өндөртэй лого. */
+  logo: ReactNode;
+  fontFamily?: string;
+}) {
+  const recipient = clampText(text.recipientName, B.rows.maxChars);
+  const from = clampText(text.fromName, B.rows.maxChars);
+  const message = clampText(
+    text.message.trim() || design.defaultMessage || "",
+    B.message.maxChars,
+  );
+  const line = design.accentColor ?? design.mutedColor;
+
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        overflow: "hidden",
+        backgroundColor: design.bgColor,
+        color: design.textColor,
+        ...(fontFamily && { fontFamily }),
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: u(B.frame.inset),
+          top: u(B.frame.inset),
+          right: u(B.frame.inset),
+          bottom: u(B.frame.inset),
+          borderRadius: u(B.frame.radius),
+          boxShadow: `inset 0 0 0 ${u(B.frame.stroke)} ${line}`,
+          opacity: B.frame.opacity,
+          display: "flex",
+        }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          left: u(B.padX),
+          top: u(B.padY),
+          height: u(B.logo.height),
+          display: "flex",
+        }}
+      >
+        {logo}
+      </div>
+
+      <div
+        style={{
+          position: "absolute",
+          right: u(B.padX),
+          top: u(B.padY),
+          fontSize: u(B.amount.fontSize),
+          fontWeight: B.amount.weight,
+          fontVariantNumeric: "tabular-nums",
+          display: "flex",
+        }}
+      >
+        {money(text.amount)}
+      </div>
+
+      <div
+        style={{
+          position: "absolute",
+          left: u(B.padX),
+          right: u(B.padX),
+          top: u(B.rows.top),
+          display: "flex",
+          flexDirection: "column",
+          gap: u(B.rows.gap),
+        }}
+      >
+        <BackRow label="Хэнд" value={recipient} design={design} u={u} />
+        <BackRow label="Хэнээс" value={from} design={design} u={u} />
+      </div>
+
+      <div
+        style={{
+          position: "absolute",
+          left: u(B.padX),
+          right: u(B.padX),
+          top: u(B.divider.top),
+          height: u(B.divider.stroke),
+          backgroundColor: line,
+          opacity: B.divider.opacity,
+          display: "flex",
+        }}
+      />
+
+      {message ? (
+        <div
+          style={{
+            ...clampLines(B.message.maxLines),
+            position: "absolute",
+            left: u(B.padX),
+            top: u(B.message.top),
+            width: u(B.message.width),
+            fontSize: u(B.message.fontSize),
+            lineHeight: B.message.lineHeight,
+            fontWeight: B.message.weight,
+            overflowWrap: "break-word",
+            wordBreak: "break-word",
+          }}
+        >
+          {message}
+        </div>
+      ) : null}
+
+      <div
+        style={{
+          position: "absolute",
+          left: u(B.padX),
+          bottom: u(B.padY),
+          fontSize: u(B.footer.fontSize),
+          fontWeight: B.footer.weight,
           color: design.mutedColor,
           display: "flex",
         }}

@@ -1,0 +1,126 @@
+"use client";
+
+import * as React from "react";
+import { cn } from "@/lib/utils";
+import type { CardSide } from "../layout";
+import type { GiftCardDesign, GiftCardFaceText } from "../types";
+import { GiftCardFace, GiftCardMessageBackFace } from "./gift-card-face";
+
+const SIDE_LABEL: Record<CardSide, string> = {
+  front: "Нүүр",
+  back: "Мэндчилгээ",
+};
+
+/** «Нүүр / Мэндчилгээ» сонголт — сонгогдсон нь `bg-cta` (design.md §7.1). */
+export function GiftCardSideToggle({
+  side,
+  onChange,
+  className,
+}: {
+  side: CardSide;
+  onChange: (side: CardSide) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Картын тал"
+      className={cn("bg-secondary inline-flex rounded-full p-1", className)}
+    >
+      {(Object.keys(SIDE_LABEL) as CardSide[]).map((s) => {
+        const selected = s === side;
+        return (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(s)}
+            className={cn(
+              "focus-visible:ring-ring h-7 rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-2",
+              selected
+                ? "bg-cta text-cta-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {SIDE_LABEL[s]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Картын хоёр тал — нүүр (`GiftCardFace`) ба мэндчилгээ
+ * (`GiftCardMessageBackFace`), 3D эргэлттэй. Хоёулаа PNG
+ * (`/api/gift-cards/<token>/image?side=…`)-тэй НЭГ renderer.
+ *
+ * `side`/`onSideChange` өгвөл удирдлагатай (purchase маягт талбарын focus-оор
+ * эргүүлнэ), үгүй бол өөрөө state-тэй (хүлээн авагчийн хуудас).
+ */
+export function GiftCardSides({
+  design,
+  text,
+  side: controlled,
+  onSideChange,
+  priority = false,
+  className,
+  cardClassName,
+  toggleClassName,
+}: {
+  design: GiftCardDesign;
+  text: GiftCardFaceText;
+  side?: CardSide;
+  onSideChange?: (side: CardSide) => void;
+  priority?: boolean;
+  className?: string;
+  cardClassName?: string;
+  toggleClassName?: string;
+}) {
+  const [own, setOwn] = React.useState<CardSide>("front");
+  const side = controlled ?? own;
+  const setSide = (s: CardSide) => {
+    setOwn(s);
+    onSideChange?.(s);
+  };
+  const back = side === "back";
+
+  return (
+    <div className={className}>
+      <div className="perspective-[1600px]">
+        <div
+          className={cn(
+            "relative transition-transform duration-500 ease-out transform-3d motion-reduce:transition-none",
+            back && "rotate-y-180",
+          )}
+        >
+          <div className="backface-hidden" inert={back}>
+            <GiftCardFace
+              design={design}
+              text={text}
+              priority={priority}
+              className={cardClassName}
+            />
+          </div>
+          <div
+            className="absolute inset-0 rotate-y-180 backface-hidden"
+            inert={!back}
+          >
+            <GiftCardMessageBackFace
+              design={design}
+              text={text}
+              className={cardClassName}
+            />
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 flex justify-center">
+        <GiftCardSideToggle
+          side={side}
+          onChange={setSide}
+          className={toggleClassName}
+        />
+      </div>
+    </div>
+  );
+}

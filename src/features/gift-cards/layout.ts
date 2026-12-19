@@ -66,6 +66,45 @@ export const FRONT_LAYOUT = {
   },
 } as const;
 
+/** Аль тал: нүүр (загвар, дүн) эсвэл ар (мэндчилгээ). */
+export const CARD_SIDES = ["front", "back"] as const;
+export type CardSide = (typeof CARD_SIDES)[number];
+
+/**
+ * Ар тал — мэндчилгээ (Хэнд / Хэнээс / Мэндчилгээ). Код, QR, token ХЭЗЭЭ Ч
+ * орохгүй: энэ тал ч PNG болж имэйл, Messenger-ээр хуваалцагдана. Код+QR-тай
+ * ар тал нь зөвхөн бүртгэлийн «Миний бэлгийн карт»-д (`my-gift-card.tsx`).
+ */
+export const BACK_LAYOUT = {
+  padX: 64,
+  padY: 48,
+  /** Дотор талын нимгэн хүрээ (ирмэгээс). */
+  frame: { inset: 28, radius: 36, stroke: 1.5, opacity: 0.35 },
+  logo: { height: 64 },
+  amount: { fontSize: 28, weight: 700 },
+  rows: {
+    top: 188,
+    gap: 14,
+    labelWidth: 150,
+    labelSize: 24,
+    valueSize: 32,
+    valueWeight: 700,
+    lineHeight: 1.3,
+    maxChars: GIFT_CARD_LIMITS.recipientName,
+  },
+  divider: { top: 316, stroke: 1.5, opacity: 0.35 },
+  message: {
+    top: 356,
+    width: 1072,
+    fontSize: 34,
+    lineHeight: 1.4,
+    weight: 400,
+    maxLines: 5,
+    maxChars: GIFT_CARD_LIMITS.message,
+  },
+  footer: { fontSize: 22, weight: 500 },
+} as const;
+
 /**
  * Тэмдэгтийн дээд хязгаараар таслах (grapheme биш — кирилл, латин, тоо нь
  * нэг code point). Хэтэрвэл «…»-аар төгсгөнө. CSS-ийн мөрийн clamp нь
