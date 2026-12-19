@@ -8,17 +8,26 @@ import {
   BRAND_MARK_RATIO,
   CARD_H,
   CARD_W,
+  BACK_LAYOUT,
+  CARD_SIDES,
   FRONT_LAYOUT,
+  type CardSide,
   type CardUnit,
 } from "@/features/gift-cards/layout";
-import { GiftCardFront } from "@/features/gift-cards/components/card-render";
+import {
+  GiftCardFront,
+  GiftCardMessageBack,
+} from "@/features/gift-cards/components/card-render";
 
 /**
  * GET /api/gift-cards/<token>/image — картын PNG (1200×756), имэйл, OG,
  * «Зураг татах»-д (gift-cards-plan §5.3). Зураг нь `GiftCardFront` — DOM
  * preview (`GiftCardFace`)-тэй НЭГ renderer, байрлал `layout.ts`. Энд зөвхөн
  * satori-д хамаарах зүйл: фонт, дэвсгэр (sharp → JPEG), будсан лого, кэш.
- * Код ХЭЗЭЭ Ч гарахгүй (зураг хуваалцагдана). Token нь эрх.
+ *
+ * `?side=front` (анхдагч) — нүүр; `?side=back` — мэндчилгээ (Хэнд / Хэнээс /
+ * Мэндчилгээ). Код, QR, token аль ч талд ХЭЗЭЭ Ч гарахгүй (зураг
+ * хуваалцагдана). Token нь эрх.
  */
 export async function GET(
   req: Request,
@@ -28,24 +37,66 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
   const { token } = await params;
+  const search = new URL(req.url).searchParams;
+  const sideParam = search.get("side") ?? "front";
+  if (!(CARD_SIDES as readonly string[]).includes(sideParam)) {
+    return new Response("Bad request", { status: 400 });
+  }
+  const side = sideParam as CardSide;
   const card = await getGiftCardByToken(token, null);
   if (!card || card.status === "void") {
     return new Response("Not found", { status: 404 });
   }
   const d = card.design;
   // «Зураг татах» (`?download=1`) — хөтөч файл болгон хадгална.
-  const download = new URL(req.url).searchParams.get("download") === "1";
+  const download = search.get("download") === "1";
   // Татаж авах зураг 2x (2400×1512) — утсанд томруулж харахад бичиг тод.
   // Имэйл/OG нь 1200×756 хэвээр (имэйлийн жин).
   const scale = download ? 2 : 1;
   const x = (px: number) => px * scale;
   const u: CardUnit = (px) => `${x(px)}px`;
-  const markH = FRONT_LAYOUT.logo.height;
+  const markH =
+    side === "back" ? BACK_LAYOUT.logo.height : FRONT_LAYOUT.logo.height;
   const [fonts, mark, bg] = await Promise.all([
     interFonts(),
     brandMarkDataUrl(new URL(req.url).origin, d.textColor),
-    d.imageUrl ? designBackgroundDataUrl(d.imageUrl, x(CARD_W), x(CARD_H)) : null,
+    // Дэвсгэр зураг зөвхөн нүүрнийх — ар тал нь загварын цул өнгө.
+    side === "front" && d.imageUrl
+      ? designBackgroundDataUrl(d.imageUrl, x(CARD_W), x(CARD_H))
+      : null,
   ]);
+
+  const background = bg ? (
+    // eslint-disable-next-line @next/next/no-img-element -- satori
+    <img
+      src={bg}
+      alt=""
+      width={x(CARD_W)}
+      height={x(CARD_H)}
+      style={{ position: "absolute", left: 0, top: 0 }}
+    />
+  ) : null;
+  const logo = mark ? (
+    // eslint-disable-next-line @next/next/no-img-element -- satori
+    <img
+      src={mark}
+      alt=""
+      height={x(markH)}
+      width={Math.round(x(markH) * BRAND_MARK_RATIO)}
+    />
+  ) : (
+    <div
+      style={{
+        marginTop: u(12),
+        fontSize: u(22),
+        fontWeight: 700,
+        letterSpacing: u(8),
+        display: "flex",
+      }}
+    >
+      VONSCENT
+    </div>
+  );
 
   return new ImageResponse(
     (
@@ -57,47 +108,24 @@ export async function GET(
           position: "relative",
         }}
       >
-        <GiftCardFront
-          design={d}
-          text={card}
-          u={u}
-          fontFamily="Inter"
-          background={
-            bg ? (
-              // eslint-disable-next-line @next/next/no-img-element -- satori
-              <img
-                src={bg}
-                alt=""
-                width={x(CARD_W)}
-                height={x(CARD_H)}
-                style={{ position: "absolute", left: 0, top: 0 }}
-              />
-            ) : null
-          }
-          logo={
-            mark ? (
-              // eslint-disable-next-line @next/next/no-img-element -- satori
-              <img
-                src={mark}
-                alt=""
-                height={x(markH)}
-                width={Math.round(x(markH) * BRAND_MARK_RATIO)}
-              />
-            ) : (
-              <div
-                style={{
-                  marginTop: u(12),
-                  fontSize: u(22),
-                  fontWeight: 700,
-                  letterSpacing: u(8),
-                  display: "flex",
-                }}
-              >
-                VONSCENT
-              </div>
-            )
-          }
-        />
+        {side === "back" ? (
+          <GiftCardMessageBack
+            design={d}
+            text={card}
+            u={u}
+            fontFamily="Inter"
+            logo={logo}
+          />
+        ) : (
+          <GiftCardFront
+            design={d}
+            text={card}
+            u={u}
+            fontFamily="Inter"
+            background={background}
+            logo={logo}
+          />
+        )}
       </div>
     ),
     {
@@ -108,7 +136,7 @@ export async function GET(
       headers: {
         "Cache-Control": "public, max-age=86400, immutable",
         ...(download && {
-          "Content-Disposition": `attachment; filename="vonscent-gift-card-${card.amount}.png"`,
+          "Content-Disposition": `attachment; filename="vonscent-gift-card-${card.amount}${side === "back" ? "-message" : ""}.png"`,
         }),
       },
     },
