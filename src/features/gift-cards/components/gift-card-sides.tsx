@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Gift, PenLine, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CardSide } from "../layout";
 import type { GiftCardDesign, GiftCardFaceText } from "../types";
@@ -9,6 +10,11 @@ import { GiftCardFace, GiftCardMessageBackFace } from "./gift-card-face";
 const SIDE_LABEL: Record<CardSide, string> = {
   front: "Нүүр",
   back: "Мэндчилгээ",
+};
+
+const SIDE_ICON: Record<CardSide, LucideIcon> = {
+  front: Gift,
+  back: PenLine,
 };
 
 /** «Нүүр / Мэндчилгээ» сонголт — сонгогдсон нь `bg-cta` (design.md §7.1). */
@@ -29,6 +35,7 @@ export function GiftCardSideToggle({
     >
       {(Object.keys(SIDE_LABEL) as CardSide[]).map((s) => {
         const selected = s === side;
+        const Icon = SIDE_ICON[s];
         return (
           <button
             key={s}
@@ -36,12 +43,13 @@ export function GiftCardSideToggle({
             aria-pressed={selected}
             onClick={() => onChange(s)}
             className={cn(
-              "focus-visible:ring-ring h-7 rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-2",
+              "focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-2",
               selected
                 ? "bg-cta text-cta-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
+            <Icon className="size-3.5" aria-hidden="true" />
             {SIDE_LABEL[s]}
           </button>
         );
@@ -54,6 +62,9 @@ export function GiftCardSideToggle({
  * Картын хоёр тал — нүүр (`GiftCardFace`) ба мэндчилгээ
  * (`GiftCardMessageBackFace`), 3D эргэлттэй. Хоёулаа PNG
  * (`/api/gift-cards/<token>/image?side=…`)-тэй НЭГ renderer.
+ *
+ * Карт дээр дарахад эргэнэ (pointer-ийн товчлол — гарын/дэлгэц уншигчийн
+ * хэрэглэгчид доорх toggle-оор).
  *
  * `side`/`onSideChange` өгвөл удирдлагатай (purchase маягт талбарын focus-оор
  * эргүүлнэ), үгүй бол өөрөө state-тэй (хүлээн авагчийн хуудас).
@@ -87,7 +98,11 @@ export function GiftCardSides({
 
   return (
     <div className={className}>
-      <div className="perspective-[1600px]">
+      {/* Товчлол: toggle нь хүртээмжтэй хувилбар, энэ нь зөвхөн хулганы/хурууны. */}
+      <div
+        className="cursor-pointer perspective-[1600px]"
+        onClick={() => setSide(back ? "front" : "back")}
+      >
         <div
           className={cn(
             "relative transition-transform duration-500 ease-out transform-3d motion-reduce:transition-none",
