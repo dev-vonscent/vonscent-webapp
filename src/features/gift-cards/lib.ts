@@ -1,4 +1,5 @@
 import type { GiftCardStatus } from "@/db/types";
+import { money } from "./layout";
 
 /**
  * `/gift-cards`-ийн маягтын ноорог (sessionStorage): нэвтрэх рүү шилжихэд,
@@ -26,7 +27,7 @@ export const GIFT_STATUS_LABEL: Record<GiftCardStatus, string> = {
 
 /** ₮ → «100,000₮». Карт дээр мянганы таслалтай, зайгүй. */
 export function formatGiftAmount(amount: number): string {
-  return `${amount.toLocaleString("en-US")}₮`;
+  return money(amount);
 }
 
 /** RPC-ийн `redeem_gift_card`-тай ижил кодын хэвшүүлэлт (0179). */
