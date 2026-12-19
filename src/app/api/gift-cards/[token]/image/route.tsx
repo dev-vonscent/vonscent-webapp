@@ -1,7 +1,11 @@
 import { ImageResponse } from "next/og";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
-import { interFonts } from "@/features/gift-cards/og-font";
+import {
+  GIFT_MESSAGE_OG_FONT_FAMILY,
+  caveatFonts,
+  interFonts,
+} from "@/features/gift-cards/og-font";
 import { brandMarkDataUrl } from "@/features/gift-cards/og-logo";
 import { designBackgroundDataUrl } from "@/features/gift-cards/og-background";
 import {
@@ -57,14 +61,17 @@ export async function GET(
   const u: CardUnit = (px) => `${x(px)}px`;
   const markH =
     side === "back" ? BACK_LAYOUT.logo.height : FRONT_LAYOUT.logo.height;
-  const [fonts, mark, bg] = await Promise.all([
+  const [inter, caveat, mark, bg] = await Promise.all([
     interFonts(),
+    // Мэндчилгээний фонт зөвхөн ар талд.
+    side === "back" ? caveatFonts() : [],
     brandMarkDataUrl(new URL(req.url).origin, d.textColor),
     // Дэвсгэр зураг зөвхөн нүүрнийх — ар тал нь загварын цул өнгө.
     side === "front" && d.imageUrl
       ? designBackgroundDataUrl(d.imageUrl, x(CARD_W), x(CARD_H))
       : null,
   ]);
+  const fonts = [...inter, ...caveat];
 
   const background = bg ? (
     // eslint-disable-next-line @next/next/no-img-element -- satori
@@ -114,6 +121,7 @@ export async function GET(
             text={card}
             u={u}
             fontFamily="Inter"
+            messageFontFamily={GIFT_MESSAGE_OG_FONT_FAMILY}
             logo={logo}
           />
         ) : (

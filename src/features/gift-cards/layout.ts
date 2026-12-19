@@ -96,8 +96,12 @@ export const BACK_LAYOUT = {
   message: {
     top: 356,
     width: 1072,
-    fontSize: 34,
-    lineHeight: 1.4,
+    /**
+     * Caveat (гар бичмэл) — x-өндөр нь Inter-ээс бага тул 42px. 5 мөр × 1.35
+     * = ~284px → 640px-д дуусна, footer (~680px)-тэй давхцахгүй.
+     */
+    fontSize: 42,
+    lineHeight: 1.35,
     weight: 400,
     maxLines: 5,
     maxChars: GIFT_CARD_LIMITS.message,
