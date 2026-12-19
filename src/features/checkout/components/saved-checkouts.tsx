@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/shared/confirm-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { formatDateTime, formatPrice } from "@/lib/format";
-import { GIFT_CARD_DRAFT_KEY } from "@/features/gift-cards/lib";
+import { GIFT_CARD_DRAFT_KEY, giftDesignPath } from "@/features/gift-cards/lib";
 import {
   resumeSavedCheckout,
   savedSubtotal,
@@ -48,7 +48,7 @@ export function SavedCheckouts({ emptyState }: { emptyState?: ReactNode }) {
       } catch {
         // Хувийн цонх — хоосон маягтаар нээгдэнэ.
       }
-      router.push("/gift-cards");
+      router.push(giftDesignPath(entry.giftCard.designId));
       return;
     }
     resumeSavedCheckout(entry);

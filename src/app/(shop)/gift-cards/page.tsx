@@ -4,8 +4,7 @@ import { MarkSeen } from "@/components/shared/mark-seen";
 import { pageMetadata } from "@/lib/seo";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getGiftCardDesigns } from "@/features/gift-cards/server";
-import { GiftCardPurchase } from "@/features/gift-cards/components/gift-card-purchase";
-import { GiftCardSteps } from "@/features/gift-cards/components/gift-card-steps";
+import { GiftCardListCard } from "@/features/gift-cards/components/gift-card-list-card";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +16,16 @@ export const metadata: Metadata = {
 };
 
 /**
- * «Бэлгийн карт» (gift-cards-plan §2.1). Туг `gift_cards` хаалттай бол 404.
- * Зочин бүгдийг харна; төлбөрийн өмнө нэвтэрнэ (§12-Q1).
+ * «Бэлгийн карт» — загваруудын жагсаалт, барааны grid шиг. Card дээр дарахад
+ * `/gift-cards/<id>` (дүн, мэндчилгээ, хүлээн авагч). Туг `gift_cards`
+ * хаалттай бол 404.
  */
 export default async function GiftCardsPage() {
   if (!(await isFeatureEnabled("gift_cards"))) notFound();
   const designs = await getGiftCardDesigns();
   if (designs.length === 0) notFound();
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-4 pb-8 md:px-8 md:py-12">
+    <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 md:px-8 md:py-12">
       <MarkSeen seenKey="gift-cards" />
       <header className="mb-8 max-w-2xl">
         <h1 data-page-title className="text-3xl font-semibold tracking-tight">
@@ -35,13 +35,11 @@ export default async function GiftCardsPage() {
           Үнэр бол хамгийн хувийн бэлэг. Сонголтыг нь өөрт нь үлдээгээрэй.
         </p>
       </header>
-      <GiftCardPurchase designs={designs} />
-      <section className="mt-16" aria-labelledby="gift-steps">
-        <h2 id="gift-steps" className="text-xl font-semibold tracking-tight">
-          Хүлээн авагч яаж ашиглах вэ
-        </h2>
-        <GiftCardSteps className="mt-4" />
-      </section>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+        {designs.map((d, i) => (
+          <GiftCardListCard key={d.id} design={d} eager={i < 4} />
+        ))}
+      </div>
     </div>
   );
 }

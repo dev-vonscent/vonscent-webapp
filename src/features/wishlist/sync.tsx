@@ -6,6 +6,10 @@ import { useWishlist } from "./store";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Бэлгийн картын загварын id нь slug (0179, `[a-z0-9-]{2,40}`). */
+const DESIGN_ID_RE = /^[a-z0-9-]{2,40}$/u;
+const isUuid = (id: string) => UUID_RE.test(id);
+const isDesignId = (id: string) => DESIGN_ID_RE.test(id);
 
 /**
  * Keeps the localStorage wishlist and the `wishlists` table in step for
@@ -32,6 +36,7 @@ const UUID_RE =
 export function WishlistSync() {
   const ids = useWishlist((s) => s.ids);
   const collectionIds = useWishlist((s) => s.collectionIds);
+  const giftCardIds = useWishlist((s) => s.giftCardIds);
   const [userId, setUserId] = React.useState<string | null>(null);
   /** Same value as `userId`, readable from callbacks without an updater. */
   const userIdRef = React.useRef<string | null>(null);
@@ -46,7 +51,7 @@ export function WishlistSync() {
         // Sign-out: the local list belongs to the account that left. This runs
         // in an event callback, never inside a state updater, so subscribers
         // are notified outside of render.
-        useWishlist.setState({ ids: [], collectionIds: [] });
+        useWishlist.setState({ ids: [], collectionIds: [], giftCardIds: [] });
       }
       userIdRef.current = next;
       setUserId(next);
@@ -79,6 +84,15 @@ export function WishlistSync() {
     read: () => useWishlist.getState().collectionIds ?? EMPTY,
     write: (next) => useWishlist.setState({ collectionIds: next }),
   });
+  useMirror({
+    userId,
+    list: giftCardIds ?? EMPTY,
+    table: "gift_card_wishlists",
+    column: "design_id",
+    read: () => useWishlist.getState().giftCardIds ?? EMPTY,
+    write: (next) => useWishlist.setState({ giftCardIds: next }),
+    valid: isDesignId,
+  });
 
   return null;
 }
@@ -89,6 +103,7 @@ const EMPTY: string[] = [];
 const PARENT = {
   wishlists: "products",
   collection_wishlists: "collections",
+  gift_card_wishlists: "gift_card_designs",
 } as const;
 
 /**
@@ -103,14 +118,17 @@ function useMirror({
   column,
   read,
   write,
+  valid = isUuid,
 }: {
   userId: string | null;
   list: string[];
-  table: "wishlists" | "collection_wishlists";
-  column: "product_id" | "collection_id";
+  table: keyof typeof PARENT;
+  column: "product_id" | "collection_id" | "design_id";
   /** Store-ын ОДООГИЙН утга — await-ын дараа хуучин snapshot биш. */
   read: () => string[];
   write: (next: string[]) => void;
+  /** DB-д бичих боломжтой id (demo slug г.м.-ийг алгасна). Анхдагч: uuid. */
+  valid?: (id: string) => boolean;
 }) {
   /** Mirroring is armed only after the merge for the CURRENT user finished. */
   const mergedFor = React.useRef<string | null>(null);
@@ -142,9 +160,7 @@ function useMirror({
       prev.current = union;
       mergedFor.current = userId;
       write(union);
-      const missing = union.filter(
-        (id) => UUID_RE.test(id) && !remote.includes(id),
-      );
+      const missing = union.filter((id) => valid(id) && !remote.includes(id));
       if (!missing.length) return;
       // Устгагдсан бараа/багцын id localStorage-д үлддэг (DB-ийн мөр нь
       // cascade-аар устсан). Түүнийг дахин upsert хийвэл FK зөрчил → 409,
@@ -175,8 +191,8 @@ function useMirror({
     if (!userId || mergedFor.current !== userId) return;
     const before = prev.current;
     prev.current = list;
-    const added = list.filter((i) => UUID_RE.test(i) && !before.includes(i));
-    const removed = before.filter((i) => UUID_RE.test(i) && !list.includes(i));
+    const added = list.filter((i) => valid(i) && !before.includes(i));
+    const removed = before.filter((i) => valid(i) && !list.includes(i));
     if (!added.length && !removed.length) return;
     const supabase = createClient();
     if (!supabase) return;
@@ -192,5 +208,5 @@ function useMirror({
         .eq("user_id", userId)
         .in(column, removed);
     }
-  }, [list, userId, table, column]);
+  }, [list, userId, table, column, valid]);
 }

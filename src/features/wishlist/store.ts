@@ -12,8 +12,14 @@ interface WishlistState {
    * Хуучин persist-д байхгүй тул анхдагч нь `[]`.
    */
   collectionIds: string[];
+  /**
+   * Хадгалсан бэлгийн картын загварын id-ууд (`gift_card_wishlists`, 0234).
+   * Хуучин persist-д байхгүй тул анхдагч нь `[]`.
+   */
+  giftCardIds: string[];
   toggle: (id: string) => void;
   toggleCollection: (id: string) => void;
+  toggleGiftCard: (id: string) => void;
   has: (id: string) => boolean;
   clear: () => void;
 }
@@ -26,16 +32,19 @@ export const useWishlist = create<WishlistState>()(
     (set, get) => ({
       ids: [],
       collectionIds: [],
+      giftCardIds: [],
       toggle: (id) => set((s) => ({ ids: flip(s.ids, id) })),
       toggleCollection: (id) =>
         set((s) => ({ collectionIds: flip(s.collectionIds ?? [], id) })),
+      toggleGiftCard: (id) =>
+        set((s) => ({ giftCardIds: flip(s.giftCardIds ?? [], id) })),
       has: (id) => get().ids.includes(id),
-      clear: () => set({ ids: [], collectionIds: [] }),
+      clear: () => set({ ids: [], collectionIds: [], giftCardIds: [] }),
     }),
     { name: "vonscent-wishlist" },
   ),
 );
 
-/** Хоёр жагсаалтын нийт тоо — доод цэс, бүртгэлийн тоолуур. */
+/** Бүх жагсаалтын нийт тоо — доод цэс, бүртгэлийн тоолуур. */
 export const selectWishCount = (s: WishlistState) =>
-  s.ids.length + (s.collectionIds?.length ?? 0);
+  s.ids.length + (s.collectionIds?.length ?? 0) + (s.giftCardIds?.length ?? 0);
