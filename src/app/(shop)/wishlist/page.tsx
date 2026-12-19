@@ -27,6 +27,9 @@ import {
   wishlistCartLines,
 } from "@/features/wishlist/cart-lines";
 import { EmptyState } from "@/components/shared/empty-state";
+import { useFeatureFlag } from "@/components/feature-flags";
+import { GiftCardListCard } from "@/features/gift-cards/components/gift-card-list-card";
+import type { GiftCardDesign } from "@/features/gift-cards/types";
 
 async function fetchDetails(ids: string[]): Promise<ProductDetail[]> {
   if (!ids.length) return [];
@@ -46,6 +49,15 @@ async function fetchCollections(ids: string[]): Promise<Collection[]> {
   const res = await fetch(`/api/collections?ids=${ids.join(",")}`);
   if (!res.ok) return [];
   const data = (await res.json()) as { items: Collection[] };
+  return data.items;
+}
+
+/** Хадгалсан бэлгийн картын загварууд (0234) — идэвхгүй болсон нь буцахгүй. */
+async function fetchGiftCards(ids: string[]): Promise<GiftCardDesign[]> {
+  if (!ids.length) return [];
+  const res = await fetch(`/api/gift-cards/designs?ids=${ids.join(",")}`);
+  if (!res.ok) return [];
+  const data = (await res.json()) as { items: GiftCardDesign[] };
   return data.items;
 }
 
@@ -108,6 +120,8 @@ function useUndoRemoval(ids: string[], collectionIds: string[]) {
 export default function WishlistPage() {
   const ids = useWishlist((s) => s.ids);
   const collectionIds = useWishlist((s) => s.collectionIds ?? EMPTY_IDS);
+  const giftCardIds = useWishlist((s) => s.giftCardIds ?? EMPTY_IDS);
+  const giftCardsEnabled = useFeatureFlag("gift_cards");
   const clearWishlist = useWishlist((s) => s.clear);
   const addToCart = useCart((s) => s.add);
   const addCollection = useCart((s) => s.addCollection);
@@ -126,6 +140,19 @@ export default function WishlistPage() {
     queryFn: () => fetchCollections(collectionIds),
     enabled: mounted,
   });
+  const { data: giftCardData, isLoading: giftCardsLoading } = useQuery({
+    queryKey: ["wishlist-gift-cards", giftCardIds],
+    queryFn: () => fetchGiftCards(giftCardIds),
+    enabled: mounted && giftCardsEnabled,
+  });
+  // Туг хаалттай бол хадгалсан карт харагдахгүй (query ажиллахгүй).
+  const giftCards = React.useMemo(() => {
+    const map = new Map((giftCardData ?? []).map((d) => [d.id, d]));
+    return giftCardIds
+      .map((id) => map.get(id))
+      .filter(Boolean) as GiftCardDesign[];
+  }, [giftCardData, giftCardIds]);
+
   const bundles = React.useMemo(() => {
     const map = new Map((bundleData ?? []).map((c) => [c.id, c]));
     return collectionIds
@@ -155,8 +182,9 @@ export default function WishlistPage() {
   const totalValue =
     productLines.reduce((sum, l) => sum + l.unitPrice, 0) +
     bundleLines.reduce((sum, l) => sum + l.unitPrice, 0);
-  const savedCount = items.length + bundles.length;
-  const soldOutCount = savedCount - addableCount - comingSoonCount;
+  const savedCount = items.length + bundles.length + giftCards.length;
+  const soldOutCount =
+    items.length + bundles.length - addableCount - comingSoonCount;
 
   // Авч болох нь эхэнд, «тун удахгүй», дууссан нь төгсгөлд. Бүлэг дотроо
   // хадгалсан дараалал (багц эхэнд) хэвээр.
@@ -212,7 +240,7 @@ export default function WishlistPage() {
         Хүслийн жагсаалт
       </h1>
 
-      {!mounted || isLoading || bundlesLoading ? (
+      {!mounted || isLoading || bundlesLoading || giftCardsLoading ? (
         <div
           className={cn(
             "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3",
@@ -227,7 +255,7 @@ export default function WishlistPage() {
             </div>
           ))}
         </div>
-      ) : items.length === 0 && bundles.length === 0 ? (
+      ) : savedCount === 0 ? (
         // Утсан дээр хоосон төлөв дэлгэцийн дунд — толгой, доод цэсийн
         // хоорондох зайд босоогоор голлоно («Миний багцууд»-тай ижил).
         <div className="flex flex-col justify-center max-md:min-h-[calc(100svh-15rem)]">
@@ -251,89 +279,115 @@ export default function WishlistPage() {
         </div>
       ) : (
         <>
-          {/* Action bar — summary + bulk actions. «Цэвэрлэх» нь баруун дээд
+          {/* Зөвхөн бэлгийн карт хадгалсан бол (сагсанд ордоггүй) энэ мөр
+              хэрэггүй. Action bar — summary + bulk actions. «Цэвэрлэх» нь баруун дээд
               буланд жижиг icon: үндсэн үйлдэл «Бүгдийг сагслах»-тай ижил
               жинтэй байж санамсаргүй дарагдах ёсгүй. */}
-          <div className="bg-card relative mb-8 flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pr-16">
-            <div className="flex items-center gap-4 pr-10 sm:pr-0">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-red-500/15">
-                <Heart className="size-5 fill-red-500 text-red-500" />
-              </div>
-              <div>
-                <p className="leading-tight font-medium">
-                  {savedCount} бараа хадгалсан
-                </p>
-                <p className="text-muted-foreground text-sm">
-                  {addableCount > 0 ? (
-                    <>
-                      Нийт{" "}
-                      <span className="text-foreground font-semibold">
-                        {formatPrice(totalValue)}
-                      </span>
-                    </>
-                  ) : (
-                    "Сагслах боломжтой бараа алга"
-                  )}
-                  {soldOutCount > 0 && ` · ${soldOutCount} дууссан`}
-                  {comingSoonCount > 0 && ` · ${comingSoonCount} тун удахгүй`}
-                </p>
-                {addableCount > 0 && (
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    Хамгийн бага хэмжээгээр · сагсанд сольж болно
+          {gridItems.length > 0 && (
+            <div className="bg-card relative mb-8 flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pr-16">
+              <div className="flex items-center gap-4 pr-10 sm:pr-0">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-red-500/15">
+                  <Heart className="size-5 fill-red-500 text-red-500" />
+                </div>
+                <div>
+                  <p className="leading-tight font-medium">
+                    {items.length + bundles.length} бараа хадгалсан
                   </p>
-                )}
+                  <p className="text-muted-foreground text-sm">
+                    {addableCount > 0 ? (
+                      <>
+                        Нийт{" "}
+                        <span className="text-foreground font-semibold">
+                          {formatPrice(totalValue)}
+                        </span>
+                      </>
+                    ) : (
+                      "Сагслах боломжтой бараа алга"
+                    )}
+                    {soldOutCount > 0 && ` · ${soldOutCount} дууссан`}
+                    {comingSoonCount > 0 && ` · ${comingSoonCount} тун удахгүй`}
+                  </p>
+                  {addableCount > 0 && (
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      Хамгийн бага хэмжээгээр · сагсанд сольж болно
+                    </p>
+                  )}
+                </div>
               </div>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Жагсаалтыг цэвэрлэх"
+                title="Жагсаалтыг цэвэрлэх"
+                className="text-muted-foreground hover:text-foreground absolute top-3 right-3 sm:top-1/2 sm:-translate-y-1/2"
+                onClick={() => setConfirmClear(true)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+              <ConfirmDialog
+                open={confirmClear}
+                onOpenChange={setConfirmClear}
+                title="Жагсаалтыг цэвэрлэх үү?"
+                description="Хадгалсан бүх бараа устгагдана. Энэ үйлдлийг буцаах боломжгүй."
+                confirmLabel="Цэвэрлэх"
+                destructive
+                onConfirm={clearWishlist}
+              />
+
+              {addedAll ? (
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-cta text-cta-foreground hover:bg-cta/90 gap-2 max-sm:w-full"
+                >
+                  <Link href="/cart">
+                    <Check className="size-4" /> Сагсанд нэмлээ
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="bg-cta text-cta-foreground hover:bg-cta/90 gap-2 max-sm:w-full"
+                  onClick={addAllToCart}
+                  disabled={addableCount === 0}
+                >
+                  <ShoppingCart className="size-4" />
+                  Бүгдийг сагслах
+                  {addableCount > 0 && (
+                    <span className="opacity-75">({addableCount})</span>
+                  )}
+                </Button>
+              )}
             </div>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Жагсаалтыг цэвэрлэх"
-              title="Жагсаалтыг цэвэрлэх"
-              className="text-muted-foreground hover:text-foreground absolute top-3 right-3 sm:top-1/2 sm:-translate-y-1/2"
-              onClick={() => setConfirmClear(true)}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-            <ConfirmDialog
-              open={confirmClear}
-              onOpenChange={setConfirmClear}
-              title="Жагсаалтыг цэвэрлэх үү?"
-              description="Хадгалсан бүх бараа устгагдана. Энэ үйлдлийг буцаах боломжгүй."
-              confirmLabel="Цэвэрлэх"
-              destructive
-              onConfirm={clearWishlist}
-            />
-
-            {addedAll ? (
-              <Button
-                asChild
-                size="sm"
-                className="bg-cta text-cta-foreground hover:bg-cta/90 gap-2 max-sm:w-full"
-              >
-                <Link href="/cart">
-                  <Check className="size-4" /> Сагсанд нэмлээ
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                className="bg-cta text-cta-foreground hover:bg-cta/90 gap-2 max-sm:w-full"
-                onClick={addAllToCart}
-                disabled={addableCount === 0}
-              >
-                <ShoppingCart className="size-4" />
-                Бүгдийг сагслах
-                {addableCount > 0 && (
-                  <span className="opacity-75">({addableCount})</span>
-                )}
-              </Button>
-            )}
-          </div>
+          )}
 
           {/* Ус, багц нэг grid-д, каталогийн rail card-аар (багц эхэнд). */}
-          <ProductGrid items={gridItems} className={WIDE_GRID} />
+          {gridItems.length > 0 && (
+            <ProductGrid items={gridItems} className={WIDE_GRID} />
+          )}
+
+          {/* Бэлгийн карт сагсанд ордоггүй (шууд төлбөр) — тусдаа хэсэг,
+              картын хэвтээ харьцаатай grid. */}
+          {giftCards.length > 0 && (
+            <section
+              aria-labelledby="wishlist-gift-cards"
+              className={cn(gridItems.length > 0 && "mt-12")}
+            >
+              <h2
+                id="wishlist-gift-cards"
+                className="mb-4 text-lg font-semibold tracking-tight"
+              >
+                Бэлгийн карт
+              </h2>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+                {giftCards.map((d) => (
+                  <GiftCardListCard key={d.id} design={d} />
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

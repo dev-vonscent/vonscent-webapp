@@ -1,8 +1,13 @@
 import type { GiftCardStatus } from "@/db/types";
 import { money } from "./layout";
 
+/** Загварын дэлгэрэнгүй (маягт) хуудас — `/gift-cards/<designId>`. */
+export function giftDesignPath(designId: string): string {
+  return `/gift-cards/${encodeURIComponent(designId)}`;
+}
+
 /**
- * `/gift-cards`-ийн маягтын ноорог (sessionStorage): нэвтрэх рүү шилжихэд,
+ * `/gift-cards/<designId>`-ийн маягтын ноорог (sessionStorage): нэвтрэх рүү шилжихэд,
  * «Дараа захиалах»-аас үргэлжлүүлэхэд (`savedId`-тай) сэргээнэ.
  */
 export const GIFT_CARD_DRAFT_KEY = "vonscent:gift-card-draft";
