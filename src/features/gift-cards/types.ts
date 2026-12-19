@@ -6,8 +6,13 @@ export interface GiftCardDesign {
   title: string;
   heading: string;
   defaultMessage: string | null;
-  /** Дэвсгэр зураг (текстгүй, 1200×756) — байхгүй бол `bgColor`. */
+  /** Нүүрний дэвсгэр зураг (текстгүй, 1200×756) — байхгүй бол `bgColor`. */
   imageUrl: string | null;
+  /**
+   * Мэндчилгээний (ар) талын дэвсгэр зураг (текстгүй, 1200×756,
+   * `back_image_path`) — байхгүй бол `bgColor` + хүрээ.
+   */
+  backImageUrl: string | null;
   bgColor: string;
   textColor: string;
   mutedColor: string;

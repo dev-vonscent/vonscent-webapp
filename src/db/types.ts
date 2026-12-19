@@ -447,6 +447,8 @@ export interface GiftCardDesignRow {
   default_message: string | null;
   /** Storage зам; null бол `bg_color`-оор зурна. */
   image_path: string | null;
+  /** Мэндчилгээний (ар) талын дэвсгэр — storage зам, null бол цул өнгө (0232). */
+  back_image_path: string | null;
   bg_color: string;
   text_color: string;
   muted_color: string;

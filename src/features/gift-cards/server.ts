@@ -15,7 +15,7 @@ import type {
  */
 
 const DESIGN_SELECT =
-  "id, title, heading, default_message, image_path, bg_color, text_color, muted_color, accent_color, sort_order, is_active";
+  "id, title, heading, default_message, image_path, back_image_path, bg_color, text_color, muted_color, accent_color, sort_order, is_active";
 
 function toDesign(row: GiftCardDesignRow): GiftCardDesign {
   return {
@@ -24,6 +24,7 @@ function toDesign(row: GiftCardDesignRow): GiftCardDesign {
     heading: row.heading,
     defaultMessage: row.default_message,
     imageUrl: row.image_path ? publicUrl(row.image_path) : null,
+    backImageUrl: row.back_image_path ? publicUrl(row.back_image_path) : null,
     bgColor: row.bg_color,
     textColor: row.text_color,
     mutedColor: row.muted_color,
@@ -73,6 +74,7 @@ const FALLBACK_DESIGN: GiftCardDesign = {
   heading: "Танд зориулав",
   defaultMessage: null,
   imageUrl: null,
+  backImageUrl: null,
   bgColor: "#0E1B3B",
   textColor: "#FFFFFF",
   mutedColor: "#B8C0D6",

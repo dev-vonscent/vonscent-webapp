@@ -6,7 +6,7 @@ import { giftCardsAdminGate } from "@/features/gift-cards/admin-api";
 import { isDesignImagePath } from "@/features/gift-cards/design-image";
 
 /**
- * Админ: загвар засах (нэр, гарчиг, мэндчилгээ, дэвсгэр зураг, өнгө, идэвх,
+ * Админ: загвар засах (нэр, гарчиг, мэндчилгээ, нүүр/ар дэвсгэр зураг, өнгө, идэвх,
  * эрэмбэ). Шинэ загвар нэмэх нь migration/seed — id нь кодонд холбогддог.
  */
 export async function PATCH(
@@ -27,10 +27,16 @@ export async function PATCH(
     );
   }
   const v = parsed.data;
+  // Зөвхөн энэ загварын тухайн талын upload (`/image?side=…`), нүүрэнд
+  // хуучин `gift-cards/` ч — өөр хавтсын (бараа, баннер) эсвэл нөгөө талын
+  // зургийг картын дэвсгэр болгохгүй.
   const imagePath = v.imageUrl ? storagePath(v.imageUrl) : null;
-  // Зөвхөн энэ загварын upload (`/image` route) эсвэл хуучин `gift-cards/`
-  // — өөр хавтсын (бараа, баннер) зургийг картын дэвсгэр болгохгүй.
-  if (v.imageUrl && (!imagePath || !isDesignImagePath(id, imagePath))) {
+  const backImagePath = v.backImageUrl ? storagePath(v.backImageUrl) : null;
+  if (
+    (v.imageUrl && (!imagePath || !isDesignImagePath(id, "front", imagePath))) ||
+    (v.backImageUrl &&
+      (!backImagePath || !isDesignImagePath(id, "back", backImagePath)))
+  ) {
     return NextResponse.json(
       { error: "Зургийг энэ хуудаснаас байршуулна уу." },
       { status: 400 },
@@ -43,6 +49,8 @@ export async function PATCH(
       heading: v.heading,
       default_message: v.defaultMessage || null,
       image_path: imagePath,
+      // Орхивол (хуучин client) хөндөхгүй.
+      ...(v.backImageUrl !== undefined && { back_image_path: backImagePath }),
       bg_color: v.bgColor,
       text_color: v.textColor,
       muted_color: v.mutedColor,

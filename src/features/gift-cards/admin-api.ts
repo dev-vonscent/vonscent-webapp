@@ -215,6 +215,7 @@ export interface AdminGiftCardDesign {
   heading: string;
   defaultMessage: string | null;
   imageUrl: string | null;
+  backImageUrl: string | null;
   bgColor: string;
   textColor: string;
   mutedColor: string;
@@ -237,6 +238,7 @@ export async function getAdminGiftCardDesigns(): Promise<AdminGiftCardDesign[]> 
     heading: r.heading,
     defaultMessage: r.default_message,
     imageUrl: r.image_path ? publicUrl(r.image_path) : null,
+    backImageUrl: r.back_image_path ? publicUrl(r.back_image_path) : null,
     bgColor: r.bg_color,
     textColor: r.text_color,
     mutedColor: r.muted_color,

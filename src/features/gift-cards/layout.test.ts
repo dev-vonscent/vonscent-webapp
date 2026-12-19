@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   BACK_LAYOUT,
+  BACK_SAFE_AREAS,
   CARD_H,
+  CARD_W,
   FRONT_LAYOUT,
+  FRONT_SAFE_AREAS,
+  type CardRect,
   clampText,
   contrastRatio,
   money,
@@ -29,6 +33,55 @@ describe("clampText", () => {
 describe("money", () => {
   it("мянганы таслалтай, зайгүй ₮", () => {
     expect(money(100000)).toBe("100,000₮");
+  });
+});
+
+/** `inner` нь `outer` дотор (ирмэгт хүрэхгүй). */
+function inside(inner: CardRect, outer: CardRect) {
+  expect(inner.x).toBeGreaterThan(outer.x);
+  expect(inner.y).toBeGreaterThan(outer.y);
+  expect(inner.x + inner.w).toBeLessThan(outer.x + outer.w);
+  expect(inner.y + inner.h).toBeLessThan(outer.y + outer.h);
+}
+
+describe("FRONT_SAFE_AREAS", () => {
+  const L = FRONT_LAYOUT;
+  const A = FRONT_SAFE_AREAS;
+
+  it("лого зүүн дээд safe area дотор", () => {
+    const h = L.logo.height;
+    inside({ x: L.padX, y: L.padTop, w: Math.round(h * (233 / 240)), h }, A.logo);
+  });
+  it("дүн + V point баруун дээд safe area дотор (1,000,000₮ ~0.56em/тэмдэгт)", () => {
+    const w = Math.ceil("1,000,000₮".length * L.amount.fontSize * 0.56);
+    const h = L.amount.fontSize + L.points.marginTop + L.points.fontSize * 1.25;
+    inside({ x: CARD_W - L.padX - w, y: L.padTop, w, h }, A.amount);
+  });
+  it("гарчиг + ерөнхий текст зүүн дунд safe area дотор", () => {
+    const need =
+      L.eyebrow.fontSize +
+      L.eyebrow.marginBottom +
+      L.heading.fontSize * L.heading.lineHeight * L.heading.maxLines +
+      L.subtext.marginTop +
+      L.subtext.fontSize * L.subtext.lineHeight * L.subtext.maxLines;
+    expect(need).toBeLessThanOrEqual(L.body.height);
+    inside(
+      { x: L.padX, y: L.body.top + 1, w: L.body.width, h: L.body.height - 2 },
+      A.text,
+    );
+    expect(L.subtext.maxWidth).toBeLessThanOrEqual(L.body.width);
+  });
+  it("vonscent.mn зүүн доод safe area дотор", () => {
+    const h = L.footer.fontSize * 1.25;
+    inside(
+      { x: L.padX, y: CARD_H - L.padBottom - h, w: 11 * L.footer.fontSize * 0.6, h },
+      A.footer,
+    );
+  });
+  it("зураггүй загварын тойрог дүнгийн хэсэгт орохгүй", () => {
+    const { cx, cy, outer } = L.rings;
+    expect(cy - outer.r).toBeGreaterThan(A.amount.y + A.amount.h);
+    expect(cx - outer.r).toBeGreaterThan(A.text.x + A.text.w);
   });
 });
 
@@ -59,6 +112,59 @@ describe("ornamentColor", () => {
   it("дэвсгэртэй уусах өргөлт эсвэл null → текстийн өнгө", () => {
     expect(ornamentColor({ ...base, accentColor: "#14234A" })).toBe("#FFFFFF");
     expect(ornamentColor({ ...base, accentColor: null })).toBe("#FFFFFF");
+  });
+});
+
+describe("BACK_SAFE_AREAS", () => {
+  const B = BACK_LAYOUT;
+  const A = BACK_SAFE_AREAS;
+
+  it("лого зүүн дээд safe area дотор", () => {
+    const h = B.logo.height;
+    inside({ x: B.padX, y: B.padY, w: Math.round(h * (233 / 240)), h }, A.logo);
+  });
+  it("«БЭЛГИЙН КАРТ» + 1,000,000₮ баруун дээд safe area дотор", () => {
+    const eyebrowW = Math.ceil(12 * (B.eyebrow.fontSize * 0.62 + B.eyebrow.letterSpacing));
+    const amountW = Math.ceil("1,000,000₮".length * B.amount.fontSize * 0.56);
+    const w = Math.max(eyebrowW, amountW);
+    const h = B.eyebrow.fontSize * 1.25 + B.amount.marginTop + B.amount.fontSize;
+    inside({ x: CARD_W - B.padX - w, y: B.padY, w, h }, A.amount);
+  });
+  it("нүүр, ар хоёр баруун дээд буланг дүнд ижил үлдээнэ", () => {
+    expect(A.amount).toEqual(FRONT_SAFE_AREAS.amount);
+  });
+  it("хаяглалт + мэндчилгээний хайрцаг letter safe area дотор", () => {
+    inside(
+      {
+        x: B.padX,
+        y: B.letter.top,
+        w: B.letter.width,
+        h: CARD_H - B.letter.top - B.letter.bottom,
+      },
+      A.letter,
+    );
+  });
+  it("гарын үсэг signature safe area дотор", () => {
+    const h = B.signature.fontSize * B.signature.lineHeight;
+    inside(
+      {
+        x: CARD_W - B.padX - B.signature.maxWidth,
+        y: CARD_H - B.signature.bottom - h,
+        w: B.signature.maxWidth,
+        h,
+      },
+      A.signature,
+    );
+  });
+  it("vonscent.mn зүүн доод safe area дотор", () => {
+    const h = B.footer.fontSize * 1.25;
+    inside(
+      { x: B.padX, y: CARD_H - B.padY - h, w: 11 * B.footer.fontSize * 0.6, h },
+      A.footer,
+    );
+  });
+  it("баруун талд чимэглэлийн зай үлдэнэ (letter-ийн баруун ирмэгээс ≥ 280px)", () => {
+    expect(CARD_W - (A.letter.x + A.letter.w)).toBeGreaterThanOrEqual(280);
   });
 });
 

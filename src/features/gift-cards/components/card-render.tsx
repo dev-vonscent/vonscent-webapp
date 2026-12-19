@@ -28,6 +28,7 @@ import { GiftCardOrnament } from "./card-ornaments";
  *
  * Орчноос хамаарах хоёр хэсэг slot-оор ирнэ:
  *   background — DOM `next/image`, PNG sharp-аар бэлдсэн JPEG data URL
+ *                (нүүр `design.imageUrl`, ар `design.backImageUrl`)
  *   logo       — DOM `.brand-mark` (CSS mask), PNG будсан PNG data URL
  *
  * Код ХЭЗЭЭ Ч энд гарахгүй: карт хуваалцагдана, код нь нууц (§5.3).
@@ -88,13 +89,17 @@ export function GiftCardFront({
         ...(fontFamily && { fontFamily }),
       }}
     >
+      {/*
+        Дэвсгэр зурагтай бол код-чимэглэл (тойрог, дүрс) ба хүрээ зурахгүй —
+        зураг өөрөө хүрээ/гүнтэй байж болох тул давхардана.
+      */}
       {background ?? <GiftCardOrnament design={design} u={u} />}
 
       <div
         style={{
           position: "absolute",
           left: u(L.padX),
-          top: u(L.padY),
+          top: u(L.padTop),
           height: u(L.logo.height),
           display: "flex",
         }}
@@ -106,7 +111,7 @@ export function GiftCardFront({
         style={{
           position: "absolute",
           right: u(L.padX),
-          top: u(L.padY),
+          top: u(L.padTop),
           display: "flex",
           flexDirection: "column",
           alignItems: "flex-end",
@@ -140,9 +145,12 @@ export function GiftCardFront({
           position: "absolute",
           left: u(L.padX),
           top: u(L.body.top),
+          height: u(L.body.height),
           width: u(L.body.width),
           display: "flex",
           flexDirection: "column",
+          // Safe area-д босоогоор голлоно — богино гарчиг дээш наалдахгүй.
+          justifyContent: "center",
         }}
       >
         <div
@@ -189,7 +197,7 @@ export function GiftCardFront({
         style={{
           position: "absolute",
           left: u(L.padX),
-          bottom: u(L.padY),
+          bottom: u(L.padBottom),
           fontSize: u(L.footer.fontSize),
           fontWeight: L.footer.weight,
           letterSpacing: u(L.footer.letterSpacing),
@@ -204,15 +212,18 @@ export function GiftCardFront({
 }
 
 /**
- * Ар тал — захидал маягийн мэндчилгээ. Загварын цул өнгө (дэвсгэр зураг нь
- * нүүрнийх), давхар нимгэн хүрээ, «Сараа танд,» → мэндчилгээ (4 мөр хүртэл)
- * → «— Болд». Код, QR, token ХЭЗЭЭ Ч энд орохгүй — PNG нь хуваалцагдана.
- * Хоосон нэр (preview-д бичиж амжаагүй) бол тэр мөр зурагдахгүй.
+ * Ар тал — захидал маягийн мэндчилгээ. Дэвсгэр нь `design.backImageUrl`
+ * (байхгүй бол цул өнгө + давхар нимгэн хүрээ), «Сараа танд,» → мэндчилгээ
+ * (4 мөр хүртэл) → «— Болд». Код, QR, token ХЭЗЭЭ Ч энд орохгүй — PNG нь
+ * хуваалцагдана. Хоосон нэр (preview-д бичиж амжаагүй) бол тэр мөр
+ * зурагдахгүй. Гар бичмэлийг хазайлгахгүй (rotate) — satori ба браузерын
+ * transform-origin/мөр таслалт зөрдөг.
  */
 export function GiftCardMessageBack({
   design,
   text,
   u,
+  background = null,
   logo,
   fontFamily,
   messageFontFamily,
@@ -220,6 +231,11 @@ export function GiftCardMessageBack({
   design: GiftCardDesign;
   text: GiftCardFaceText;
   u: CardUnit;
+  /**
+   * Ар талын дэвсгэр зураг (бүтэн дүүргэнэ). Байхгүй бол цул өнгө + хүрээ;
+   * зурагтай үед хүрээ зурахгүй (зураг өөрөө хүрээ/чимэглэлтэй).
+   */
+  background?: ReactNode;
   /** `BACK_LAYOUT.logo.height` өндөртэй лого. */
   logo: ReactNode;
   fontFamily?: string;
@@ -272,8 +288,9 @@ export function GiftCardMessageBack({
         ...(fontFamily && { fontFamily }),
       }}
     >
-      {frame(B.frame)}
-      {frame(B.frameInner)}
+      {/* Fragment-гүй (satori) — зурагтай бол хүрээ зурахгүй. */}
+      {background ?? frame(B.frame)}
+      {background ? null : frame(B.frameInner)}
 
       <div
         style={{

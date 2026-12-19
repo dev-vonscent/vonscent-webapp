@@ -10,8 +10,15 @@ import {
   DESIGN_IMAGE,
   DESIGN_IMAGE_ACCEPT,
   DESIGN_IMAGE_HINT,
+  DESIGN_IMAGE_SIDE_HINT,
   designImageSizeError,
 } from "../../design-image";
+import type { CardSide } from "../../layout";
+
+const SIDE_LABEL: Record<CardSide, string> = {
+  front: "Нүүрний дэвсгэр зураг",
+  back: "Ар талын (мэндчилгээ) дэвсгэр зураг",
+};
 
 /** Browser-т зургийн хэмжээ (EXIF эргэлттэй). Уншиж чадахгүй бол null. */
 async function readSize(file: File): Promise<{ width: number; height: number } | null> {
@@ -27,22 +34,28 @@ async function readSize(file: File): Promise<{ width: number; height: number } |
 }
 
 /**
- * Загварын нүүрний дэвсгэр зураг — оруулах / солих / хасах. Preview нь
- * editor-ийн live `GiftCardFace` (давхар thumbnail гаргахгүй).
+ * Загварын нүүр эсвэл ар талын дэвсгэр зураг — оруулах / солих / хасах.
+ * Preview нь editor-ийн live карт (тухайн тал руу эргэнэ) + жижиг thumbnail.
  *
  * Browser урьдчилан шалгана (төрөл, хэмжээ, 1200:756 харьцаа), 2400px-ээс
  * том эсвэл 4MB-аас хүнд бол JPEG болгож багасгана; эцсийн шалгалт, тайралт
- * server дээр (`/api/admin/gift-card-designs/[id]/image`). Upload нь санд
- * бичихгүй — «Хадгалах» дарахад л `image_path` солигдоно.
+ * server дээр (`/api/admin/gift-card-designs/[id]/image?side=…`). Upload нь
+ * санд бичихгүй — «Хадгалах» дарахад л `image_path` / `back_image_path`
+ * солигдоно.
  */
 export function GiftCardDesignImageField({
   designId,
+  side,
   value,
   onChange,
+  onFocusSide,
 }: {
   designId: string;
+  side: CardSide;
   value: string | null;
   onChange: (url: string | null) => void;
+  /** Энэ талбартай ажиллахад editor-ийн preview-г тухайн тал руу эргүүлнэ. */
+  onFocusSide?: (side: CardSide) => void;
 }) {
   const [busy, setBusy] = React.useState(false);
   const [progress, setProgress] = React.useState<number | null>(null);
@@ -79,7 +92,7 @@ export function GiftCardDesignImageField({
       const fd = new FormData();
       fd.append("file", prepared.file);
       const res = await xhrUpload<{ url?: string; width?: number; height?: number; error?: string }>({
-        url: `/api/admin/gift-card-designs/${designId}/image`,
+        url: `/api/admin/gift-card-designs/${designId}/image?side=${side}`,
         body: fd,
         onProgress: (pct) => setProgress(pct < 100 ? pct : null),
       });
@@ -104,7 +117,26 @@ export function GiftCardDesignImageField({
   }
 
   return (
-    <div className="space-y-1.5">
+    <div
+      className="space-y-1.5"
+      onFocusCapture={() => onFocusSide?.(side)}
+      onPointerDownCapture={() => onFocusSide?.(side)}
+    >
+      <div className="flex items-center gap-3">
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail, storage URL
+          <img
+            src={value}
+            alt=""
+            className="aspect-1200/756 w-20 shrink-0 rounded object-cover"
+          />
+        ) : (
+          <span className="bg-secondary text-muted-foreground flex aspect-1200/756 w-20 shrink-0 items-center justify-center rounded text-[10px]">
+            Зураггүй
+          </span>
+        )}
+        <p className="text-sm font-medium">{SIDE_LABEL[side]}</p>
+      </div>
       {busy ? (
         <UploadProgress pct={progress} className="items-start px-0" />
       ) : (
@@ -148,9 +180,14 @@ export function GiftCardDesignImageField({
       {error && <p className="text-destructive text-xs">{error}</p>}
       {warning && <p className="text-muted-foreground text-xs">{warning}</p>}
       <p className="text-muted-foreground text-xs">
-        {DESIGN_IMAGE_HINT} Файл{" "}
-        {Math.round(DESIGN_IMAGE.maxSourceBytes / 1024 / 1024)}MB хүртэл.
+        {DESIGN_IMAGE_SIDE_HINT[side]}
       </p>
+      {side === "front" && (
+        <p className="text-muted-foreground text-xs">
+          {DESIGN_IMAGE_HINT} Файл{" "}
+          {Math.round(DESIGN_IMAGE.maxSourceBytes / 1024 / 1024)}MB хүртэл.
+        </p>
+      )}
     </div>
   );
 }

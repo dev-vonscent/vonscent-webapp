@@ -1,14 +1,15 @@
 /**
- * Бэлгийн картын загварын нүүрний дэвсгэр зураг (`gift_card_designs.image_path`)
- * — admin upload-ийн дүрэм. Browser (урьдчилан шалгах) ба server
- * (`/api/admin/gift-card-designs/[id]/image`, эцсийн шалгалт) хоёулаа үүнийг
- * уншина.
+ * Бэлгийн картын загварын дэвсгэр зураг — нүүр (`gift_card_designs.image_path`)
+ * ба мэндчилгээний ар тал (`back_image_path`), admin upload-ийн дүрэм. Browser
+ * (урьдчилан шалгах) ба server (`/api/admin/gift-card-designs/[id]/image`,
+ * эцсийн шалгалт) хоёулаа үүнийг уншина.
  *
- * Зураг нь текстгүй: лого, дүн, гарчиг, ерөнхий текст, vonscent.mn-ийг
- * renderer (`GiftCardFront`) дээр нь зурна — чимэглэлийг баруун талд байрлуул.
+ * Зураг нь текстгүй статик дэвсгэр: лого, дүн, гарчиг, нэр, мэндчилгээ,
+ * илгээгч, vonscent.mn-ийг renderer (`card-render.tsx`) давхарлана. Код, QR,
+ * token зурагт ч, PNG-д ч ХЭЗЭЭ Ч орохгүй.
  */
 import { MAX_IMAGE_BYTES } from "@/lib/storage/limits";
-import { CARD_H, CARD_W } from "./layout";
+import { CARD_H, CARD_W, type CardSide } from "./layout";
 
 export const DESIGN_IMAGE = {
   /** Санал болгох хэмжээ — PNG «Зураг татах» (2x) ч тод гарна. */
@@ -33,7 +34,15 @@ export const DESIGN_IMAGE = {
 
 export const DESIGN_IMAGE_ACCEPT = DESIGN_IMAGE.types.join(",");
 
-export const DESIGN_IMAGE_HINT = `JPG / PNG / WebP, ${DESIGN_IMAGE.width}×${DESIGN_IMAGE.height} (1200:756 харьцаа), текстгүй. Чимэглэл баруун талд — бичгийг систем тавина.`;
+/** Хоёр талд нийтлэг шаардлага (upload талбар бүрийн доор). */
+export const DESIGN_IMAGE_HINT = `JPG / PNG / WebP, санал болгох ${DESIGN_IMAGE.width}×${DESIGN_IMAGE.height} (1200:756 харьцаа, ±6% — 1536×1024 ч болно, төвөөс тайрна). Зурагт лого, бичиг, дүн, вэб хаяг, нэр, код, QR, товч БҮҮ оруул — систем тавина. Зүүн дээд (лого), баруун дээд (дүн), зүүн доод (вэб хаяг) хоосон.`;
+
+/** Тал тус бүрийн нэмэлт safe area (`FRONT_SAFE_AREAS` / `BACK_SAFE_AREAS`). */
+export const DESIGN_IMAGE_SIDE_HINT: Record<CardSide, string> = {
+  front:
+    "Нүүр: зүүн дунд гарчиг, ерөнхий текстийн хэсгийг хоосон үлдээ. Чимэглэлийг баруун талд, дүнгийн доор.",
+  back: "Ар: зүүн-дунд мэндчилгээний (нэр, мессеж) хэсэг, баруун доод илгээгчийн хэсгийг хоосон үлдээ. Чимэглэл зах, булан, баруун талд. Нүүрнийхтэй ижил сэдэв.",
+};
 
 const RATIO = CARD_W / CARD_H;
 
@@ -62,22 +71,40 @@ export function designImageTargetSize(width: number, height: number): {
   return { width: w, height: Math.round(w / RATIO) };
 }
 
+const HASH = "[0-9a-f]{16}";
+
 /**
- * Storage path: `gift-card-designs/<designId>/<version>.jpg`. Upload бүр шинэ
- * нэртэй — дарж бичихгүй тул CDN/next/image-ийн хуучин кэш асуудал үүсэхгүй.
+ * Storage path: `gift-card-designs/<designId>/<side>-<sha16>.jpg`. Upload бүр
+ * шинэ нэртэй — дарж бичихгүй (CDN/next/image-ийн хуучин кэш асуудалгүй),
+ * хуучин файлыг устгахгүй.
  */
-export function designImagePath(designId: string, version: string): string {
-  return `gift-card-designs/${designId}/${version}.jpg`;
+export function designImagePath(
+  designId: string,
+  side: CardSide,
+  version: string,
+): string {
+  return `gift-card-designs/${designId}/${side}-${version}.jpg`;
 }
 
 /**
- * PATCH-ийн `image_path` энэ загварынх эсэх. Хуучин ерөнхий upload-ийн
- * (`gift-cards/…`) зургууд dev дээр байгаа тул хэвээр зөвшөөрнө.
+ * PATCH-ийн зам энэ загварын тухайн талынх эсэх — өөр хавтсын (бараа,
+ * баннер) эсвэл нөгөө талын зургийг хүлээн авахгүй.
+ *
+ * Нүүрэнд хуучин хоёр хэлбэрийг ч зөвшөөрнө (хадгалсан загварыг дахин
+ * хадгалахад унахгүй): ерөнхий upload-ийн `gift-cards/<x>.<ext>` (dev санд
+ * байгаа), #396-ийн угтваргүй `gift-card-designs/<id>/<sha16>.jpg`.
  */
-export function isDesignImagePath(designId: string, path: string): boolean {
-  if (path.includes("..")) return false;
+export function isDesignImagePath(
+  designId: string,
+  side: CardSide,
+  path: string,
+): boolean {
+  if (!/^[a-z0-9-]{2,40}$/u.test(designId)) return false;
+  const own = new RegExp(`^gift-card-designs/${designId}/${side}-${HASH}\\.jpg$`, "u");
+  if (own.test(path)) return true;
+  if (side === "back") return false;
   return (
-    path.startsWith(`gift-card-designs/${designId}/`) ||
+    new RegExp(`^gift-card-designs/${designId}/${HASH}\\.jpg$`, "u").test(path) ||
     /^gift-cards\/[\w-]+\.(?:webp|jpg|jpeg|png)$/u.test(path)
   );
 }

@@ -40,6 +40,20 @@ function CardFrame({
   );
 }
 
+/** Дэвсгэр зураг (`next/image`, бүтэн дүүргэнэ) — хоёр талд ижил. */
+function CardBackground({ src, priority }: { src: string | null; priority?: boolean }) {
+  return src ? (
+    <Image
+      src={src}
+      alt=""
+      fill
+      sizes="(min-width: 768px) 600px, 100vw"
+      priority={priority}
+      className="object-cover"
+    />
+  ) : null;
+}
+
 /** Сайтын лого (`.brand-mark`, CSS mask + `currentColor`). */
 function BrandMark({ height }: { height: number }) {
   return (
@@ -86,14 +100,7 @@ export function GiftCardFace({
         u={u}
         background={
           design.imageUrl ? (
-            <Image
-              src={design.imageUrl}
-              alt=""
-              fill
-              sizes="(min-width: 768px) 600px, 100vw"
-              priority={priority}
-              className="object-cover"
-            />
+            <CardBackground src={design.imageUrl} priority={priority} />
           ) : null
         }
         logo={<BrandMark height={FRONT_LAYOUT.logo.height} />}
@@ -104,7 +111,7 @@ export function GiftCardFace({
 
 /**
  * Картын ар тал — мэндчилгээ (Хэнд / Хэнээс / Мэндчилгээ), PNG-ийн
- * `?side=back`-тай НЭГ renderer. Код, QR энд байхгүй (бүртгэлийн код+QR-тай
+ * `?side=back`-тай НЭГ renderer. Дэвсгэр нь `design.backImageUrl`. Код, QR энд байхгүй (бүртгэлийн код+QR-тай
  * ар тал нь `my-gift-card.tsx`-ийн `GiftCardBack`).
  */
 export function GiftCardMessageBackFace({
@@ -133,6 +140,9 @@ export function GiftCardMessageBackFace({
         design={design}
         text={text}
         u={u}
+        background={
+          design.backImageUrl ? <CardBackground src={design.backImageUrl} /> : null
+        }
         messageFontFamily={GIFT_MESSAGE_FONT_FAMILY}
         logo={<BrandMark height={BACK_LAYOUT.logo.height} />}
       />

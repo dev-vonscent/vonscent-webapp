@@ -59,6 +59,7 @@ export async function GET(
   const scale = download ? 2 : 1;
   const x = (px: number) => px * scale;
   const u: CardUnit = (px) => `${x(px)}px`;
+  const bgUrl = side === "back" ? d.backImageUrl : d.imageUrl;
   const markH =
     side === "back" ? BACK_LAYOUT.logo.height : FRONT_LAYOUT.logo.height;
   const [inter, caveat, mark, bg] = await Promise.all([
@@ -66,10 +67,9 @@ export async function GET(
     // Мэндчилгээний фонт зөвхөн ар талд.
     side === "back" ? caveatFonts() : [],
     brandMarkDataUrl(new URL(req.url).origin, d.textColor),
-    // Дэвсгэр зураг зөвхөн нүүрнийх — ар тал нь загварын цул өнгө.
-    side === "front" && d.imageUrl
-      ? designBackgroundDataUrl(d.imageUrl, x(CARD_W), x(CARD_H))
-      : null,
+    // Тал бүр өөрийн дэвсгэртэй: нүүр `imageUrl`, ар `backImageUrl`;
+    // байхгүй бол загварын цул өнгө (+ чимэглэл/хүрээ).
+    bgUrl ? designBackgroundDataUrl(bgUrl, x(CARD_W), x(CARD_H)) : null,
   ]);
   const fonts = [...inter, ...caveat];
 
@@ -122,6 +122,7 @@ export async function GET(
             u={u}
             fontFamily="Inter"
             messageFontFamily={GIFT_MESSAGE_OG_FONT_FAMILY}
+            background={background}
             logo={logo}
           />
         ) : (
