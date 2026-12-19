@@ -9,13 +9,28 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
-import { ImageUpload } from "@/features/admin/components/image-upload";
 import { mutateJson } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
-import { GiftCardFace } from "../gift-card-face";
+import { GiftCardFace, GiftCardMessageBackFace } from "../gift-card-face";
+import { GiftCardSideToggle } from "../gift-card-sides";
+import type { CardSide } from "../../layout";
+import { GiftCardDesignImageField } from "./gift-card-design-image-field";
+import { GiftCardSafeAreas } from "./gift-card-safe-areas";
 import type { AdminGiftCardDesign } from "../../admin-api";
 
 const HEX = /^#[0-9a-fA-F]{6}$/u;
+
+/**
+ * Ар талын preview-ийн жишээ текст — урт монгол мэндчилгээ (120 тэмдэгт
+ * орчим) ч safe area-д багтаж байгааг харуулна.
+ */
+const SAMPLE_BACK = {
+  amount: 1000000,
+  recipientName: "Сарантуяа",
+  message:
+    "Төрсөн өдрийн баяр хүргэе! Шинэ насандаа эрүүл энх, аз жаргалтай байж, өөрт тохирох гайхалтай үнэрээ олоорой.",
+  fromName: "Болормаа",
+};
 
 function ColorField({
   id,
@@ -51,8 +66,9 @@ function ColorField({
 }
 
 /**
- * Нэг загварын засвар (gift-cards-plan §9.2): дэвсгэр зураг (текстгүй,
- * 1200×756 харьцаа), гарчиг, санал болгох мэндчилгээ, 3 өнгө. Live preview.
+ * Нэг загварын засвар (gift-cards-plan §9.2): нүүр ба ар талын дэвсгэр зураг
+ * (текстгүй, 1200×756 харьцаа), гарчиг, санал болгох мэндчилгээ, 3 өнгө.
+ * Live preview (нүүр / мэндчилгээ toggle, safe area давхарлалт).
  */
 export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }) {
   const router = useRouter();
@@ -60,6 +76,8 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
   const [pending, setPending] = React.useState(false);
   const formId = React.useId();
   const [v, setV] = React.useState(design);
+  const [showSafe, setShowSafe] = React.useState(false);
+  const [side, setSide] = React.useState<CardSide>("front");
   const set = <K extends keyof AdminGiftCardDesign>(k: K, value: AdminGiftCardDesign[K]) =>
     setV((prev) => ({ ...prev, [k]: value }));
 
@@ -74,6 +92,7 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
         heading: v.heading,
         defaultMessage: v.defaultMessage ?? "",
         imageUrl: v.imageUrl,
+        backImageUrl: v.backImageUrl,
         bgColor: v.bgColor,
         textColor: v.textColor,
         mutedColor: v.mutedColor,
@@ -112,25 +131,38 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
       >
         <form id={formId} onSubmit={save} className="grid gap-5 md:grid-cols-2">
           <div className="space-y-3 md:order-2">
-            <GiftCardFace
-              design={{
-                ...v,
-                defaultMessage: v.defaultMessage,
-                accentColor: v.accentColor,
-              }}
-              text={{ amount: 100000 }}
-            />
-            <ImageUpload
-              compact
-              folder="gift-cards"
-              label="Зураг"
+            <div className="relative">
+              {side === "front" ? (
+                <GiftCardFace design={v} text={{ amount: 1000000 }} />
+              ) : (
+                <GiftCardMessageBackFace design={v} text={SAMPLE_BACK} />
+              )}
+              {showSafe && <GiftCardSafeAreas side={side} />}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <GiftCardSideToggle side={side} onChange={setSide} />
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={showSafe}
+                  onCheckedChange={(c) => setShowSafe(c === true)}
+                />
+                Хоосон үлдээх хэсэг
+              </label>
+            </div>
+            <GiftCardDesignImageField
+              designId={design.id}
+              side="front"
               value={v.imageUrl}
               onChange={(url) => set("imageUrl", url)}
+              onFocusSide={setSide}
             />
-            <p className="text-muted-foreground text-xs">
-              1536×1024-ээс том, текстгүй зураг. Чимэглэл зөвхөн баруун талд —
-              бичгийг систем тавина.
-            </p>
+            <GiftCardDesignImageField
+              designId={design.id}
+              side="back"
+              value={v.backImageUrl}
+              onChange={(url) => set("backImageUrl", url)}
+              onFocusSide={setSide}
+            />
           </div>
           <div className="space-y-3 md:order-1">
             <div className="space-y-1.5">

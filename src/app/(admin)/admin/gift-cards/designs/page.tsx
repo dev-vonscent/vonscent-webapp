@@ -41,7 +41,7 @@ export default async function AdminGiftCardDesignsPage() {
               <div className="min-w-0">
                 <p className="truncate font-medium">{d.title}</p>
                 <p className="text-muted-foreground text-xs">
-                  {d.isActive ? "Харагдана" : "Нуусан"} · {d.imageUrl ? "Зурагтай" : "Зураггүй (цул өнгө)"}
+                  {d.isActive ? "Харагдана" : "Нуусан"} · Нүүр: {d.imageUrl ? "зурагтай" : "цул өнгө"} · Ар: {d.backImageUrl ? "зурагтай" : "цул өнгө"}
                 </p>
               </div>
               <GiftCardDesignEditor design={d} />

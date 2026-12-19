@@ -140,6 +140,11 @@ export const giftCardDesignSchema = z.object({
   defaultMessage: z.string().trim().max(120),
   /** Storage-ийн public URL эсвэл хоосон (зураггүй — цул өнгө). */
   imageUrl: z.string().trim().url().nullable(),
+  /**
+   * Ар талын дэвсгэр. Орхивол (хуучин client) `back_image_path` хөндөгдөхгүй;
+   * null бол хасна.
+   */
+  backImageUrl: z.string().trim().url().nullable().optional(),
   bgColor: hex,
   textColor: hex,
   mutedColor: hex,
