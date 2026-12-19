@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { formatGiftAmount } from "../lib";
 import { BACK_LAYOUT, FRONT_LAYOUT, type CardUnit } from "../layout";
 import type { GiftCardDesign, GiftCardFaceText } from "../types";
+import { GIFT_MESSAGE_FONT_FAMILY } from "../message-font";
 import { GiftCardFront, GiftCardMessageBack } from "./card-render";
 
 /** Canvas px → контейнерийн өргөний хувь: `u(64)` = 64px @1200. */
@@ -131,6 +132,7 @@ export function GiftCardMessageBackFace({
         design={design}
         text={text}
         u={u}
+        messageFontFamily={GIFT_MESSAGE_FONT_FAMILY}
         logo={<BrandMark height={BACK_LAYOUT.logo.height} />}
       />
     </CardFrame>

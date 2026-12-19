@@ -334,6 +334,7 @@ export function GiftCardMessageBack({
   u,
   logo,
   fontFamily,
+  messageFontFamily,
 }: {
   design: GiftCardDesign;
   text: GiftCardFaceText;
@@ -341,6 +342,11 @@ export function GiftCardMessageBack({
   /** `BACK_LAYOUT.logo.height` өндөртэй лого. */
   logo: ReactNode;
   fontFamily?: string;
+  /**
+   * Зөвхөн мэндчилгээний текстийн фонт (Caveat → Inter). DOM
+   * `GIFT_MESSAGE_FONT_FAMILY`, PNG `GIFT_MESSAGE_OG_FONT_FAMILY`.
+   */
+  messageFontFamily?: string;
 }) {
   const recipient = clampText(text.recipientName, B.rows.maxChars);
   const from = clampText(text.fromName, B.rows.maxChars);
@@ -445,6 +451,7 @@ export function GiftCardMessageBack({
             fontSize: u(B.message.fontSize),
             lineHeight: B.message.lineHeight,
             fontWeight: B.message.weight,
+            ...(messageFontFamily && { fontFamily: messageFontFamily }),
             overflowWrap: "break-word",
             wordBreak: "break-word",
           }}

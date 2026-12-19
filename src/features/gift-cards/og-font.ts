@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 /**
  * Картын PNG (next/og, satori)-д кирилл фонт. Satori woff2 уншдаггүй, харин
@@ -44,4 +46,31 @@ export async function interFonts(): Promise<
     const data = loaded[i];
     return data ? [{ name: "Inter", data, weight: w, style: "normal" as const }] : [];
   });
+}
+
+/**
+ * Мэндчилгээний Caveat (static TTF — satori variable, woff2 уншдаггүй).
+ * Repo-д байгаа файл (`fonts/`, OFL) — runtime-д Google Fonts руу явахгүй.
+ * Lambda-д `next.config.ts`-ийн `outputFileTracingIncludes`-ээр орно.
+ * Унавал хоосон — мэндчилгээ Inter-ээр зурагдана.
+ */
+export const GIFT_MESSAGE_OG_FONT_FAMILY = "Caveat, Inter";
+
+let caveatCache: Promise<ArrayBuffer | null> | null = null;
+
+export async function caveatFonts(): Promise<
+  { name: string; data: ArrayBuffer; weight: 400; style: "normal" }[]
+> {
+  if (!caveatCache) {
+    caveatCache = readFile(
+      join(process.cwd(), "src/features/gift-cards/fonts/Caveat-Regular.ttf"),
+    )
+      .then((b) => new Uint8Array(b).buffer)
+      .catch(() => {
+        caveatCache = null;
+        return null;
+      });
+  }
+  const data = await caveatCache;
+  return data ? [{ name: "Caveat", data, weight: 400, style: "normal" }] : [];
 }
