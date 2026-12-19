@@ -13,12 +13,18 @@ import { mutateJson } from "@/features/admin/lib/mutate";
 import { toast } from "@/lib/toast";
 import { GiftCardFace, GiftCardMessageBackFace } from "../gift-card-face";
 import { GiftCardSideToggle } from "../gift-card-sides";
-import type { CardSide } from "../../layout";
+import {
+  CARD_SIDES,
+  HEX_COLOR,
+  OVERLAY_COLOR_KEYS,
+  OVERLAY_COLOR_LABELS,
+  resolveOverlayColors,
+  type CardSide,
+  type OverlayColors,
+} from "../../layout";
 import { GiftCardDesignImageField } from "./gift-card-design-image-field";
 import { GiftCardSafeAreas } from "./gift-card-safe-areas";
 import type { AdminGiftCardDesign } from "../../admin-api";
-
-const HEX = /^#[0-9a-fA-F]{6}$/u;
 
 /**
  * Ар талын preview-ийн жишээ текст — урт монгол мэндчилгээ (120 тэмдэгт
@@ -43,22 +49,26 @@ function ColorField({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const valid = HEX_COLOR.test(value);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="border-border size-9 shrink-0 rounded-md border"
-          style={{ backgroundColor: HEX.test(value) ? value : "transparent" }}
+        <input
+          type="color"
+          aria-label={`${label} — өнгө сонгох`}
+          value={valid ? value.toLowerCase() : "#000000"}
+          onChange={(e) => onChange(e.target.value.toUpperCase())}
+          className="border-border size-9 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
         />
         <Input
           id={id}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="#0E1B3B"
+          onChange={(e) => onChange(e.target.value.trim())}
+          placeholder="#FFFFFF"
           className="font-mono"
           maxLength={7}
+          aria-invalid={!valid || undefined}
         />
       </div>
     </div>
@@ -67,8 +77,11 @@ function ColorField({
 
 /**
  * Нэг загварын засвар (gift-cards-plan §9.2): нүүр ба ар талын дэвсгэр зураг
- * (текстгүй, 1200×756 харьцаа), гарчиг, санал болгох мэндчилгээ, 3 өнгө.
- * Live preview (нүүр / мэндчилгээ toggle, safe area давхарлалт).
+ * (текстгүй, 1200×756 харьцаа), гарчиг (карт дээр зурагдахгүй — мэдээлэл),
+ * санал болгох мэндчилгээ, кодоор давхарлах элемент бүрийн өнгө (тал
+ * тусдаа). Дэвсгэр өнгө сонгохгүй — зурагтай талд зураг дэвсгэр, зураггүй
+ * хуучин загвар `bg_color`-оо хэвээр ашиглана. Live preview (нүүр /
+ * мэндчилгээ toggle, safe area давхарлалт).
  */
 export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }) {
   const router = useRouter();
@@ -80,9 +93,24 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
   const [side, setSide] = React.useState<CardSide>("front");
   const set = <K extends keyof AdminGiftCardDesign>(k: K, value: AdminGiftCardDesign[K]) =>
     setV((prev) => ({ ...prev, [k]: value }));
+  // Элемент бүрийн өнгө — тохируулаагүй нь хуучин fallback-аар эхэлнэ.
+  const [colors, setColors] = React.useState<OverlayColors>(() =>
+    resolveOverlayColors(design),
+  );
+  const setColor = (s: CardSide, key: string, value: string) =>
+    setColors((prev) => ({ ...prev, [s]: { ...prev[s], [key]: value } }));
+  const invalidColor = CARD_SIDES.some((s) =>
+    Object.values(colors[s]).some((c) => !HEX_COLOR.test(c)),
+  );
+  // Preview: хадгалаагүй өнгө шууд харагдана (нүүр/ар тус тусдаа).
+  const preview = { ...v, overlayColors: colors };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (invalidColor) {
+      toast.error("Өнгийг #RRGGBB хэлбэрээр бичнэ үү.");
+      return;
+    }
     setPending(true);
     const ok = await mutateJson(
       `/api/admin/gift-card-designs/${design.id}`,
@@ -93,12 +121,9 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
         defaultMessage: v.defaultMessage ?? "",
         imageUrl: v.imageUrl,
         backImageUrl: v.backImageUrl,
-        bgColor: v.bgColor,
-        textColor: v.textColor,
-        mutedColor: v.mutedColor,
-        // Өргөлт нь зураггүй загварын тойрогт л харагдана — UI-гаас хассан,
-        // хадгалсан утга нь хэвээр явна.
-        accentColor: v.accentColor || null,
+        // bg/text/muted/accent-ийг илгээхгүй — сан дээрх утга хэвээр
+        // (зураггүй загварын fallback). Overlay өнгө тал бүрээр.
+        overlayColors: colors,
         sortOrder: v.sortOrder,
         isActive: v.isActive,
       },
@@ -133,9 +158,9 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
           <div className="space-y-3 md:order-2">
             <div className="relative">
               {side === "front" ? (
-                <GiftCardFace design={v} text={{ amount: 1000000 }} />
+                <GiftCardFace design={preview} text={{ amount: 1000000 }} />
               ) : (
-                <GiftCardMessageBackFace design={v} text={SAMPLE_BACK} />
+                <GiftCardMessageBackFace design={preview} text={SAMPLE_BACK} />
               )}
               {showSafe && <GiftCardSafeAreas side={side} />}
             </div>
@@ -170,7 +195,7 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
               <Input id="d-title" value={v.title} maxLength={40} onChange={(e) => set("title", e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="d-heading">Карт дээрх гарчиг</Label>
+              <Label htmlFor="d-heading">Гарчиг (мэдээлэл, карт дээр гарахгүй)</Label>
               <Input id="d-heading" value={v.heading} maxLength={60} onChange={(e) => set("heading", e.target.value)} />
             </div>
             <div className="space-y-1.5">
@@ -184,11 +209,25 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
                 className="bg-secondary field-edge flex w-full resize-none rounded-md px-3 py-2 text-base md:text-sm"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <ColorField id="d-bg" label="Ар талын өнгө" value={v.bgColor} onChange={(c) => set("bgColor", c)} />
-              <ColorField id="d-text" label="Үндсэн текст" value={v.textColor} onChange={(c) => set("textColor", c)} />
-              <ColorField id="d-muted" label="Бүдэг текст" value={v.mutedColor} onChange={(c) => set("mutedColor", c)} />
-            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">
+                {side === "front" ? "Нүүрний" : "Арын"} бичгийн өнгө
+              </legend>
+              <p className="text-muted-foreground text-xs">
+                Нүүр, ар тусдаа — дээрх «Нүүр / Мэндчилгээ»-ээр солино.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {OVERLAY_COLOR_KEYS[side].map((key) => (
+                  <ColorField
+                    key={`${side}-${key}`}
+                    id={`d-color-${side}-${key}`}
+                    label={(OVERLAY_COLOR_LABELS[side] as Record<string, string>)[key]}
+                    value={(colors[side] as Record<string, string>)[key]}
+                    onChange={(c) => setColor(side, key, c)}
+                  />
+                ))}
+              </div>
+            </fieldset>
             <div className="flex items-center gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="d-sort">Дараалал</Label>

@@ -453,6 +453,11 @@ export interface GiftCardDesignRow {
   text_color: string;
   muted_color: string;
   accent_color: string | null;
+  /**
+   * Overlay элемент бүрийн өнгө `{ front: {logo, amount, footer}, back: {…} }`
+   * (0233) — null бол text/muted/accent-аас fallback.
+   */
+  overlay_colors: unknown;
   sort_order: number;
   is_active: boolean;
   created_at: string;

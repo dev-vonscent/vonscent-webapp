@@ -6,7 +6,8 @@ import { giftCardsAdminGate } from "@/features/gift-cards/admin-api";
 import { isDesignImagePath } from "@/features/gift-cards/design-image";
 
 /**
- * Админ: загвар засах (нэр, гарчиг, мэндчилгээ, нүүр/ар дэвсгэр зураг, өнгө, идэвх,
+ * Админ: загвар засах (нэр, гарчиг, мэндчилгээ, нүүр/ар дэвсгэр зураг, overlay
+ * элемент бүрийн өнгө (HEX — Zod), идэвх,
  * эрэмбэ). Шинэ загвар нэмэх нь migration/seed — id нь кодонд холбогддог.
  */
 export async function PATCH(
@@ -51,10 +52,12 @@ export async function PATCH(
       image_path: imagePath,
       // Орхивол (хуучин client) хөндөхгүй.
       ...(v.backImageUrl !== undefined && { back_image_path: backImagePath }),
-      bg_color: v.bgColor,
-      text_color: v.textColor,
-      muted_color: v.mutedColor,
-      accent_color: v.accentColor,
+      // Хуучин өнгө, overlay өнгө — орхисон бол хөндөхгүй.
+      ...(v.bgColor !== undefined && { bg_color: v.bgColor }),
+      ...(v.textColor !== undefined && { text_color: v.textColor }),
+      ...(v.mutedColor !== undefined && { muted_color: v.mutedColor }),
+      ...(v.accentColor !== undefined && { accent_color: v.accentColor }),
+      ...(v.overlayColors !== undefined && { overlay_colors: v.overlayColors }),
       sort_order: v.sortOrder,
       is_active: v.isActive,
       updated_at: new Date().toISOString(),

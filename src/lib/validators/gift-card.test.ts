@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  giftCardDesignSchema,
   giftCardPurchaseSchema,
   giftCardRedeemSchema,
   giftCardSendAt,
@@ -89,5 +90,43 @@ describe("giftCardRedeemSchema", () => {
       giftCardRedeemSchema.safeParse({ token: "a".repeat(32) }).success,
     ).toBe(true);
     expect(giftCardRedeemSchema.safeParse({ token: "xyz" }).success).toBe(false);
+  });
+});
+
+describe("giftCardDesignSchema — overlay өнгө", () => {
+  const base = {
+    title: "Үндсэн",
+    heading: "Танд зориулав",
+    defaultMessage: "",
+    imageUrl: null,
+    sortOrder: 1,
+    isActive: true,
+  };
+
+  it("BG өнгөгүйгээр хадгална (хуучин 4 өнгө заавал биш)", () => {
+    expect(giftCardDesignSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("тал бүрийн элементийн HEX өнгийг хүлээн авна", () => {
+    const r = giftCardDesignSchema.safeParse({
+      ...base,
+      overlayColors: {
+        front: { logo: "#FFFFFF", amount: "#0E1B3B", footer: "#B8C0D6" },
+        back: { to: "#111111", from: "#222222", divider: "#333333", message: "#444444" },
+      },
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it("буруу HEX, мэдэгдэхгүй түлхүүр/тал татгалзана", () => {
+    for (const overlayColors of [
+      { front: { logo: "white" } },
+      { front: { logo: "#FFF" } },
+      { front: { title: "#FFFFFF" } },
+      { back: { signature: "#FFFFFF" } },
+      { side: { logo: "#FFFFFF" } },
+    ]) {
+      expect(giftCardDesignSchema.safeParse({ ...base, overlayColors }).success).toBe(false);
+    }
   });
 });

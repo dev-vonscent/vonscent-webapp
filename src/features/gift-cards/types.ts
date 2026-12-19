@@ -1,4 +1,5 @@
 import type { GiftCardStatus } from "@/db/types";
+import type { StoredOverlayColors } from "./layout";
 
 /** Картын загвар — карт зурахад хэрэгтэй бүхэн (0179 `gift_card_designs`). */
 export interface GiftCardDesign {
@@ -13,10 +14,20 @@ export interface GiftCardDesign {
    * `back_image_path`) — байхгүй бол `bgColor` + хүрээ.
    */
   backImageUrl: string | null;
+  /**
+   * Зураггүй талын цул дэвсгэр (fallback) — админд засагдахгүй болсон ч
+   * хуучин/зураггүй загварт хэрэгтэй тул хадгална.
+   */
   bgColor: string;
+  /** Overlay өнгө тохируулаагүй элементийн fallback (`resolveOverlayColors`). */
   textColor: string;
   mutedColor: string;
   accentColor: string | null;
+  /**
+   * Кодоор давхарлах элемент бүрийн өнгө, тал тусдаа (0233). null бол
+   * бүгд дээрх 3 өнгөнөөс fallback.
+   */
+  overlayColors: StoredOverlayColors | null;
 }
 
 /** Картын нүүрэнд бичигдэх текст (код ОРОХГҮЙ — зураг хуваалцагдана). */
