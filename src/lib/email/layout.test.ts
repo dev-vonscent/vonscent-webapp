@@ -108,6 +108,28 @@ describe("renderEmail", () => {
     expect(doc.text).toContain("2. Бүртгүүлнэ");
   });
 
+  it("hero.secondary — доор нь хоёр дахь зураг, ижил хэмжээ, ижил линк", () => {
+    const { html } = renderEmail({
+      ...base,
+      hero: {
+        src: "https://vonscent.mn/api/gift-cards/t/image",
+        alt: "Нүүр",
+        width: 504,
+        height: 318,
+        href: "https://vonscent.mn/gift/t",
+        secondary: {
+          src: "https://vonscent.mn/api/gift-cards/t/image?side=back",
+          alt: "Мэндчилгээ <3",
+        },
+      },
+    });
+    const imgs = html.match(/<img [^>]*width="504" height="318"/gu) ?? [];
+    expect(imgs).toHaveLength(2);
+    expect(html).toContain('src="https://vonscent.mn/api/gift-cards/t/image?side=back"');
+    expect(html).toContain('alt="Мэндчилгээ &lt;3"');
+    expect(html.match(/href="https:\/\/vonscent\.mn\/gift\/t"/gu)).toHaveLength(2);
+  });
+
   it("зурагт https-ээс өөр src зөвшөөрөхгүй", () => {
     const doc = renderEmail({
       ...base,
