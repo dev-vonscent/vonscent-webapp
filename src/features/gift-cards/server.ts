@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicUrl } from "@/lib/storage/storage";
@@ -35,7 +36,13 @@ function toDesign(row: GiftCardDesignRow): GiftCardDesign {
 }
 
 /** Идэвхтэй загварууд, эрэмбээр. */
-export async function getGiftCardDesigns(): Promise<GiftCardDesign[]> {
+/**
+ * Идэвхтэй загварууд. `cache`: `/gift-cards/[id]`-ийн `generateMetadata` ба
+ * page нэг хүсэлтэд хоёулаа дууддаг — DB-д нэг л удаа очно.
+ */
+export const getGiftCardDesigns = cache(async function getGiftCardDesigns(): Promise<
+  GiftCardDesign[]
+> {
   const supabase = createAdminClient();
   if (!supabase) return [];
   const { data } = await supabase
@@ -44,7 +51,7 @@ export async function getGiftCardDesigns(): Promise<GiftCardDesign[]> {
     .eq("is_active", true)
     .order("sort_order");
   return ((data as GiftCardDesignRow[] | null) ?? []).map(toDesign);
-}
+});
 
 /** Идэвхгүй болсон ч хуучин карт өөрийн загвараараа зурагдана. */
 async function designsByIds(

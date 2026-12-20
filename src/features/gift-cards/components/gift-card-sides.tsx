@@ -43,7 +43,8 @@ export function GiftCardSideToggle({
             aria-pressed={selected}
             onClick={() => onChange(s)}
             className={cn(
-              "focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-2",
+              // before: харагдах өндөр 32px, хүрэлтийн талбай 44px.
+              "focus-visible:ring-ring relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold outline-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-2",
               selected
                 ? "bg-cta text-cta-foreground"
                 : "text-muted-foreground hover:text-foreground",

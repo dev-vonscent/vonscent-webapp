@@ -20,6 +20,9 @@ async function copy(text: string, done: string) {
   }
 }
 
+/** Жагсаалтын жижиг товч — утсан дээр хурууны 44px. */
+const ACTION_TOUCH = "max-sm:h-11";
+
 const STATUS_TONE: Record<MyGiftCard["status"], string> = {
   pending: "bg-secondary text-muted-foreground",
   active: "bg-success/10 text-success",
@@ -75,7 +78,10 @@ function GiftCardBack({
         >
           Бэлгийн код
         </div>
-        <div className="flex items-center" style={{ marginTop: u(12), gap: u(18) }}>
+        <div
+          className="flex items-center"
+          style={{ marginTop: u(12), gap: u(18) }}
+        >
           <div
             className="font-mono font-bold tracking-wider select-all"
             style={{ fontSize: u(64), lineHeight: 1 }}
@@ -87,9 +93,10 @@ function GiftCardBack({
             onClick={() => copy(card.code ?? "", "Код хуулагдлаа.")}
             aria-label="Кодыг хуулах"
             className="relative z-20 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-current"
+            // u(64) нь утсан дээр ~19px — хурууны доод хэмжээ 44px.
             style={{
-              width: u(64),
-              height: u(64),
+              width: `max(${u(64)}, 2.75rem)`,
+              height: `max(${u(64)}, 2.75rem)`,
               backgroundColor: `${d.textColor}1a`,
             }}
           >
@@ -97,7 +104,15 @@ function GiftCardBack({
           </button>
         </div>
         {card.expiresAt && (
-          <div style={{ marginTop: u(24), fontSize: u(28), lineHeight: 1.35, maxWidth: u(700), color: d.mutedColor }}>
+          <div
+            style={{
+              marginTop: u(24),
+              fontSize: u(28),
+              lineHeight: 1.35,
+              maxWidth: u(700),
+              color: d.mutedColor,
+            }}
+          >
             {formatDate(card.expiresAt)} хүртэл оноо болгох боломжтой
           </div>
         )}
@@ -117,7 +132,12 @@ function GiftCardBack({
       />
       <div
         className="absolute"
-        style={{ left: u(64), bottom: u(48), fontSize: u(22), color: d.mutedColor }}
+        style={{
+          left: u(64),
+          bottom: u(48),
+          fontSize: u(24),
+          color: d.mutedColor,
+        }}
       >
         vonscent.mn
       </div>
@@ -127,7 +147,7 @@ function GiftCardBack({
         type="button"
         onClick={onFlip}
         aria-label="Картын нүүр тал руу эргүүлэх"
-        className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="focus-visible:ring-ring focus-visible:ring-offset-background absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
       />
     </div>
   );
@@ -204,7 +224,7 @@ export function MyGiftCardItem({
       <div className="perspective-[1600px]">
         <div
           className={cn(
-            "relative transform-3d transition-transform duration-500 ease-out motion-reduce:transition-none",
+            "relative transition-transform duration-500 ease-out transform-3d motion-reduce:transition-none",
             flipped && "rotate-y-180",
           )}
         >
@@ -212,14 +232,14 @@ export function MyGiftCardItem({
             <GiftCardFace
               design={card.design}
               text={card}
-              className={cn(done && "opacity-55")}
+              className={cn(done && "grayscale")}
             />
             {shareable && (
               <button
                 ref={frontRef}
                 type="button"
                 onClick={() => setFlipped(true)}
-                className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="focus-visible:ring-ring focus-visible:ring-offset-background absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 aria-label="Картыг эргүүлж кодыг харах"
               />
             )}
@@ -249,7 +269,9 @@ export function MyGiftCardItem({
               {formatGiftAmount(card.amount)}
             </span>
           </p>
-          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm wrap-break-word">{meta}</p>
+          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm wrap-break-word">
+            {meta}
+          </p>
         </div>
         <StatusPill status={card.status} />
       </div>
@@ -257,7 +279,13 @@ export function MyGiftCardItem({
       {shareable && url && (
         <div className="mt-3 flex flex-wrap gap-2">
           {canShare ? (
-            <Button type="button" size="sm" variant="secondary" onClick={share}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className={ACTION_TOUCH}
+              onClick={share}
+            >
               <Share2 className="size-4" aria-hidden="true" />
               Хуваалцах
             </Button>
@@ -266,6 +294,7 @@ export function MyGiftCardItem({
               type="button"
               size="sm"
               variant="secondary"
+              className={ACTION_TOUCH}
               onClick={() =>
                 copy(url, "Холбоос хуулагдлаа — Messenger-ээр илгээж болно.")
               }
@@ -275,7 +304,12 @@ export function MyGiftCardItem({
             </Button>
           )}
           {/* Картын нүүр (код, QR-гүй) — Messenger, story-д хавсаргах. */}
-          <Button asChild size="sm" variant="secondary">
+          <Button
+            asChild
+            size="sm"
+            variant="secondary"
+            className={ACTION_TOUCH}
+          >
             <a href={`/api/gift-cards/${card.token}/image?download=1`} download>
               <Download className="size-4" aria-hidden="true" />
               Зураг татах
@@ -286,6 +320,7 @@ export function MyGiftCardItem({
             currentEmail={card.recipientEmail}
             sent={Boolean(card.sentAt)}
             size="sm"
+            className={ACTION_TOUCH}
           />
         </div>
       )}

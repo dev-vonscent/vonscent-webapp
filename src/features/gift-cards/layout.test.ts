@@ -142,7 +142,7 @@ describe("BACK_SAFE_AREAS", () => {
   it("5 мөр мэндчилгээ + хазайлт хайрцагт багтана", () => {
     const lift = B.letter.width * Math.tan((Math.abs(B.message.rotate) * Math.PI) / 180);
     expect(letterH).toBeLessThanOrEqual(box);
-    // Голлосон үед дээд/доод зай (box − letterH)/2 ≥ 0; баруун үзүүр өгсөнө.
+    // Дээд талаас эхэлдэг тул 5 мөр ч хайрцгийн доод ирмэгийг давахгүй; баруун үзүүр өгсөнө.
     expect(lift).toBeLessThan(B.message.marginTop + B.divider.marginTop);
   });
   it("нэрс label-ийн баганаас хойш нэг x-ээс эхэлнэ, label багтана", () => {
@@ -167,8 +167,8 @@ describe("BACK_SAFE_AREAS", () => {
 });
 
 describe("BACK_LAYOUT", () => {
-  it("тэмдэгтийн хязгаар нь DB check-тэй ижил (0179)", () => {
-    expect(BACK_LAYOUT.message.maxChars).toBe(120);
+  it("тэмдэгтийн хязгаар нь DB check-тэй ижил (0235)", () => {
+    expect(BACK_LAYOUT.message.maxChars).toBe(150);
     expect(BACK_LAYOUT.names.name.maxChars).toBe(40);
   });
 });

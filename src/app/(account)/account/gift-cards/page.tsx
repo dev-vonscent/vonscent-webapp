@@ -108,9 +108,16 @@ export default async function AccountGiftCardsPage() {
       </section>
 
       <section aria-labelledby="gift-bought" className="space-y-4">
-        <SectionTitle id="gift-bought" count={bought.length}>
-          Миний илгээсэн
-        </SectionTitle>
+        <div className="space-y-1">
+          <SectionTitle id="gift-bought" count={bought.length}>
+            Миний илгээсэн
+          </SectionTitle>
+          {bought.some((c) => c.code) && (
+            <p className="text-muted-foreground text-sm">
+              Карт дээр дарж эргүүлбэл код, QR нь харагдана.
+            </p>
+          )}
+        </div>
         {bought.length === 0 ? (
           <EmptyState
             icon={Gift}
@@ -123,14 +130,7 @@ export default async function AccountGiftCardsPage() {
             }
           />
         ) : (
-          <>
-            {bought.some((c) => c.code) && (
-              <p className="text-muted-foreground -mt-2 text-sm">
-                Карт дээр дарж эргүүлбэл код, QR нь харагдана.
-              </p>
-            )}
-            <CardGrid cards={bought} />
-          </>
+          <CardGrid cards={bought} />
         )}
       </section>
 

@@ -48,13 +48,16 @@ export default async function GiftCardDesignPage({
   const design = await activeDesign(id);
   if (!design) notFound();
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-4 pb-8 md:px-8 md:py-10">
+    <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 md:px-8 md:py-12">
       <GiftCardPurchase design={design} />
       <section className="mt-16" aria-labelledby="gift-steps">
-        <h2 id="gift-steps" className="text-xl font-semibold tracking-tight">
+        <h2
+          id="gift-steps"
+          className="text-xl font-semibold tracking-tight sm:text-center md:text-2xl"
+        >
           Хүлээн авагч яаж ашиглах вэ
         </h2>
-        <GiftCardSteps className="mt-4" />
+        <GiftCardSteps className="mt-6 sm:mt-10" />
       </section>
     </div>
   );

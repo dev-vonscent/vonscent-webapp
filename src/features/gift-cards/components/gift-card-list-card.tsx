@@ -32,7 +32,6 @@ export function GiftCardListCard({
           design={design}
           text={{ amount: MIN_AMOUNT }}
           priority={eager}
-          className="shadow-none"
         />
       </Link>
 
@@ -40,22 +39,22 @@ export function GiftCardListCard({
           -my-1.5: товч (32px) нэрийн мөрөөс (20px) өндөр — нэр, үнийн
           хоорондох зайг томруулахгүй. */}
       <div className="mt-3 flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <Link
             href={href}
-            className="hover:text-gold-strong font-serif text-base/tight font-medium transition-colors"
+            className="hover:text-gold-strong text-base/tight font-medium transition-colors"
           >
             {design.title}
           </Link>
+          <span className="text-foreground/70 text-sm font-semibold tracking-tight whitespace-nowrap tabular-nums max-sm:text-xs">
+            {formatGiftAmount(MIN_AMOUNT)} – {formatGiftAmount(MAX_AMOUNT)}
+          </span>
         </div>
         <WishlistButton
           giftCardId={design.id}
           className="bg-secondary hover:bg-secondary/70 -my-1.5 shrink-0"
         />
       </div>
-      <span className="text-foreground/70 mt-1 text-sm font-semibold tracking-tight whitespace-nowrap tabular-nums max-sm:text-xs">
-        {formatGiftAmount(MIN_AMOUNT)} – {formatGiftAmount(MAX_AMOUNT)}
-      </span>
     </div>
   );
 }

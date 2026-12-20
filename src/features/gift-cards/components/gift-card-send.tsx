@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -23,12 +24,14 @@ export function GiftCardSendButton({
   currentEmail,
   sent,
   size,
+  className,
 }: {
   cardId: string;
   currentEmail: string | null;
   sent: boolean;
   /** Жагсаалтын товчнуудын мөрөнд `sm`. */
   size?: "sm";
+  className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -84,7 +87,7 @@ export function GiftCardSendButton({
         type="button"
         variant="secondary"
         size={size}
-        className={size ? undefined : "w-full"}
+        className={cn(!size && "w-full", className)}
         onClick={() => setOpen(true)}
       >
         <Mail className="size-4" aria-hidden="true" />

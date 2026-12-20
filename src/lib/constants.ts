@@ -1204,7 +1204,7 @@ export type GiftCardAmount = (typeof GIFT_CARD_AMOUNTS)[number];
 export const GIFT_CARD_LIMITS = {
   recipientName: 40,
   fromName: 40,
-  message: 120,
+  message: 150,
 } as const;
 
 /** Худалдан авагчийн оноо карт ашиглагдаагүй бол хэдэн хоногийн дараа нээгдэх (0179). */

@@ -34,7 +34,7 @@ export interface CardRect {
 export const FRONT_SAFE_AREAS = {
   logo: { x: 0, y: 0, w: 220, h: 180 },
   amount: { x: CARD_W - 360, y: 0, w: 360, h: 130 },
-  footer: { x: 0, y: CARD_H - 80, w: 240, h: 80 },
+  footer: { x: 0, y: CARD_H - 88, w: 240, h: 88 },
 } as const satisfies Record<string, CardRect>;
 
 /**
@@ -56,8 +56,8 @@ export const FRONT_LAYOUT = {
    * (840px)-ээс баруун тийш (1140 − 270 = 870). Доод ирмэг ~88px < 130.
    */
   amount: { fontSize: 48, weight: 700 },
-  /** vonscent.mn: 60…~165 × ~684…706 — footer safe area (240×80) дотор. */
-  footer: { fontSize: 18, weight: 500, letterSpacing: 1 },
+  /** vonscent.mn: 60…~218 × ~676…706 — footer safe area (240×88) дотор. */
+  footer: { fontSize: 24, weight: 500, letterSpacing: 1 },
   /**
    * Зураггүй загварын чимэглэл (`card-ornaments.tsx`): нэг төвтэй хоёр нимгэн тойрог (gradient-гүй).
    * Тойргийн төв (cx, cy) ба радиус — canvas px.
@@ -99,10 +99,25 @@ export const BACK_PAPER = {
  * admin editor-т давхарлаж харуулна.
  */
 export const BACK_SAFE_AREAS = {
-  logo: { x: 0, y: 0, w: BACK_PAPER.x + BACK_PAPER.notch.w, h: BACK_PAPER.y + BACK_PAPER.notch.h },
-  amount: { x: 760, y: BACK_PAPER.y, w: BACK_PAPER.x + BACK_PAPER.w - 760, h: BACK_PAPER.notch.h },
+  logo: {
+    x: 0,
+    y: 0,
+    w: BACK_PAPER.x + BACK_PAPER.notch.w,
+    h: BACK_PAPER.y + BACK_PAPER.notch.h,
+  },
+  amount: {
+    x: 760,
+    y: BACK_PAPER.y,
+    w: BACK_PAPER.x + BACK_PAPER.w - 760,
+    h: BACK_PAPER.notch.h,
+  },
   letter: { x: 160, y: 190, w: 900, h: 460 },
-  footer: { x: 0, y: BACK_PAPER.y + BACK_PAPER.h, w: 360, h: CARD_H - BACK_PAPER.y - BACK_PAPER.h },
+  footer: {
+    x: 0,
+    y: BACK_PAPER.y + BACK_PAPER.h,
+    w: 360,
+    h: CARD_H - BACK_PAPER.y - BACK_PAPER.h,
+  },
 } as const satisfies Record<string, CardRect>;
 
 /** Тал бүрийн safe area (admin overlay, зураг үүсгэх заавар). */
@@ -122,7 +137,7 @@ export const SAFE_AREAS = {
  *   vonscent.mn (цаасны доорх зурваст)
  *
  * Захидлын блок цаасан дээр хэвтээ тэнхлэгээр голлож, босоогоор цаасны
- * тасархайн доорх хэсэгт голлоно; дотор нь зүүн тийш зэрэгцэнэ. Label нь
+ * тасархайн доороос тогтмол байрлалд эхэлнэ; дотор нь зүүн тийш зэрэгцэнэ. Label нь
  * Inter жижиг/бүдэг, нэр нь Caveat том — нэр тод. Хоёр нэр нэг босоо
  * шугамаас (`names.labelWidth`) эхэлнэ. Илгээгч зөвхөн энэ блокт нэг удаа.
  *
@@ -140,7 +155,7 @@ export const BACK_LAYOUT = {
   /**
    * Том лого тасархайн голд: 74…181 × 37…147 (тасархай 0…257 × 0…184).
    */
-  logo: { height: 110, left: 74, top: 37 },
+  logo: { height: 110, left: 104, top: 37 },
   /**
    * Дүн — цаасны баруун дээд, тасархайн өндрийн (79…184) голд: баруун ирмэг
    * нь цаасны ирмэгээс 56px.
@@ -148,7 +163,8 @@ export const BACK_LAYOUT = {
   amount: { fontSize: 34, weight: 700, right: 56, top: 114 },
   /**
    * Захидлын блок: цаасны голд 840px өргөн (190…1030 — баруун ирмэгийн
-   * туузнаас зайтай), босоогоор 205…640 хайрцагт голлоно.
+   * туузнаас зайтай), 205…640 хайрцгийн дээд талаас тогтмол — бичих явцад
+   * нэрс хөдлөхгүй, мэндчилгээ доошоо урсана (5 мөр хайрцгийг дүүргэнэ).
    */
   letter: { left: 190, width: 840, top: 205, bottom: CARD_H - 640 },
   /** «Хэнд» / «Хэнээс» мөр — label (Inter) + нэр (Caveat), baseline-аар. */
@@ -169,7 +185,7 @@ export const BACK_LAYOUT = {
   message: {
     marginTop: 22,
     /**
-     * 120 тэмдэгт 42px-ээр (840px өргөнд) ~3 мөр; хэрэглэгчийн мөр
+     * 150 тэмдэгт 42px-ээр (840px өргөнд) ~4 мөр; хэрэглэгчийн мөр
      * шилжилттэй бол 5 мөр хүртэл (`layout.test.ts`: хайрцагт багтана).
      */
     fontSize: 42,
@@ -185,7 +201,13 @@ export const BACK_LAYOUT = {
     rotate: -1.5,
   },
   /** vonscent.mn — цаасны доорх бараан зурваст, цаасны зүүн ирмэгтэй нэг шугамд. */
-  footer: { fontSize: 20, weight: 500, letterSpacing: 1, left: BACK_PAPER.x, bottom: 28 },
+  footer: {
+    fontSize: 24,
+    weight: 500,
+    letterSpacing: 1,
+    left: BACK_PAPER.x,
+    bottom: 28,
+  },
 } as const;
 
 /**
@@ -337,7 +359,10 @@ export function clampText(text: string, maxChars: number): string {
   const t = text.trim();
   const chars = Array.from(t);
   if (chars.length <= maxChars) return t;
-  return `${chars.slice(0, Math.max(0, maxChars - 1)).join("").trimEnd()}…`;
+  return `${chars
+    .slice(0, Math.max(0, maxChars - 1))
+    .join("")
+    .trimEnd()}…`;
 }
 
 /** ₮ → «100,000₮». Карт дээр мянганы таслалтай, зайгүй. */

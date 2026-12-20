@@ -85,7 +85,10 @@ export function GiftCardRedeemAction({
           Үнэртэн сонгоод төлбөр төлөхдөө «V point ашиглах»-ыг сонгоорой.
         </p>
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button asChild className="bg-cta text-cta-foreground hover:bg-cta/90">
+          <Button
+            asChild
+            className="bg-cta text-cta-foreground hover:bg-cta/90"
+          >
             <Link href="/catalog">Үнэртэн сонгох</Link>
           </Button>
           <Button asChild variant="secondary">
@@ -101,7 +104,7 @@ export function GiftCardRedeemAction({
       <div className="space-y-3">
         <Button
           asChild
-          className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base"
+          className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base font-semibold"
         >
           <Link href={`/register?next=${next}`}>Бэлгээ авах</Link>
         </Button>
@@ -126,7 +129,10 @@ export function GiftCardRedeemAction({
         role="note"
         className="bg-secondary flex gap-3 rounded-xl p-4 text-sm"
       >
-        <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <TriangleAlert
+          className="text-warning mt-0.5 size-4 shrink-0"
+          aria-hidden="true"
+        />
         <p>
           Энэ картыг <strong className="font-semibold">та</strong> худалдаж
           авсан тул өөрийн бүртгэлд ашиглах боломжгүй. Холбоос эсвэл кодоо
@@ -160,7 +166,7 @@ export function GiftCardRedeemAction({
       <LoadingButton
         loading={pending}
         onClick={() => onRedeem()}
-        className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base"
+        className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base font-semibold"
       >
         {amount.toLocaleString("mn-MN")} V point-оо дансандаа нэмэх
       </LoadingButton>
@@ -175,7 +181,9 @@ export function GiftCardRedeemAction({
       >
         {viewerName ? (
           <>
-            <strong className="text-foreground font-medium">{viewerName}</strong>{" "}
+            <strong className="text-foreground font-medium">
+              {viewerName}
+            </strong>{" "}
             бүртгэлд нэмэгдэнэ.{" "}
           </>
         ) : (
@@ -227,7 +235,12 @@ export function GiftCardCodeForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-1.5">
-      <Label htmlFor="gift-code">Бэлгийн код</Label>
+      {/* Хэсгийн гарчиг («Танд код ирсэн үү?») харагдах шошго — энэ нь
+          дэлгэц уншигчид. Харагдвал талбарыг доош түлхэж зүүн талын
+          гарчигтай нэг тэнхлэгт буухгүй. */}
+      <Label htmlFor="gift-code" className="sr-only">
+        Бэлгийн код
+      </Label>
       <div className="flex gap-2">
         <Input
           value={code}
