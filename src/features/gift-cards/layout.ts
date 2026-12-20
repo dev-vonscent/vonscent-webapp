@@ -332,6 +332,33 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /**
+ * Бүртгэлийн «Код» талын өнгө (`my-gift-card.tsx`). Тэр тал зураггүй, цул
+ * `bgColor` дээр код, QR, хуулах товч — тиймээс overlay өнгө биш, дэвсгэр
+ * дээр ЗААВАЛ уншигдах өнгө. Хуучин `textColor` нь админ overlay өнгөнд
+ * шилжсэнээс хойш засагдахаа больсон (жишээ нь «Үндсэн» загварт bg = text =
+ * #0E1B3B байж код огт харагдахгүй байв).
+ *
+ * text: `textColor` 4.5:1-ээс тод бол түүнийг, эс бөгөөс цагаан/хар-аас
+ * тод нь. muted: `mutedColor` 3:1 бол түүнийг, эс бөгөөс text-ийн 75%.
+ */
+export function codeSideColors(design: {
+  bgColor: string;
+  textColor: string;
+  mutedColor: string;
+}): { bg: string; text: string; muted: string } {
+  const bg = HEX_COLOR.test(design.bgColor) ? design.bgColor : "#0E1B3B";
+  const pick = (c: string, min: number) =>
+    HEX_COLOR.test(c) && contrastRatio(c, bg) >= min ? c : null;
+  const text =
+    pick(design.textColor, 4.5) ??
+    (contrastRatio("#FFFFFF", bg) >= contrastRatio("#111111", bg)
+      ? "#FFFFFF"
+      : "#111111");
+  const muted = pick(design.mutedColor, 3) ?? `${text}bf`;
+  return { bg, text, muted };
+}
+
+/**
  * Чимэглэлийн (тойрог, дүрс, хүрээ) өнгө: өргөлтийн өнгө дэвсгэр дээр хангалттай
  * тод бөгөөд хэт хүнд биш бол түүнийг, эс бөгөөс текстийн өнгө. Админ өнгө
  * сольсон ч дүрс алга болохгүй, хар өргөлт өнгөлөг дэвсгэрийг дарахгүй.

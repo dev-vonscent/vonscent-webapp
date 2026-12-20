@@ -29,6 +29,7 @@ import {
  * «Зураг татах»-д (gift-cards-plan §5.3). Зураг нь `GiftCardFront` — DOM
  * preview (`GiftCardFace`)-тэй НЭГ renderer, байрлал `layout.ts`. Энд зөвхөн
  * satori-д хамаарах зүйл: фонт, дэвсгэр (sharp → JPEG), будсан лого, кэш.
+ * `?download=1` — 2x, JPEG файл (утсанд хөнгөн).
  *
  * `?side=front` (анхдагч) — нүүр; `?side=back` — мэндчилгээ (Хэнд / Хэнээс /
  * Мэндчилгээ). Код, QR, token аль ч талд ХЭЗЭЭ Ч гарахгүй (зураг
@@ -107,49 +108,60 @@ export async function GET(
     </div>
   );
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          position: "relative",
-        }}
-      >
-        {side === "back" ? (
-          <GiftCardMessageBack
-            design={d}
-            text={card}
-            u={u}
-            fontFamily="Inter"
-            messageFontFamily={GIFT_MESSAGE_OG_FONT_FAMILY}
-            background={background}
-            logo={logo}
-          />
-        ) : (
-          <GiftCardFront
-            design={d}
-            text={card}
-            u={u}
-            fontFamily="Inter"
-            background={background}
-            logo={logo}
-          />
-        )}
-      </div>
-    ),
+  const image = new ImageResponse(
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        position: "relative",
+      }}
+    >
+      {side === "back" ? (
+        <GiftCardMessageBack
+          design={d}
+          text={card}
+          u={u}
+          fontFamily="Inter"
+          messageFontFamily={GIFT_MESSAGE_OG_FONT_FAMILY}
+          background={background}
+          logo={logo}
+        />
+      ) : (
+        <GiftCardFront
+          design={d}
+          text={card}
+          u={u}
+          fontFamily="Inter"
+          background={background}
+          logo={logo}
+        />
+      )}
+    </div>,
     {
       width: x(CARD_W),
       height: x(CARD_H),
       fonts,
       // Карт өөрчлөгддөггүй (зөвхөн төлөв) — CDN дээр удаан хадгална.
-      headers: {
-        "Cache-Control": "public, max-age=86400, immutable",
-        ...(download && {
-          "Content-Disposition": `attachment; filename="vonscent-gift-card-${card.amount}${side === "back" ? "-message" : ""}.png"`,
-        }),
-      },
+      headers: { "Cache-Control": CACHE_CONTROL },
     },
   );
+  if (!download) return image;
+
+  // «Зураг татах»: 2x PNG нь ~6MB (зурагтай дэвсгэр) — утсанд хүнд, удаан.
+  // JPEG q88 нь ~0.5–1MB, бичиг тод хэвээр. Картад тунгалаг хэсэг байхгүй.
+  const png = Buffer.from(await image.arrayBuffer());
+  const sharp = (await import("sharp")).default;
+  const jpg = await sharp(png).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  const name = `vonscent-gift-card-${card.amount}${side === "back" ? "-message" : ""}.jpg`;
+  return new Response(new Uint8Array(jpg), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Content-Length": String(jpg.length),
+      "Cache-Control": CACHE_CONTROL,
+      "Content-Disposition": `attachment; filename="${name}"`,
+    },
+  });
 }
+
+const CACHE_CONTROL = "public, max-age=86400, immutable";

@@ -20,11 +20,12 @@ export function CardImageLoader({ children }: { children: React.ReactNode }) {
   return (
     <LoadedContext.Provider value={onLoad}>
       {children}
+      {/* Тунгалаг биш суурь: `animate-pulse` skeleton-ий opacity-г бууруулдаг
+          тул цаана нь лого, дүнгийн бичиг бүдгэрч харагддаг байв. */}
       {!loaded && (
-        <Skeleton
-          aria-hidden="true"
-          className="absolute inset-0 z-10 rounded-none"
-        />
+        <div aria-hidden="true" className="bg-card absolute inset-0 z-10">
+          <Skeleton className="size-full rounded-none" />
+        </div>
       )}
     </LoadedContext.Provider>
   );

@@ -17,7 +17,56 @@ const SIDE_ICON: Record<CardSide, LucideIcon> = {
   back: PenLine,
 };
 
-/** «Нүүр / Мэндчилгээ» сонголт — сонгогдсон нь `bg-cta` (design.md §7.1). */
+/** Картын талуудын сонголт (pill) — сонгогдсон нь `bg-cta` (design.md §7.1). */
+export function CardViewToggle<T extends string>({
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  options: readonly { value: T; label: string; icon: LucideIcon }[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Картын тал"
+      className={cn("bg-secondary inline-flex rounded-full p-1", className)}
+    >
+      {options.map(({ value: v, label, icon: Icon }) => {
+        const selected = v === value;
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(v)}
+            className={cn(
+              // before: харагдах өндөр 32px, хүрэлтийн талбай 44px.
+              "focus-visible:ring-ring relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold outline-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-2",
+              selected
+                ? "bg-cta text-cta-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon className="size-3.5" aria-hidden="true" />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const SIDE_OPTIONS = (Object.keys(SIDE_LABEL) as CardSide[]).map((s) => ({
+  value: s,
+  label: SIDE_LABEL[s],
+  icon: SIDE_ICON[s],
+}));
+
+/** «Нүүр / Мэндчилгээ» сонголт. */
 export function GiftCardSideToggle({
   side,
   onChange,
@@ -28,34 +77,12 @@ export function GiftCardSideToggle({
   className?: string;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Картын тал"
-      className={cn("bg-secondary inline-flex rounded-full p-1", className)}
-    >
-      {(Object.keys(SIDE_LABEL) as CardSide[]).map((s) => {
-        const selected = s === side;
-        const Icon = SIDE_ICON[s];
-        return (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(s)}
-            className={cn(
-              // before: харагдах өндөр 32px, хүрэлтийн талбай 44px.
-              "focus-visible:ring-ring relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold outline-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-2",
-              selected
-                ? "bg-cta text-cta-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className="size-3.5" aria-hidden="true" />
-            {SIDE_LABEL[s]}
-          </button>
-        );
-      })}
-    </div>
+    <CardViewToggle
+      options={SIDE_OPTIONS}
+      value={side}
+      onChange={onChange}
+      className={className}
+    />
   );
 }
 

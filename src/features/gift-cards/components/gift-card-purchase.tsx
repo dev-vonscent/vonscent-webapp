@@ -65,7 +65,8 @@ const WHEN_OPTIONS = [
 const RULES = [
   { icon: CalendarClock, text: "1 жилийн хугацаатай" },
   { icon: Undo2, text: "Буцаалтгүй" },
-  { icon: Gift, text: "Зөвхөн бэлэглэнэ" },
+  // Худалдан авагч өөрийн картаа өөрийн дансанд оноо болгож чадахгүй (0210).
+  { icon: Gift, text: "Өөртөө ашиглах боломжгүй" },
 ] as const;
 
 /**
@@ -122,6 +123,42 @@ function radioArrowKeys<T>(
   e.currentTarget
     .querySelectorAll<HTMLButtonElement>('[role="radio"]')
     [next]?.focus();
+}
+
+/**
+ * Маягтын талбарууд DOM-ийн дарааллаар — илгээхэд алдаатай эхнийх нь руу.
+ * `amount`-д id байхгүй (radio бүлэг) — `FieldError`-ийн id-аар олно.
+ */
+const FIELD_ORDER = [
+  "sendDay",
+  "recipientName",
+  "recipientEmail",
+  "fromName",
+  "message",
+  "amount",
+] as const;
+
+/**
+ * Алдаатай эхний талбар руу. Утсан дээр focus хийвэл гар нээгдэж, бичих
+ * горим (`typing`) наалттай картыг нууж дээр нь хоосон зай үлдээдэг, талбар
+ * доод цэсний ард орчихдог байв — тиймээс зөвхөн дэлгэцийн голд гүйлгэнэ,
+ * хэрэглэгч өөрөө дарж бичнэ. Хулганатай (pointer: fine) бол focus.
+ */
+function revealFirstError(errors: Partial<Record<string, unknown>>) {
+  const name = FIELD_ORDER.find((f) => errors[f]);
+  if (!name) return;
+  const el =
+    document.getElementById(name) ?? document.getElementById(`${name}-error`);
+  if (!el) return;
+  // Гар нээгдэхгүй төхөөрөмж (компьютер) ба focus авах талбар бол focus;
+  // мэдрэгчтэй дэлгэц (tablet ч) эсвэл алдааны мөр бол зөвхөн гүйлгэнэ.
+  const focusable = el.matches("input, textarea, button, select");
+  if (focusable && window.matchMedia("(pointer: fine)").matches) {
+    el.focus();
+    return;
+  }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
 }
 
 function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
@@ -199,6 +236,8 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
     formState: { errors, isSubmitting },
   } = useForm<GiftCardPurchaseInput>({
     resolver: zodResolver(giftCardPurchaseSchema),
+    // `revealFirstError` — утсан дээр focus биш гүйлгэлт.
+    shouldFocusError: false,
     defaultValues: {
       amount: GIFT_CARD_AMOUNTS[0],
       designId: design.id,
@@ -377,7 +416,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
       </div>
 
       <form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onSubmit, revealFirstError)}
         noValidate
         onFocus={onFormFocus}
         onBlur={onFormBlur}

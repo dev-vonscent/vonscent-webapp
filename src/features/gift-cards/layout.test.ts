@@ -9,6 +9,7 @@ import {
   FRONT_SAFE_AREAS,
   type CardRect,
   clampText,
+  codeSideColors,
   contrastRatio,
   money,
   ornamentColor,
@@ -96,6 +97,37 @@ describe("ornamentColor", () => {
   it("дэвсгэртэй уусах өргөлт эсвэл null → текстийн өнгө", () => {
     expect(ornamentColor({ ...base, accentColor: "#14234A" })).toBe("#FFFFFF");
     expect(ornamentColor({ ...base, accentColor: null })).toBe("#FFFFFF");
+  });
+});
+
+describe("codeSideColors", () => {
+  it("bg = text (Үндсэн загвар) → уншигдах цагаан, muted нь text-ээс", () => {
+    const c = codeSideColors({
+      bgColor: "#0E1B3B",
+      textColor: "#0E1B3B",
+      mutedColor: "#0E1B3B",
+    });
+    expect(c.text).toBe("#FFFFFF");
+    expect(c.muted).toBe("#FFFFFFbf");
+    expect(contrastRatio(c.text, c.bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("цайвар дэвсгэр дээр хар", () => {
+    expect(
+      codeSideColors({
+        bgColor: "#F5EFE6",
+        textColor: "#F5EFE6",
+        mutedColor: "#EEEEEE",
+      }).text,
+    ).toBe("#111111");
+  });
+  it("тод өнгө тохируулсан бол хэвээр", () => {
+    expect(
+      codeSideColors({
+        bgColor: "#0E1B3B",
+        textColor: "#F5E6C8",
+        mutedColor: "#B8A57A",
+      }),
+    ).toEqual({ bg: "#0E1B3B", text: "#F5E6C8", muted: "#B8A57A" });
   });
 });
 

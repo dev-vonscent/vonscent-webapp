@@ -13,7 +13,7 @@ import { MAX_IMAGE_BYTES } from "@/lib/storage/limits";
 import { CARD_H, CARD_W, type CardSide } from "./layout";
 
 export const DESIGN_IMAGE = {
-  /** Санал болгох хэмжээ — PNG «Зураг татах» (2x) ч тод гарна. */
+  /** Санал болгох хэмжээ — «Зураг татах» (2x JPEG) ч тод гарна. */
   width: CARD_W * 2,
   height: CARD_H * 2,
   /** Үүнээс жижиг бол 1200×756 PNG-д бүдэг гарна. */

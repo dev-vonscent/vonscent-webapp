@@ -439,7 +439,7 @@ function OrderCard({
   // Төлөгдөөгүй карт «Бэлгийн карт»-д харагддаггүй — захиалга руугаа.
   const href =
     isGiftCard && o.payment_status === "paid"
-      ? "/account/gift-cards"
+      ? `/account/gift-cards#order-${o.id}`
       : `/account/orders/${o.id}`;
   const StatusIcon =
     isGiftCard && o.status === "delivered" ? Gift : STATUS_ICON[o.status];
@@ -524,7 +524,24 @@ function OrderCard({
                     key={idx}
                     className="border-border bg-secondary relative size-11 shrink-0 overflow-hidden rounded-lg border sm:size-14"
                   >
-                    {url ? (
+                    {url && i.line_kind === "gift_card" ? (
+                      // Бэлгийн картын thumbnail нь route (`/api/gift-cards/
+                      // designs/<id>/thumb`) — ачаалагдахгүй бол alt текст
+                      // хайрцгаас халин эвдэрсэн зураг харагдаж байв. Нэр нь
+                      // хажууд бичигдсэн тул alt хоосон, доор нь бэлгийн дүрс.
+                      <>
+                        <span className="absolute inset-0 flex items-center justify-center">
+                          <Gift className="text-muted-foreground size-5" />
+                        </span>
+                        <Image
+                          src={url}
+                          alt=""
+                          fill
+                          sizes="56px"
+                          className={thumbFitClass(url)}
+                        />
+                      </>
+                    ) : url ? (
                       <Image
                         src={url}
                         alt={i.product_name}
