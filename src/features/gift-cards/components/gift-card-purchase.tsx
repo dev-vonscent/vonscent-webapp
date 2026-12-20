@@ -142,7 +142,7 @@ const FIELD_ORDER = [
  * Алдаатай эхний талбар руу. Утсан дээр focus хийвэл гар нээгдэж, бичих
  * горим (`typing`) наалттай картыг нууж дээр нь хоосон зай үлдээдэг, талбар
  * доод цэсний ард орчихдог байв — тиймээс зөвхөн дэлгэцийн голд гүйлгэнэ,
- * хэрэглэгч өөрөө дарж бичнэ. Компьютер дээр focus (гар байхгүй).
+ * хэрэглэгч өөрөө дарж бичнэ. Хулганатай (pointer: fine) бол focus.
  */
 function revealFirstError(errors: Partial<Record<string, unknown>>) {
   const name = FIELD_ORDER.find((f) => errors[f]);
@@ -150,7 +150,10 @@ function revealFirstError(errors: Partial<Record<string, unknown>>) {
   const el =
     document.getElementById(name) ?? document.getElementById(`${name}-error`);
   if (!el) return;
-  if (window.matchMedia("(min-width: 768px)").matches) {
+  // Гар нээгдэхгүй төхөөрөмж (компьютер) ба focus авах талбар бол focus;
+  // мэдрэгчтэй дэлгэц (tablet ч) эсвэл алдааны мөр бол зөвхөн гүйлгэнэ.
+  const focusable = el.matches("input, textarea, button, select");
+  if (focusable && window.matchMedia("(pointer: fine)").matches) {
     el.focus();
     return;
   }

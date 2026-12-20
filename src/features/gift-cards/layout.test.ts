@@ -95,6 +95,11 @@ describe("ornamentColor", () => {
     ).toBe("#FFFFFF");
   });
   it("дэвсгэртэй уусах өргөлт эсвэл null → текстийн өнгө", () => {
+    expect(ornamentColor({ ...base, accentColor: "#14234A" })).toBe("#FFFFFF");
+    expect(ornamentColor({ ...base, accentColor: null })).toBe("#FFFFFF");
+  });
+});
+
 describe("codeSideColors", () => {
   it("bg = text (Үндсэн загвар) → уншигдах цагаан, muted нь text-ээс", () => {
     const c = codeSideColors({
@@ -123,11 +128,6 @@ describe("codeSideColors", () => {
         mutedColor: "#B8A57A",
       }),
     ).toEqual({ bg: "#0E1B3B", text: "#F5E6C8", muted: "#B8A57A" });
-  });
-});
-
-    expect(ornamentColor({ ...base, accentColor: "#14234A" })).toBe("#FFFFFF");
-    expect(ornamentColor({ ...base, accentColor: null })).toBe("#FFFFFF");
   });
 });
 

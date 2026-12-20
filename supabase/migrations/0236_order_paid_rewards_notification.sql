@@ -74,6 +74,7 @@ begin
 end $$;
 
 revoke all on function order_paid_rewards_line(uuid) from public, anon, authenticated;
+grant execute on function order_paid_rewards_line(uuid) to service_role;
 
 -- `base` + урамшууллын мөр (400 тэмдэгтийн хязгаар — `notify_user`).
 create or replace function order_paid_body(p_base text, p_order uuid)
@@ -84,6 +85,9 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 
 revoke all on function order_paid_body(text, uuid) from public, anon, authenticated;
+-- `release_order_points` (invoker) үүнийг дуудна — service_role-оос
+-- (`mark_order_paid`) дуудагддаг тул эрхийг default privileges-д найдахгүй.
+grant execute on function order_paid_body(text, uuid) to service_role;
 
 ------------------------------------------------------------------------------
 -- 2. order_paid мэдэгдэл insert хийгдэхэд урамшууллыг нэмнэ
@@ -118,6 +122,8 @@ drop trigger if exists user_notifications_order_paid_rewards on user_notificatio
 create trigger user_notifications_order_paid_rewards
   before insert on user_notifications
   for each row execute function user_notifications_order_paid_rewards();
+
+revoke all on function user_notifications_order_paid_rewards() from public, anon, authenticated;
 
 ------------------------------------------------------------------------------
 -- 3. release_order_points — 0139-ийн бие + нэгтгэл

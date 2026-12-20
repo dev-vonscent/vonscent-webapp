@@ -289,8 +289,14 @@ export function MyGiftCardItem({
   const [backView, setBackView] =
     React.useState<Exclude<CardView, "front">>("message");
   const shownBack = flipped ? view : backView;
+  // Ар тал анх эргүүлэх хүртэл render хийхгүй — 28 карттай хуудсанд харагдахгүй
+  // мэндчилгээний дэвсгэр зураг бүгд шууд ачаалагдаж байв.
+  const [backMounted, setBackMounted] = React.useState(false);
   const select = (v: CardView) => {
-    if (v !== "front") setBackView(v);
+    if (v !== "front") {
+      setBackView(v);
+      setBackMounted(true);
+    }
     setViewState(v);
   };
 
@@ -374,7 +380,7 @@ export function MyGiftCardItem({
             className="absolute inset-0 rotate-y-180 backface-hidden"
             inert={!flipped}
           >
-            {shownBack === "code" && card.token ? (
+            {!backMounted ? null : shownBack === "code" && card.token ? (
               <GiftCardBack
                 card={card}
                 qrSrc={`/api/gift-cards/${card.token}/qr`}
