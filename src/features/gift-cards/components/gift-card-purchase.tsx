@@ -4,7 +4,13 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle, CalendarClock, Info, Send } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  Gift,
+  Send,
+  Undo2,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -50,13 +56,17 @@ const WHEN_OPTIONS = [
   },
 ] as const;
 
+/**
+ * Худалдан авагчид заавал мэдэх ёстой нөхцөл — товч, icon-той 3 багана.
+ * Купон/V point-ийн хориг энд бичихгүй: бэлгийн картын төлбөрт тэр UI огт
+ * гардаггүй. Дэлгэрэнгүйг (оноо болсны дараа хугацаагүй г.м.) имэйл, хүлээн
+ * авагчийн хуудас тайлбарлана.
+ */
 const RULES = [
-  "Кодыг төлбөр төлөгдсөнөөс хойш 1 жилийн дотор оноо болгох боломжтой. Оноо болсны дараа хугацаагүй.",
-  "Бэлгийн картыг купон, V point-оор хямдруулах боломжгүй.",
-  "Бэлгийн картыг буцаах боломжгүй.",
-  "Өөрийн худалдаж авсан картыг өөрийн бүртгэлд оноо болгох боломжгүй — зөвхөн бэлэглэнэ.",
-  "Худалдан авалтаас та түвшнийхээ хувиар V point авна — төлбөр орсон даруйд дансанд орно.",
-];
+  { icon: CalendarClock, text: "1 жилийн хугацаатай" },
+  { icon: Undo2, text: "Буцаалтгүй" },
+  { icon: Gift, text: "Зөвхөн бэлэглэнэ" },
+] as const;
 
 /**
  * Утсан дээр бичих зуур (гар нээлттэй) наалттай карт нуугдаж, талбарын яг
@@ -323,11 +333,11 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
     ) : null;
   const pointsNote = (
     <p className="text-muted-foreground text-center text-xs">
-      Хүлээн авагч кодоо оруулмагц{" "}
-      <strong className="text-foreground font-medium">
+      Хүлээн авагчид{" "}
+      <strong className="text-foreground font-semibold">
         {amount.toLocaleString("mn-MN")} V point
       </strong>{" "}
-      түүний дансанд орно (1 оноо = 1₮).
+      болж орно
     </p>
   );
   const title = (
@@ -631,19 +641,20 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
             <div className="md:hidden">{pointsNote}</div>
           </div>
 
-          <div className="bg-secondary/60 rounded-xl p-4">
-            <ul className="text-muted-foreground space-y-2 text-xs">
-              {RULES.map((rule) => (
-                <li key={rule} className="flex gap-2">
-                  <Info
-                    className="mt-px size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="grid grid-cols-3 gap-2">
+            {RULES.map(({ icon: Icon, text }) => (
+              <li
+                key={text}
+                className="bg-secondary/60 text-muted-foreground flex flex-col items-center gap-1.5 rounded-lg px-2 py-3 text-center text-xs/snug"
+              >
+                <Icon
+                  className="text-foreground/70 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </form>
     </div>

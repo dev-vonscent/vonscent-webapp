@@ -1,11 +1,11 @@
 import type * as React from "react";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { formatGiftAmount } from "../lib";
 import { BACK_LAYOUT, FRONT_LAYOUT, type CardUnit } from "../layout";
 import type { GiftCardDesign, GiftCardFaceText } from "../types";
 import { GIFT_MESSAGE_FONT_FAMILY } from "../message-font";
 import { GiftCardFront, GiftCardMessageBack } from "./card-render";
+import { CardBackground, CardImageLoader } from "./card-image-loader";
 
 /** Canvas px → контейнерийн өргөний хувь: `u(64)` = 64px @1200. */
 const u: CardUnit = (px) => `${(px / 12).toFixed(3)}cqw`;
@@ -13,14 +13,19 @@ const u: CardUnit = (px) => `${(px / 12).toFixed(3)}cqw`;
 /**
  * 1200×756 харьцаатай `@container` (хэмжээ нь контейнерийн өргөнөөс, `cqw`),
  * булан/сүүдэр, хүртээмжийн нэр — хоёр тал ижил хүрээтэй.
+ *
+ * Дэвсгэр зурагтай бол зураг ирэх хүртэл skeleton (`CardImageLoader`) —
+ * загварын `bgColor` ачааллын үеэр харагдахгүй. Зураггүй загвар цул өнгөөрөө.
  */
 function CardFrame({
   bgColor,
+  hasImage,
   label,
   className,
   children,
 }: {
   bgColor: string;
+  hasImage: boolean;
   label: string;
   className?: string;
   children: React.ReactNode;
@@ -31,27 +36,13 @@ function CardFrame({
         "@container relative aspect-1200/756 w-full overflow-hidden rounded-2xl select-none",
         className,
       )}
-      style={{ backgroundColor: bgColor }}
+      style={hasImage ? undefined : { backgroundColor: bgColor }}
       role="img"
       aria-label={label}
     >
-      {children}
+      {hasImage ? <CardImageLoader>{children}</CardImageLoader> : children}
     </div>
   );
-}
-
-/** Дэвсгэр зураг (`next/image`, бүтэн дүүргэнэ) — хоёр талд ижил. */
-function CardBackground({ src, priority }: { src: string | null; priority?: boolean }) {
-  return src ? (
-    <Image
-      src={src}
-      alt=""
-      fill
-      sizes="(min-width: 768px) 600px, 100vw"
-      priority={priority}
-      className="object-cover"
-    />
-  ) : null;
 }
 
 /** Сайтын лого (`.brand-mark`, CSS mask + `currentColor`). */
@@ -91,6 +82,7 @@ export function GiftCardFace({
   return (
     <CardFrame
       bgColor={design.bgColor}
+      hasImage={Boolean(design.imageUrl)}
       className={className}
       label={`Vonscent бэлгийн карт, ${formatGiftAmount(text.amount)}, ${design.heading}`}
     >
@@ -135,7 +127,12 @@ export function GiftCardMessageBackFace({
     .filter(Boolean)
     .join(". ");
   return (
-    <CardFrame bgColor={design.bgColor} className={className} label={label}>
+    <CardFrame
+      bgColor={design.bgColor}
+      hasImage={Boolean(design.backImageUrl)}
+      className={className}
+      label={label}
+    >
       <GiftCardMessageBack
         design={design}
         text={text}
