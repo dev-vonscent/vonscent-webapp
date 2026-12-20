@@ -19,6 +19,7 @@ import {
   HEX_COLOR,
   OVERLAY_COLOR_KEYS,
   OVERLAY_COLOR_LABELS,
+  contrastRatio,
   resolveOverlayColors,
   type CardSide,
   type OverlayColors,
@@ -28,7 +29,7 @@ import { GiftCardSafeAreas } from "./gift-card-safe-areas";
 import type { AdminGiftCardDesign } from "../../admin-api";
 
 /**
- * Ар талын preview-ийн жишээ текст — урт монгол мэндчилгээ (120 тэмдэгт
+ * Ар талын preview-ийн жишээ текст — урт монгол мэндчилгээ (150 тэмдэгт
  * орчим) ч safe area-д багтаж байгааг харуулна.
  */
 const SAMPLE_BACK = {
@@ -39,18 +40,79 @@ const SAMPLE_BACK = {
   fromName: "Болормаа",
 };
 
+/**
+ * Дэвсгэр зургийн дундаж өнгө (#RRGGBB) — бичгийн өнгөний контрастыг
+ * тооцоход. Зургийг 16×16 болгож уншина. CORS зөвшөөрөөгүй (canvas
+ * «tainted») эсвэл ачаалж чадаагүй бол null — анхааруулга гаргахгүй.
+ */
+function useImageTone(url: string | null): string | null {
+  const [tone, setTone] = React.useState<{ url: string; hex: string } | null>(
+    null,
+  );
+  React.useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const size = 16;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, size, size);
+        const px = ctx.getImageData(0, 0, size, size).data;
+        const sum = [0, 0, 0];
+        for (let i = 0; i < px.length; i += 4) {
+          sum[0] += px[i];
+          sum[1] += px[i + 1];
+          sum[2] += px[i + 2];
+        }
+        const n = px.length / 4;
+        const hex = `#${sum
+          .map((c) => Math.round(c / n).toString(16).padStart(2, "0"))
+          .join("")}`.toUpperCase();
+        if (alive) setTone({ url, hex });
+      } catch {
+        // Tainted canvas — тооцохгүй.
+      }
+    };
+    img.src = url;
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return url && tone?.url === url ? tone.hex : null;
+}
+
+/** Шугаман чимэглэл (divider) 3:1, бичиг 4.5:1 (WCAG AA). */
+const MIN_CONTRAST: Record<string, number> = { divider: 3 };
+
 function ColorField({
   id,
   label,
   value,
   onChange,
+  against,
+  minRatio = 4.5,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
+  /** Дэвсгэрийн өнгө (зургийн дундаж эсвэл цул өнгө); тодорхойгүй бол null. */
+  against?: string | null;
+  minRatio?: number;
 }) {
   const valid = HEX_COLOR.test(value);
+  const ratio =
+    valid && against && HEX_COLOR.test(against)
+      ? contrastRatio(value, against)
+      : null;
+  const low = ratio !== null && ratio < minRatio;
+  const hintId = `${id}-contrast`;
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -70,8 +132,15 @@ function ColorField({
           className="font-mono"
           maxLength={7}
           aria-invalid={!valid || undefined}
+          aria-describedby={low ? hintId : undefined}
         />
       </div>
+      {low && (
+        <p id={hintId} className="text-warning text-xs">
+          Контраст {ratio.toFixed(1)}:1 — дэвсгэр дээр бүдэг харагдана
+          (≥{minRatio}:1).
+        </p>
+      )}
     </div>
   );
 }
@@ -106,6 +175,14 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
   );
   // Preview: хадгалаагүй өнгө шууд харагдана (нүүр/ар тус тусдаа).
   const preview = { ...v, overlayColors: colors };
+  // Контрастын дэвсгэр: зурагтай талд зургийн дундаж өнгө, зураггүйд
+  // `bg_color` (картын нүүр, ар хоёуланд зурагддаг fallback).
+  const frontTone = useImageTone(v.imageUrl);
+  const backTone = useImageTone(v.backImageUrl);
+  const sideBackground = {
+    front: v.imageUrl ? frontTone : v.bgColor,
+    back: v.backImageUrl ? backTone : v.bgColor,
+  } satisfies Record<CardSide, string | null>;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -263,6 +340,8 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
                     label={(OVERLAY_COLOR_LABELS[side] as Record<string, string>)[key]}
                     value={(colors[side] as Record<string, string>)[key]}
                     onChange={(c) => setColor(side, key, c)}
+                    against={sideBackground[side]}
+                    minRatio={MIN_CONTRAST[key]}
                   />
                 ))}
               </div>

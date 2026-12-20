@@ -65,6 +65,29 @@ const RULES = [
 const STICKY_SCROLL_MARGIN =
   "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,24rem)*0.63+4.25rem)]";
 
+/**
+ * Radio бүлгийн сумны товч: ганц Tab зогсоол, сумаар сэлгэж сонгоно
+ * (WAI-ARIA radio pattern).
+ */
+function radioArrowKeys<T>(
+  e: React.KeyboardEvent<HTMLDivElement>,
+  values: readonly T[],
+  current: T,
+  select: (v: T) => void,
+) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
+    e.key
+  ];
+  if (!step) return;
+  e.preventDefault();
+  const i = Math.max(0, values.indexOf(current));
+  const next = (i + step + values.length) % values.length;
+  select(values[next]);
+  e.currentTarget
+    .querySelectorAll<HTMLButtonElement>('[role="radio"]')
+    [next]?.focus();
+}
+
 function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <legend className="flex items-center gap-2.5 text-base font-semibold">
@@ -239,6 +262,10 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
   };
   const when =
     WHEN_OPTIONS.find((o) => o.value === delivery) ?? WHEN_OPTIONS[0];
+  const selectAmount = (a: number) => {
+    setValue("amount", a);
+    setSide("front");
+  };
   const pointsNote = (
     <p className="text-muted-foreground text-center text-xs">
       Хүлээн авагч кодоо оруулмагц{" "}
@@ -256,7 +283,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
         </p>
         <h1
           data-page-title
-          className="mt-1 font-serif text-2xl font-semibold tracking-tight md:text-3xl"
+          className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl"
         >
           {design.title}
         </h1>
@@ -290,202 +317,226 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
         className="min-w-0 space-y-10"
       >
         {/* Утас: бөглөх зуур карт дээд талд наалттай — бичсэн үг, дүн шууд
-            картад гарахыг хардаг. Дүнгийн дараа wrapper дуусаж карт гүйнэ. */}
-        <div className="space-y-10">
-          <div className="space-y-4">
-            {title}
-            <div className="bg-background sticky top-(--header-offset) z-20 -mx-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out md:hidden">
-              <GiftCardSides
-                design={design}
-                text={faceText}
-                side={side}
-                onSideChange={setSide}
-                priority
-                className="mx-auto max-w-sm"
-                cardClassName="shadow-md"
-              />
-            </div>
+            картад гарахыг хардаг. Sticky нь fieldset-үүдтэй НЭГ wrapper-ийн
+            шууд хүүхэд байх ёстой (зөвхөн гарчигтай div дотор бол наалдах
+            зайгүй — карт шууд гүйчихдэг). Дүнгийн дараа wrapper дуусаж карт
+            гүйнэ. */}
+        <div>
+          {title}
+          {/* before: header нуугдахад (`--header-offset` 0.5rem) дээгүүр нь
+              гүйж буй маягт харагдахгүй. Тогтмол 0.5rem — offset-ийн өндрөөр
+              бол наалдаагүй үед гарчгийг дардаг; mt-4-өөс бага. */}
+          <div className="bg-background before:bg-background sticky top-(--header-offset) z-20 -mx-4 mt-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out before:absolute before:inset-x-0 before:bottom-full before:h-2 md:hidden">
+            <GiftCardSides
+              design={design}
+              text={faceText}
+              side={side}
+              onSideChange={setSide}
+              priority
+              className="mx-auto max-w-sm"
+              cardClassName="shadow-md"
+            />
           </div>
 
-          <fieldset className="space-y-3">
-            <StepLegend n={1}>Хэзээ өгөх вэ</StepLegend>
-            <div
-              className="grid grid-cols-2 gap-2"
-              role="radiogroup"
-              aria-label="Хэзээ өгөх вэ"
-            >
-              {WHEN_OPTIONS.map((o) => {
-                const selected = delivery === o.value;
-                const Icon = o.icon;
-                return (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setValue("delivery", o.value)}
-                    className={cn(
-                      "focus-visible:ring-ring flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold outline-none focus-visible:ring-2",
-                      selected
-                        ? "bg-cta text-cta-foreground"
-                        : "bg-secondary hover:bg-secondary/70",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
-                    {o.title}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-muted-foreground text-xs">{when.description}</p>
-            {delivery === "scheduled" && (
-              <div className="space-y-1.5 pt-1">
-                <Label htmlFor="sendDay">Илгээх өдөр</Label>
-                <DatePicker
-                  id="sendDay"
-                  value={sendDay ?? ""}
-                  onChange={(v) =>
-                    setValue("sendDay", v, {
-                      shouldValidate: Boolean(errors.sendDay),
-                    })
-                  }
-                  min={ubDayFromNow(1)}
-                  max={ubDayFromNow(GIFT_CARD_MAX_SCHEDULE_DAYS)}
-                  placeholder="Өдөр сонгох"
-                  clearable={false}
-                  aria-invalid={Boolean(errors.sendDay)}
-                  aria-describedby={
-                    errors.sendDay ? "sendDay-error" : undefined
-                  }
-                />
-                <FieldError id="sendDay" message={errors.sendDay?.message} />
-              </div>
-            )}
-          </fieldset>
-
-          <fieldset className="space-y-4">
-            <StepLegend n={2}>Хүлээн авагч</StepLegend>
-            <div className="space-y-1.5">
-              <Label htmlFor="recipientName">Хүлээн авагчийн нэр</Label>
-              <Input
-                placeholder="Жишээ нь: Сараа"
-                autoComplete="off"
-                maxLength={GIFT_CARD_LIMITS.recipientName}
-                className={STICKY_SCROLL_MARGIN}
-                {...fieldErrorProps(
-                  "recipientName",
-                  errors.recipientName?.message,
-                )}
-                {...register("recipientName")}
-                onFocus={showBack}
-              />
-              <FieldError
-                id="recipientName"
-                message={errors.recipientName?.message}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="recipientEmail">Хүлээн авагчийн имэйл</Label>
-              <Input
-                type="email"
-                inputMode="email"
-                autoComplete="off"
-                placeholder="saraa@gmail.com"
-                className={STICKY_SCROLL_MARGIN}
-                {...fieldErrorProps(
-                  "recipientEmail",
-                  errors.recipientEmail?.message,
-                )}
-                {...register("recipientEmail")}
-              />
-              <FieldError
-                id="recipientEmail"
-                message={errors.recipientEmail?.message}
-              />
-              <p className="bg-warning/10 text-warning flex gap-2 rounded-lg px-3 py-2 text-xs">
-                <AlertTriangle
-                  className="mt-px size-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                Имэйл хаягаа дахин шалгана уу. Буруу хаяг бичвэл карт өөр хүнд
-                очих эрсдэлтэй.
-              </p>
-            </div>
-          </fieldset>
-
-          <fieldset className="space-y-4">
-            <StepLegend n={3}>Мэндчилгээ</StepLegend>
-            <div className="space-y-1.5">
-              <Label htmlFor="fromName">Илгээгчийн нэр</Label>
-              <Input
-                placeholder="Таны нэр"
-                autoComplete="given-name"
-                maxLength={GIFT_CARD_LIMITS.fromName}
-                className={STICKY_SCROLL_MARGIN}
-                {...fieldErrorProps("fromName", errors.fromName?.message)}
-                {...register("fromName")}
-                onFocus={showBack}
-              />
-              <FieldError id="fromName" message={errors.fromName?.message} />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between">
-                <Label htmlFor="message">Мэндчилгээ</Label>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {messageLength}/{GIFT_CARD_LIMITS.message}
-                </span>
-              </div>
-              <textarea
-                rows={3}
-                maxLength={GIFT_CARD_LIMITS.message}
-                placeholder={
-                  design.defaultMessage ?? "Хэдэн үгээр сэтгэлээ илэрхийлээрэй"
+          <div className="mt-10 space-y-10">
+            <fieldset className="space-y-4">
+              <StepLegend n={1}>Хэзээ өгөх вэ</StepLegend>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label="Хэзээ өгөх вэ"
+                aria-describedby="delivery-hint"
+                onKeyDown={(e) =>
+                  radioArrowKeys(
+                    e,
+                    WHEN_OPTIONS.map((o) => o.value),
+                    when.value,
+                    (v) => setValue("delivery", v),
+                  )
                 }
-                className={cn(
-                  "bg-secondary field-edge flex w-full resize-none rounded-md px-3 py-2 text-base md:text-sm",
-                  STICKY_SCROLL_MARGIN,
-                )}
-                {...fieldErrorProps("message", errors.message?.message)}
-                {...register("message")}
-                onFocus={showBack}
-              />
-              <FieldError id="message" message={errors.message?.message} />
-              {!message && design.defaultMessage && (
-                <p className="text-muted-foreground text-xs">
-                  Хоосон үлдээвэл картад санал болгосон мэндчилгээ гарна.
-                </p>
+              >
+                {WHEN_OPTIONS.map((o) => {
+                  const selected = delivery === o.value;
+                  const Icon = o.icon;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      // Radio pattern: бүлэгт ганц Tab зогсоол, сумаар сэлгэнэ.
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => setValue("delivery", o.value)}
+                      className={cn(
+                        "focus-visible:ring-ring flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold outline-none focus-visible:ring-2",
+                        selected
+                          ? "bg-cta text-cta-foreground"
+                          : "bg-secondary hover:bg-secondary/70",
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden="true" />
+                      {o.title}
+                    </button>
+                  );
+                })}
+              </div>
+              <p
+                id="delivery-hint"
+                className="text-muted-foreground -mt-2 text-xs"
+              >
+                {when.description}
+              </p>
+              {delivery === "scheduled" && (
+                <div className="space-y-1.5 pt-1">
+                  <Label htmlFor="sendDay">Илгээх өдөр</Label>
+                  <DatePicker
+                    id="sendDay"
+                    value={sendDay ?? ""}
+                    onChange={(v) =>
+                      setValue("sendDay", v, {
+                        shouldValidate: Boolean(errors.sendDay),
+                      })
+                    }
+                    min={ubDayFromNow(1)}
+                    max={ubDayFromNow(GIFT_CARD_MAX_SCHEDULE_DAYS)}
+                    placeholder="Өдөр сонгох"
+                    clearable={false}
+                    aria-invalid={Boolean(errors.sendDay)}
+                    aria-describedby={
+                      errors.sendDay ? "sendDay-error" : undefined
+                    }
+                  />
+                  <FieldError id="sendDay" message={errors.sendDay?.message} />
+                </div>
               )}
-            </div>
-          </fieldset>
+            </fieldset>
 
-          <fieldset className="space-y-3">
-            <StepLegend n={4}>Дүн</StepLegend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {GIFT_CARD_AMOUNTS.map((a) => {
-                const selected = a === amount;
-                return (
-                  <button
-                    key={a}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setValue("amount", a);
-                      setSide("front");
-                    }}
-                    className={cn(
-                      "focus-visible:ring-ring h-12 rounded-xl text-sm font-semibold tabular-nums outline-none focus-visible:ring-2",
-                      selected
-                        ? "bg-cta text-cta-foreground"
-                        : "bg-secondary hover:bg-secondary/70",
-                    )}
-                  >
-                    {formatGiftAmount(a)}
-                  </button>
-                );
-              })}
-            </div>
-            <FieldError id="amount" message={errors.amount?.message} />
-          </fieldset>
+            <fieldset className="space-y-4">
+              <StepLegend n={2}>Хүлээн авагч</StepLegend>
+              <div className="space-y-1.5">
+                <Label htmlFor="recipientName">Хүлээн авагчийн нэр</Label>
+                <Input
+                  placeholder="Жишээ нь: Сараа"
+                  autoComplete="off"
+                  maxLength={GIFT_CARD_LIMITS.recipientName}
+                  className={STICKY_SCROLL_MARGIN}
+                  {...fieldErrorProps(
+                    "recipientName",
+                    errors.recipientName?.message,
+                  )}
+                  {...register("recipientName")}
+                  onFocus={showBack}
+                />
+                <FieldError
+                  id="recipientName"
+                  message={errors.recipientName?.message}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="recipientEmail">Хүлээн авагчийн имэйл</Label>
+                <Input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="off"
+                  placeholder="saraa@gmail.com"
+                  className={STICKY_SCROLL_MARGIN}
+                  {...fieldErrorProps(
+                    "recipientEmail",
+                    errors.recipientEmail?.message,
+                  )}
+                  {...register("recipientEmail")}
+                />
+                <FieldError
+                  id="recipientEmail"
+                  message={errors.recipientEmail?.message}
+                />
+                <p className="text-muted-foreground flex gap-2 text-xs">
+                  <AlertTriangle
+                    className="text-warning mt-px size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  Имэйл хаягаа дахин шалгана уу. Буруу хаяг бичвэл карт өөр хүнд
+                  очих эрсдэлтэй.
+                </p>
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <StepLegend n={3}>Мэндчилгээ</StepLegend>
+              <div className="space-y-1.5">
+                <Label htmlFor="fromName">Илгээгчийн нэр</Label>
+                <Input
+                  placeholder="Таны нэр"
+                  autoComplete="given-name"
+                  maxLength={GIFT_CARD_LIMITS.fromName}
+                  className={STICKY_SCROLL_MARGIN}
+                  {...fieldErrorProps("fromName", errors.fromName?.message)}
+                  {...register("fromName")}
+                  onFocus={showBack}
+                />
+                <FieldError id="fromName" message={errors.fromName?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-baseline justify-between">
+                  <Label htmlFor="message">Мэндчилгээ</Label>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {messageLength}/{GIFT_CARD_LIMITS.message}
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={GIFT_CARD_LIMITS.message}
+                  placeholder={
+                    design.defaultMessage ??
+                    "Хэдэн үгээр сэтгэлээ илэрхийлээрэй"
+                  }
+                  className={cn(
+                    "bg-secondary field-edge flex w-full resize-none rounded-md px-3 py-2 text-base md:text-sm",
+                    STICKY_SCROLL_MARGIN,
+                  )}
+                  {...fieldErrorProps("message", errors.message?.message)}
+                  {...register("message")}
+                  onFocus={showBack}
+                />
+                <FieldError id="message" message={errors.message?.message} />
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <StepLegend n={4}>Дүн</StepLegend>
+              <div
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                role="radiogroup"
+                aria-label="Дүн"
+                onKeyDown={(e) =>
+                  radioArrowKeys(e, GIFT_CARD_AMOUNTS, amount, selectAmount)
+                }
+              >
+                {GIFT_CARD_AMOUNTS.map((a) => {
+                  const selected = a === amount;
+                  return (
+                    <button
+                      key={a}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => selectAmount(a)}
+                      className={cn(
+                        "focus-visible:ring-ring h-12 rounded-xl text-sm font-semibold tabular-nums outline-none focus-visible:ring-2",
+                        selected
+                          ? "bg-cta text-cta-foreground"
+                          : "bg-secondary hover:bg-secondary/70",
+                      )}
+                    >
+                      {formatGiftAmount(a)}
+                    </button>
+                  );
+                })}
+              </div>
+              <FieldError id="amount" message={errors.amount?.message} />
+            </fieldset>
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -500,7 +551,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
               type="submit"
               loading={isSubmitting}
               disabled={profileLoading}
-              className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base"
+              className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base font-semibold"
             >
               {formatGiftAmount(amount)} — Төлбөр төлөх
             </LoadingButton>

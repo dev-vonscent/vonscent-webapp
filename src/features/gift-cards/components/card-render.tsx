@@ -313,8 +313,9 @@ export function GiftCardMessageBack({
           width: u(B.letter.width),
           display: "flex",
           flexDirection: "column",
-          // Цаасан дээр босоогоор голлоно — богино мэндчилгээ дээш наалдахгүй.
-          justifyContent: "center",
+          // Байрлал тогтмол: Хэнд/Хэнээс бичих явцад хөдлөхгүй, мэндчилгээ
+          // доошоо л урсана (5 мөр хүртэл хайрцагт багтана — layout.test).
+          justifyContent: "flex-start",
           alignItems: "stretch",
         }}
       >

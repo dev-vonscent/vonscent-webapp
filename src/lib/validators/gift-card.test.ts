@@ -46,10 +46,15 @@ describe("giftCardPurchaseSchema", () => {
     expect(r.success).toBe(true);
   });
 
-  it("мэндчилгээ 120 тэмдэгтээс урт бол татгалзана", () => {
+  it("мэндчилгээ 150 тэмдэгт хүртэл зөвшөөрнө, урт бол татгалзана", () => {
+    const ok = giftCardPurchaseSchema.safeParse({
+      ...base,
+      message: "а".repeat(150),
+    });
+    expect(ok.success).toBe(true);
     const r = giftCardPurchaseSchema.safeParse({
       ...base,
-      message: "а".repeat(121),
+      message: "а".repeat(151),
     });
     expect(r.success).toBe(false);
   });

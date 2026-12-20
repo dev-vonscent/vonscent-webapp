@@ -156,7 +156,7 @@ export const giftCardOverlayColorsSchema = z
 export const giftCardDesignSchema = z.object({
   title: z.string().trim().min(1, "Нэрээ бичнэ үү.").max(40),
   heading: z.string().trim().min(1, "Гарчгаа бичнэ үү.").max(60),
-  defaultMessage: z.string().trim().max(120),
+  defaultMessage: z.string().trim().max(GIFT_CARD_LIMITS.message),
   /** Storage-ийн public URL эсвэл хоосон (зураггүй — цул өнгө). */
   imageUrl: z.string().trim().url().nullable(),
   /**

@@ -94,15 +94,17 @@ export default async function GiftPage({
     : null;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4 pb-8 md:py-12">
-      {/* Нэрэнд тийн ялгал залгахгүй (Болд-оос/Сараа-гаас) — «Илгээгч: …». */}
-      <p className="text-muted-foreground text-sm">
-        Танд бэлэг ирлээ · Илгээгч:{" "}
+    <div className="mx-auto max-w-2xl px-4 pt-4 pb-10 md:py-12">
+      {/* Нэрэнд тийн ялгал залгахгүй (Болд-оос/Сараа-гаас) — «Илгээгч: …».
+          Хүлээн авагчийг нэрээр нь угтана (OG гарчигтай ижил). */}
+      <p className="text-muted-foreground text-center text-sm">
+        {card.recipientName ? `${card.recipientName}, танд` : "Танд"} бэлэг
+        ирлээ · Илгээгч:{" "}
         <span className="text-foreground font-medium">{card.fromName}</span>
       </p>
       <h1
         data-page-title
-        className="mt-1 text-3xl font-semibold tracking-tight"
+        className="mt-1 text-center text-3xl font-semibold tracking-tight"
       >
         {card.amount.toLocaleString("mn-MN")}₮-ийн бэлгийн карт
       </h1>
@@ -148,7 +150,7 @@ export default async function GiftPage({
             </p>
             <Button
               asChild
-              className="bg-cta text-cta-foreground hover:bg-cta/90 mt-4"
+              className="bg-cta text-cta-foreground hover:bg-cta/90 mt-4 font-semibold"
             >
               <Link href="/catalog">Үнэртэн сонгох</Link>
             </Button>
@@ -174,13 +176,13 @@ export default async function GiftPage({
             <h2 id="gift-how" className="text-xl font-semibold tracking-tight">
               Хэрхэн ашиглах вэ
             </h2>
-            <GiftCardSteps className="mt-4 sm:grid-cols-1" />
+            <GiftCardSteps className="mt-4" compact skipOpened />
           </section>
           <section className="mt-12" aria-labelledby="gift-faq">
             <h2 id="gift-faq" className="text-xl font-semibold tracking-tight">
               Түгээмэл асуулт
             </h2>
-            <GiftCardFaq className="mt-2" />
+            <GiftCardFaq className="mt-1" />
           </section>
         </>
       )}

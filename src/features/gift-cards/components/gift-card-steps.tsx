@@ -3,34 +3,74 @@ import { cn } from "@/lib/utils";
 const STEPS = [
   {
     title: "Холбоос дээр дарна",
-    body: "Имэйл эсвэл мессежээр ирсэн «Бэлгээ авах» холбоос дээр дарна. Утсаараа QR уншуулж ч болно.",
+    body: "Имэйлээр ирсэн «Бэлгээ авах» холбоос дээр дарна. Утсаар QR уншуулж ч болно.",
   },
   {
     title: "Утасны дугаараараа бүртгүүлнэ",
-    body: "Хэдхэн секунд — утасны дугаараа бичээд SMS-ээр баталгаажуулж бүртгэлээ үүсгэнэ.",
+    body: "Утасны дугаараа бичээд SMS-ээр баталгаажуулж бүртгэлээ үүсгэнэ.",
   },
   {
     title: "Оноо дансанд орно",
-    body: "Картын дүн V point болж дансанд орно (1 оноо = 1₮). Үнэртэн сонгоод төлбөр төлөхдөө «V point ашиглах»-ыг сонгоно.",
+    body: "Картын дүн V point болж дансанд нь орно (1 оноо = 1₮). Үнэртэн сонгоод төлбөр төлөхдөө «V point ашиглах»-ыг сонгоно.",
   },
 ] as const;
 
 /**
  * Хүлээн авагчид зориулсан 3 алхам (gift-cards-plan §2.3) — `/gift-cards`,
  * `/gift/[token]`, имэйлд ижил үгээр.
+ *
+ * Timeline: дугаартай тойргуудыг шугамаар холбоно. Компьютер дээр хэвтээ
+ * (3 багана, төвд), утсан дээр босоо (тойрог зүүн талд, шугам доошоо).
+ * `compact`: үргэлж босоо — `/gift/[token]`-ийн нарийн баганад. Тэнд хүлээн
+ * авагч холбоос дээр аль хэдийн дарсан тул `skipOpened`-оор эхний алхмыг
+ * алгасна.
  */
-export function GiftCardSteps({ className }: { className?: string }) {
+export function GiftCardSteps({
+  className,
+  compact = false,
+  skipOpened = false,
+}: {
+  className?: string;
+  compact?: boolean;
+  skipOpened?: boolean;
+}) {
+  const steps = skipOpened ? STEPS.slice(1) : STEPS;
+  const row = !compact;
   return (
-    <ol className={cn("grid gap-3 sm:grid-cols-3", className)}>
-      {STEPS.map((s, i) => (
-        <li key={s.title} className="bg-secondary rounded-2xl p-5">
-          <span className="bg-background flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums">
-            {i + 1}
-          </span>
-          <p className="mt-3 font-semibold">{s.title}</p>
-          <p className="text-muted-foreground mt-1 text-sm">{s.body}</p>
-        </li>
-      ))}
+    <ol className={cn(row && "sm:grid sm:grid-cols-3", className)}>
+      {steps.map((s, i) => {
+        const last = i === steps.length - 1;
+        return (
+          <li
+            key={s.title}
+            className={cn(
+              "relative flex gap-4 pb-8 last:pb-0",
+              row &&
+                "sm:flex-col sm:items-center sm:gap-0 sm:px-4 sm:pb-0 sm:text-center",
+            )}
+          >
+            {/* Холбох шугам: утсан дээр тойргийн доороос дараагийнх руу,
+                компьютер дээр тойргийн төвөөс дараагийн баганын төв рүү. */}
+            {!last && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "bg-secondary absolute top-14 bottom-0 left-7 w-1 -translate-x-1/2",
+                  row &&
+                    "sm:top-7 sm:bottom-auto sm:left-1/2 sm:h-1.5 sm:w-full sm:translate-x-0 sm:-translate-y-1/2",
+                )}
+              />
+            )}
+            <span className="bg-secondary ring-background relative z-10 flex size-14 shrink-0 items-center justify-center rounded-full text-base font-semibold tracking-wider tabular-nums ring-4">
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <div className={cn("min-w-0 pt-3", row && "sm:pt-5")}>
+              <p className="font-semibold">{s.title}</p>
+              <p className="text-muted-foreground mt-1 text-sm">{s.body}</p>
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
