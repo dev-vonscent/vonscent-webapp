@@ -40,6 +40,16 @@ import type { MenuPerks } from "./menu-perks";
 /** Доод төгсгөлөөс энэ px дотор бол «төгсгөлд хүрсэн» — доод цэс дахин гарна. */
 const PAGE_END_THRESHOLD = 40;
 
+/** Гар (keyboard) нээдэг input-ийн төрлүүд — checkbox, radio, товч биш. */
+const TYPING_SELECTOR =
+  "textarea,[contenteditable='true'],input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=search],input[type=url],input[type=number],input[type=password]";
+
+/** Focus нь гар нээдэг талбарт байгаа эсэх (header-ийн scroll логикт). */
+function isTyping() {
+  const el = document.activeElement;
+  return el instanceof HTMLElement && el.matches(TYPING_SELECTOR);
+}
+
 const TITLES: Record<string, string> = {
   "/catalog": "Каталог",
   "/bottles": "Бүтэн үнэртэн",
@@ -177,6 +187,11 @@ export function SiteHeader({
       // get it except by scrolling up. Re-sync and leave the header alone; a
       // real flick arrives as many small deltas and still hides it.
       if (Math.abs(diff) > window.innerHeight) return;
+      // Гар нээлттэй үеийн scroll нь хүний биш, хөтчийнх: iOS үсэг бүрт
+      // курсорыг харагдуулахаар хуудсыг гүйлгэдэг. Үүнийг «доош scroll»
+      // гэж уншвал header нуугдаж, `--header-offset`-оор наалдсан бүх зүйл
+      // бичих зуур дээшээ гулсана. Бичиж байх үед төлөвийг хөдөлгөхгүй.
+      if (isTyping()) return;
       if (diff > 6) {
         setHidden(true); // scrolling down
       } else if (diff < -6) {

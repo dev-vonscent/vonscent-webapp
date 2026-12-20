@@ -26,6 +26,7 @@ import { GENERIC_ERROR, ORDER_MESSAGES } from "../messages";
 import { GIFT_CARD_DRAFT_KEY, formatGiftAmount, giftDesignPath } from "../lib";
 import type { CardSide } from "../layout";
 import type { GiftCardDesign } from "../types";
+import { GiftCardMessageBackFace } from "./gift-card-face";
 import { GiftCardSides } from "./gift-card-sides";
 
 /**
@@ -58,12 +59,37 @@ const RULES = [
 ];
 
 /**
- * Утсан дээр карт дээд талд наалттай тул focus авсан талбар түүний ард
- * нуугдахгүй: толгой + картын өндөр (өргөн × 756/1200, max-w-sm) + «Нүүр /
- * Мэндчилгээ» сонголт (2.25rem + mt-2) + зай.
+ * Утсан дээр бичих зуур (гар нээлттэй) наалттай карт нуугдаж, талбарын яг
+ * дээр жижиг preview гарна (`TypingPreview`). iOS Safari sticky-г layout
+ * viewport-д наадаг тул гар нээгдэхэд visual viewport-оо гүйлгэж наалттай
+ * картыг дэлгэцнээс гаргадаг — sticky-д найдах аргагүй (WebKit #202120).
  */
-const STICKY_SCROLL_MARGIN =
-  "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,24rem)*0.63+4.25rem)]";
+const TYPING_FIELDS = [
+  "recipientName",
+  "recipientEmail",
+  "fromName",
+  "message",
+] as const;
+type TypingField = (typeof TYPING_FIELDS)[number];
+
+function typingField(el: EventTarget | null): TypingField | null {
+  if (!(el instanceof HTMLElement)) return null;
+  const name = el.getAttribute("name");
+  return (TYPING_FIELDS as readonly string[]).includes(name ?? "")
+    ? (name as TypingField)
+    : null;
+}
+
+/**
+ * Focus авахад толгой + preview (15rem өргөн × 756/1200 + mb-3) + label-ийн
+ * мөр талбарын дээр харагдана. Өргөн нь `TypingPreview`-ийнхтэй ижил байх.
+ */
+const PREVIEW_SCROLL_MARGIN =
+  "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,15rem)*0.63+2.75rem)]";
+
+/** Preview-гүй талбар (имэйл): толгой + label-ийн мөр. */
+const PLAIN_SCROLL_MARGIN =
+  "max-md:scroll-mt-[calc(var(--header-offset)+2rem)]";
 
 /**
  * Radio бүлгийн сумны товч: ганц Tab зогсоол, сумаар сэлгэж сонгоно
@@ -135,6 +161,19 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
   // өөрөө эргэнэ — бичсэн үг шууд харагдана. Сонголтоор гараар ч болно.
   const [side, setSide] = React.useState<CardSide>("front");
   const showBack = () => setSide("back");
+  // Утсан дээр бичиж буй талбар — тэр үед наалттай карт нуугдаж, талбарын
+  // дээр жижиг preview гарна (`TYPING_FIELDS`-ийн тайлбар).
+  const [typing, setTyping] = React.useState<TypingField | null>(null);
+  const onFormFocus = (e: React.FocusEvent<HTMLFormElement>) => {
+    const field = typingField(e.target);
+    if (field) setTyping(field);
+  };
+  const onFormBlur = (e: React.FocusEvent<HTMLFormElement>) => {
+    // Талбараас талбар руу шилжихэд (гарын «дараах») preview алга болоод
+    // дахин гарч хуудсыг үсрүүлэхгүй — дараагийн focus өөрөө солино.
+    if (typingField(e.relatedTarget)) return;
+    setTyping(null);
+  };
   // Идемпотентын түлхүүр: давхар дарахад нэг захиалга; алдааны дараа шинэ.
   const [requestId, setRequestId] = React.useState(() => crypto.randomUUID());
   const renewRequestId = () => setRequestId(crypto.randomUUID());
@@ -266,6 +305,22 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
     setValue("amount", a);
     setSide("front");
   };
+  // Талбарын дээрх жижиг preview: зөвхөн утсан дээр, тухайн талбар focus-тай
+  // үед. Ар тал (мэндчилгээ) — бичсэн үг шууд харагдана. Дэлгэц уншигчид
+  // талбар өөрөө хангалттай тул aria-hidden.
+  const typingPreview = (field: TypingField) =>
+    typing === field ? (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-3 w-[min(100%,15rem)] md:hidden"
+      >
+        <GiftCardMessageBackFace
+          design={design}
+          text={faceText}
+          className="shadow-md"
+        />
+      </div>
+    ) : null;
   const pointsNote = (
     <p className="text-muted-foreground text-center text-xs">
       Хүлээн авагч кодоо оруулмагц{" "}
@@ -314,6 +369,8 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
+        onFocus={onFormFocus}
+        onBlur={onFormBlur}
         className="min-w-0 space-y-10"
       >
         {/* Утас: бөглөх зуур карт дээд талд наалттай — бичсэн үг, дүн шууд
@@ -326,7 +383,14 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
           {/* before: header нуугдахад (`--header-offset` 0.5rem) дээгүүр нь
               гүйж буй маягт харагдахгүй. Тогтмол 0.5rem — offset-ийн өндрөөр
               бол наалдаагүй үед гарчгийг дардаг; mt-4-өөс бага. */}
-          <div className="bg-background before:bg-background sticky top-(--header-offset) z-20 -mx-4 mt-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out before:absolute before:inset-x-0 before:bottom-full before:h-2 md:hidden">
+          {/* Бичих зуур invisible (display биш): өндрөө хадгалж хуудас
+              үсрэхгүй, iOS-ийн гүйлгэлтээр дэлгэцнээс гарах картыг харуулахгүй. */}
+          <div
+            className={cn(
+              "bg-background before:bg-background sticky top-(--header-offset) z-20 -mx-4 mt-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out before:absolute before:inset-x-0 before:bottom-full before:h-2 md:hidden",
+              typing && "invisible",
+            )}
+          >
             <GiftCardSides
               design={design}
               text={faceText}
@@ -414,12 +478,13 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
             <fieldset className="space-y-4">
               <StepLegend n={2}>Хүлээн авагч</StepLegend>
               <div className="space-y-1.5">
+                {typingPreview("recipientName")}
                 <Label htmlFor="recipientName">Хүлээн авагчийн нэр</Label>
                 <Input
                   placeholder="Жишээ нь: Сараа"
                   autoComplete="off"
                   maxLength={GIFT_CARD_LIMITS.recipientName}
-                  className={STICKY_SCROLL_MARGIN}
+                  className={PREVIEW_SCROLL_MARGIN}
                   {...fieldErrorProps(
                     "recipientName",
                     errors.recipientName?.message,
@@ -439,7 +504,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
                   inputMode="email"
                   autoComplete="off"
                   placeholder="saraa@gmail.com"
-                  className={STICKY_SCROLL_MARGIN}
+                  className={PLAIN_SCROLL_MARGIN}
                   {...fieldErrorProps(
                     "recipientEmail",
                     errors.recipientEmail?.message,
@@ -464,12 +529,13 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
             <fieldset className="space-y-4">
               <StepLegend n={3}>Мэндчилгээ</StepLegend>
               <div className="space-y-1.5">
+                {typingPreview("fromName")}
                 <Label htmlFor="fromName">Илгээгчийн нэр</Label>
                 <Input
                   placeholder="Таны нэр"
                   autoComplete="given-name"
                   maxLength={GIFT_CARD_LIMITS.fromName}
-                  className={STICKY_SCROLL_MARGIN}
+                  className={PREVIEW_SCROLL_MARGIN}
                   {...fieldErrorProps("fromName", errors.fromName?.message)}
                   {...register("fromName")}
                   onFocus={showBack}
@@ -477,6 +543,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
                 <FieldError id="fromName" message={errors.fromName?.message} />
               </div>
               <div className="space-y-1.5">
+                {typingPreview("message")}
                 <div className="flex items-baseline justify-between">
                   <Label htmlFor="message">Мэндчилгээ</Label>
                   <span className="text-muted-foreground text-xs tabular-nums">
@@ -492,7 +559,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
                   }
                   className={cn(
                     "bg-secondary field-edge flex w-full resize-none rounded-md px-3 py-2 text-base md:text-sm",
-                    STICKY_SCROLL_MARGIN,
+                    PREVIEW_SCROLL_MARGIN,
                   )}
                   {...fieldErrorProps("message", errors.message?.message)}
                   {...register("message")}
