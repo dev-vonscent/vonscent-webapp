@@ -140,6 +140,8 @@ export interface PaymentView {
     recipientEmail: string | null;
     /** Товлосон илгээлт — ирээдүйн цаг бол «…-д илгээгдэнэ». */
     sendAt: string | null;
+    /** Имэйл илгээгдсэн цаг — байвал «илгээлээ». */
+    sentAt: string | null;
   } | null;
   invoice: {
     invoiceId: string;

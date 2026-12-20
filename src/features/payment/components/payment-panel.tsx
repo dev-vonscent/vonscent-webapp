@@ -481,7 +481,9 @@ function OrderRecap({ view }: { view: PaymentView }) {
   // харин «би юуны төлөө төлж байна» гэдэг нь нэг товшилтын зайд байх ёстой
   // (линк дамжуулж авсан хүнд ялангуяа). Десктоп дээр газар хангалттай тул
   // үргэлж дэлгэгдсэн.
-  const [open, setOpen] = React.useState(false);
+  // Бэлгийн карт ганц мөр — нээлттэй эхэлнэ: QR-ийн дээр юуны (загвар,
+  // хүлээн авагч) төлбөр болох нь шууд харагдана.
+  const [open, setOpen] = React.useState(() => Boolean(view.giftCard));
   /**
    * Десктоп дээр энэ толгой нь нугалдаггүй — өмнө нь `md:pointer-events-none`
    * -оор дарагдсан ч `<button aria-expanded="false">` хэвээр DOM-д үлдэж,
@@ -575,17 +577,24 @@ function OrderRecap({ view }: { view: PaymentView }) {
                   <p className="text-muted-foreground truncate text-xs">
                     {bundle
                       ? `${entry.ml}ml × ${entry.qty}`
-                      : [
-                          // Нэмэлт барааны `brand` нь ангиллын нэр (0146).
-                          entry.line.brand,
-                          entry.line.isExtra
-                            ? entry.line.variantLabel || null
-                            : entry.line.ml != null
-                              ? `${entry.line.ml}ml`
-                              : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      : view.giftCard
+                        ? [
+                            entry.line.variantLabel || null,
+                            `Хүлээн авагч: ${view.giftCard.recipientName}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : [
+                            // Нэмэлт барааны `brand` нь ангиллын нэр (0146).
+                            entry.line.brand,
+                            entry.line.isExtra
+                              ? entry.line.variantLabel || null
+                              : entry.line.ml != null
+                                ? `${entry.line.ml}ml`
+                                : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                   </p>
                   {bundle && (
                     <ul className="text-muted-foreground mt-1 space-y-0.5 text-xs">
@@ -1288,8 +1297,8 @@ function TierProgressBar({ before, added }: { before: number; added: number }) {
 
 /**
  * Бэлгийн картын төлбөр орлоо (0179). Хүргэлтгүй — хүргэх өдөр, «Захиалгаа
- * харах»-ын оронд картаа хуваалцах газар руу. Худалдан авагчийн оноо карт
- * ашиглагдах эсвэл 7 хоногийн дараа нээгдэнэ (gift-cards-plan §12-Q4).
+ * харах»-ын оронд картаа хуваалцах газар руу. Худалдан авагчийн оноо
+ * төлбөр орсон даруйд нээгдэнэ (0210, 0222).
  */
 function GiftCardPaidState({
   view,
@@ -1325,9 +1334,11 @@ function GiftCardPaidState({
               Код, заавар{" "}
               <strong className="font-medium">{giftCard.recipientEmail}</strong>{" "}
               хаяг руу{" "}
-              {giftCard.sendAt && new Date(giftCard.sendAt) > new Date()
-                ? `${formatGiftSendAt(giftCard.sendAt)}-д илгээгдэнэ.`
-                : "илгээгдэнэ."}
+              {giftCard.sentAt
+                ? "илгээлээ."
+                : giftCard.sendAt && new Date(giftCard.sendAt) > new Date()
+                  ? `${formatGiftSendAt(giftCard.sendAt)}-д илгээгдэнэ.`
+                  : "удахгүй илгээгдэнэ."}
             </>
           ) : (
             "Картаа «Бэлгийн карт» хэсгээс холбоосоор хуваалцах эсвэл кодыг нь өгөөрэй."
@@ -1340,8 +1351,7 @@ function GiftCardPaidState({
               <strong className="text-foreground font-medium tabular-nums">
                 +{view.pointsEarned.toLocaleString("mn-MN")} V point
               </strong>{" "}
-              хуримтлагдлаа — карт ашиглагдмагц эсвэл 7 хоногийн дараа зарцуулах
-              боломжтой болно.
+              дансанд орлоо — дараагийн захиалгадаа шууд ашиглах боломжтой.
             </p>
           </>
         )}

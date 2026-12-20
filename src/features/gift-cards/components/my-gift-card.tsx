@@ -1,14 +1,32 @@
 "use client";
 
 import * as React from "react";
-import { Copy, Download, Link2, Share2 } from "lucide-react";
+import {
+  ChevronDown,
+  Copy,
+  Download,
+  Gift,
+  KeyRound,
+  Link2,
+  Loader2,
+  PenLine,
+  Share2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
 import { toast } from "@/lib/toast";
+import { codeSideColors, type CardSide } from "../layout";
 import { formatGiftAmount, GIFT_STATUS_LABEL } from "../lib";
 import type { MyGiftCard } from "../types";
-import { GiftCardFace } from "./gift-card-face";
+import { GiftCardFace, GiftCardMessageBackFace } from "./gift-card-face";
+import { CardViewToggle } from "./gift-card-sides";
 import { GiftCardSendButton } from "./gift-card-send";
 
 async function copy(text: string, done: string) {
@@ -45,8 +63,9 @@ function StatusPill({ status }: { status: MyGiftCard["status"] }) {
 }
 
 /**
- * Картын ар тал — код (нууц), QR, хугацаа. Нүүртэй ижил 1200×756 харьцаа,
- * загварын өнгөөр; хэмжээ нь `cqw`-ээр (GiftCardFace-тэй адил).
+ * Картын «Код» тал — код (нууц), QR, хугацаа. Нүүртэй ижил 1200×756 харьцаа;
+ * хэмжээ нь `cqw`-ээр (GiftCardFace-тэй адил). Өнгө нь `codeSideColors` —
+ * загварын overlay өнгө ямар ч байсан код заавал уншигдана.
  */
 function GiftCardBack({
   card,
@@ -60,11 +79,11 @@ function GiftCardBack({
   flipRef: React.Ref<HTMLButtonElement>;
 }) {
   const u = (px: number) => `${(px / 12).toFixed(3)}cqw`;
-  const d = card.design;
+  const c = codeSideColors(card.design);
   return (
     <div
       className="@container relative aspect-1200/756 w-full overflow-hidden rounded-2xl"
-      style={{ backgroundColor: d.bgColor, color: d.textColor }}
+      style={{ backgroundColor: c.bg, color: c.text }}
     >
       <span
         aria-hidden="true"
@@ -74,7 +93,7 @@ function GiftCardBack({
       <div className="absolute" style={{ left: u(64), top: u(250) }}>
         <div
           className="font-medium tracking-[0.2em] uppercase"
-          style={{ fontSize: u(26), color: d.mutedColor }}
+          style={{ fontSize: u(26), color: c.muted }}
         >
           Бэлгийн код
         </div>
@@ -97,7 +116,7 @@ function GiftCardBack({
             style={{
               width: `max(${u(64)}, 2.75rem)`,
               height: `max(${u(64)}, 2.75rem)`,
-              backgroundColor: `${d.textColor}1a`,
+              backgroundColor: `${c.text.slice(0, 7)}1a`,
             }}
           >
             <Copy className="size-[45%]" aria-hidden="true" />
@@ -110,7 +129,7 @@ function GiftCardBack({
               fontSize: u(28),
               lineHeight: 1.35,
               maxWidth: u(700),
-              color: d.mutedColor,
+              color: c.muted,
             }}
           >
             {formatDate(card.expiresAt)} хүртэл оноо болгох боломжтой
@@ -136,7 +155,7 @@ function GiftCardBack({
           left: u(64),
           bottom: u(48),
           fontSize: u(24),
-          color: d.mutedColor,
+          color: c.muted,
         }}
       >
         vonscent.mn
@@ -146,17 +165,107 @@ function GiftCardBack({
         ref={flipRef}
         type="button"
         onClick={onFlip}
-        aria-label="Картын нүүр тал руу эргүүлэх"
+        aria-label="Картыг дараагийн тал руу эргүүлэх"
         className="focus-visible:ring-ring focus-visible:ring-offset-background absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
       />
     </div>
   );
 }
 
+type CardView = "front" | "message" | "code";
+
+const VIEW_OPTIONS = {
+  front: { value: "front", label: "Нүүр", icon: Gift },
+  message: { value: "message", label: "Мэндчилгээ", icon: PenLine },
+  code: { value: "code", label: "Код", icon: KeyRound },
+} as const satisfies Record<
+  CardView,
+  { value: CardView; label: string; icon: typeof Gift }
+>;
+
+const DOWNLOAD_LABEL: Record<CardSide, string> = {
+  front: "Нүүр тал",
+  back: "Мэндчилгээ тал",
+};
+
 /**
- * «Миний бэлгийн карт»-ын нэг карт (gift-cards-plan §2.2). Ашиглагдаагүй,
- * миний худалдаж авсан карт эргэж ар талдаа кодоо харуулна — бусад нь
- * зөвхөн нүүр (код нь хэрэггүй/нууц).
+ * «Зураг татах» — JPEG (`?download=1`, 2x). `<a download>` биш fetch: дарсны
+ * дараа 1–3 секунд юу ч болохгүй байсан тул товч дээр ачааллыг харуулна.
+ */
+function DownloadMenu({
+  token,
+  className,
+}: {
+  token: string;
+  className?: string;
+}) {
+  const [busy, setBusy] = React.useState<CardSide | null>(null);
+
+  async function download(side: CardSide) {
+    setBusy(side);
+    try {
+      const res = await fetch(
+        `/api/gift-cards/${token}/image?download=1&side=${side}`,
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const name =
+        /filename="([^"]+)"/u.exec(
+          res.headers.get("Content-Disposition") ?? "",
+        )?.[1] ?? "vonscent-gift-card.jpg";
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      // Safari татаж эхлэхээс өмнө URL-ийг цуцалбал файл хоосон ирдэг.
+      setTimeout(() => URL.revokeObjectURL(href), 10_000);
+    } catch {
+      toast.error("Зураг татаж чадсангүй. Дахин оролдоно уу.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className={className}
+          disabled={busy !== null}
+          aria-busy={busy !== null}
+        >
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Download className="size-4" aria-hidden="true" />
+          )}
+          {busy ? "Татаж байна…" : "Зураг татах"}
+          {!busy && (
+            <ChevronDown className="size-3.5 opacity-60" aria-hidden="true" />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {(Object.keys(DOWNLOAD_LABEL) as CardSide[]).map((side) => (
+          <DropdownMenuItem key={side} onSelect={() => void download(side)}>
+            {DOWNLOAD_LABEL[side]}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * «Миний бэлгийн карт»-ын нэг карт (gift-cards-plan §2.2). Доорх сонголтоор
+ * Нүүр / Мэндчилгээ (бичсэн үг) / Код (зөвхөн хуваалцах боломжтой — миний
+ * авсан, ашиглагдаагүй карт). Карт дээр дарахад дараагийн тал руу эргэнэ.
  */
 export function MyGiftCardItem({
   card,
@@ -166,24 +275,40 @@ export function MyGiftCardItem({
   /** `/gift/<token>` бүтэн холбоос — зөвхөн хуваалцах боломжтой үед. */
   url: string | null;
 }) {
-  const [flipState, setFlipped] = React.useState(false);
   const shareable = Boolean(card.code && card.token && url);
-  // Ар тал (код) зөвхөн хуваалцах боломжтой үед. Эргүүлсэн байхад кодоо
-  // оноо болгоход `router.refresh()` ар талыг авдаг ч state үлддэг —
-  // нүүр нь 180° эргэсэн (backface-hidden) хэвээр үлдэж карт алга болдог.
-  const flipped = flipState && shareable;
+  const views: CardView[] = shareable
+    ? ["front", "message", "code"]
+    : ["front", "message"];
+  const [viewState, setViewState] = React.useState<CardView>("front");
+  // Код оноо болгогдоход `router.refresh()` «Код» талыг авдаг ч state үлддэг —
+  // тэр үед нүүр рүү буцна.
+  const view = views.includes(viewState) ? viewState : "front";
+  const flipped = view !== "front";
+  // Ар талд сүүлд харуулсан агуулга — нүүр рүү эргэх хөдөлгөөний үеэр ар
+  // тал хоосорч анивчихгүй.
+  const [backView, setBackView] =
+    React.useState<Exclude<CardView, "front">>("message");
+  const shownBack = flipped ? view : backView;
+  const select = (v: CardView) => {
+    if (v !== "front") setBackView(v);
+    setViewState(v);
+  };
+
   const frontRef = React.useRef<HTMLButtonElement>(null);
   const backRef = React.useRef<HTMLButtonElement>(null);
-  // Эргүүлсний дараа focus нөгөө тал руу — далд тал `inert` тул focus тэнд
-  // үлдэхгүй (keyboard, screen reader). Анх mount-д хөдлөхгүй.
-  const flippedOnce = React.useRef(false);
+  // Карт дээр дарж эргүүлсэн бол focus нөгөө тал руу — далд тал `inert` тул
+  // focus тэнд үлдэхгүй. Toggle-оор сольсон бол focus toggle дээрээ үлдэнэ.
+  const focusFlip = React.useRef(false);
   React.useEffect(() => {
-    if (!flippedOnce.current) {
-      flippedOnce.current = true;
-      return;
-    }
+    if (!focusFlip.current) return;
+    focusFlip.current = false;
     (flipped ? backRef : frontRef).current?.focus({ preventScroll: true });
-  }, [flipped]);
+  }, [flipped, view]);
+  const tapNext = () => {
+    focusFlip.current = true;
+    select(views[(views.indexOf(view) + 1) % views.length]!);
+  };
+
   const [canShare, setCanShare] = React.useState(false);
   React.useEffect(() => {
     setCanShare(typeof navigator !== "undefined" && "share" in navigator);
@@ -220,7 +345,10 @@ export function MyGiftCardItem({
     : `${card.redeemedAt ? `${formatDate(card.redeemedAt)}-нд ` : ""}${(card.points ?? card.amount).toLocaleString("mn-MN")} V point дансанд орсон`;
 
   return (
-    <li className="min-w-0">
+    <li
+      id={`order-${card.orderId}`}
+      className="min-w-0 scroll-mt-[calc(var(--header-offset)+1rem)]"
+    >
       <div className="perspective-[1600px]">
         <div
           className={cn(
@@ -234,30 +362,50 @@ export function MyGiftCardItem({
               text={card}
               className={cn(done && "grayscale")}
             />
-            {shareable && (
-              <button
-                ref={frontRef}
-                type="button"
-                onClick={() => setFlipped(true)}
-                className="focus-visible:ring-ring focus-visible:ring-offset-background absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                aria-label="Картыг эргүүлж кодыг харах"
-              />
-            )}
+            <button
+              ref={frontRef}
+              type="button"
+              onClick={tapNext}
+              className="focus-visible:ring-ring focus-visible:ring-offset-background absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              aria-label="Картыг эргүүлж мэндчилгээг харах"
+            />
           </div>
-          {shareable && card.token && (
-            <div
-              className="absolute inset-0 rotate-y-180 backface-hidden"
-              inert={!flipped}
-            >
+          <div
+            className="absolute inset-0 rotate-y-180 backface-hidden"
+            inert={!flipped}
+          >
+            {shownBack === "code" && card.token ? (
               <GiftCardBack
                 card={card}
                 qrSrc={`/api/gift-cards/${card.token}/qr`}
-                onFlip={() => setFlipped(false)}
+                onFlip={tapNext}
                 flipRef={backRef}
               />
-            </div>
-          )}
+            ) : (
+              <div className="relative">
+                <GiftCardMessageBackFace
+                  design={card.design}
+                  text={card}
+                  className={cn(done && "grayscale")}
+                />
+                <button
+                  ref={backRef}
+                  type="button"
+                  onClick={tapNext}
+                  className="focus-visible:ring-ring focus-visible:ring-offset-background absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  aria-label="Картыг дараагийн тал руу эргүүлэх"
+                />
+              </div>
+            )}
+          </div>
         </div>
+      </div>
+      <div className="mt-2 flex justify-center">
+        <CardViewToggle
+          options={views.map((v) => VIEW_OPTIONS[v])}
+          value={view}
+          onChange={select}
+        />
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-3">
@@ -303,18 +451,8 @@ export function MyGiftCardItem({
               Холбоос хуулах
             </Button>
           )}
-          {/* Картын нүүр (код, QR-гүй) — Messenger, story-д хавсаргах. */}
-          <Button
-            asChild
-            size="sm"
-            variant="secondary"
-            className={ACTION_TOUCH}
-          >
-            <a href={`/api/gift-cards/${card.token}/image?download=1`} download>
-              <Download className="size-4" aria-hidden="true" />
-              Зураг татах
-            </a>
-          </Button>
+          {/* Нүүр эсвэл мэндчилгээ (код, QR-гүй) — Messenger, story-д. */}
+          <DownloadMenu token={card.token!} className={ACTION_TOUCH} />
           <GiftCardSendButton
             cardId={card.id}
             currentEmail={card.recipientEmail}

@@ -76,14 +76,7 @@ export default async function AccountGiftCardsPage() {
 
   return (
     <div className="space-y-10">
-      <AccountPageHeader
-        title="Бэлгийн карт"
-        aside={
-          <Button asChild size="sm" variant="secondary">
-            <Link href="/gift-cards">Карт худалдаж авах</Link>
-          </Button>
-        }
-      />
+      <AccountPageHeader title="Бэлгийн карт" />
 
       <section
         aria-labelledby="gift-redeem"
@@ -109,12 +102,22 @@ export default async function AccountGiftCardsPage() {
 
       <section aria-labelledby="gift-bought" className="space-y-4">
         <div className="space-y-1">
-          <SectionTitle id="gift-bought" count={bought.length}>
-            Миний илгээсэн
-          </SectionTitle>
-          {bought.some((c) => c.code) && (
+          {/* «Карт худалдаж авах» гарчгийн мөрөнд: утсан дээр хуудасны гарчиг
+              сайтын толгойд байдаг тул дээд мөрөнд ганцаараа хөвж харагддаг байв. */}
+          <div className="flex items-center justify-between gap-3">
+            <SectionTitle id="gift-bought" count={bought.length}>
+              Миний илгээсэн
+            </SectionTitle>
+            {bought.length > 0 && (
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/gift-cards">Карт худалдаж авах</Link>
+              </Button>
+            )}
+          </div>
+          {bought.length > 0 && (
             <p className="text-muted-foreground text-sm">
-              Карт дээр дарж эргүүлбэл код, QR нь харагдана.
+              Картын доорх сонголтоор мэндчилгээ
+              {bought.some((c) => c.code) ? ", код, QR-ийг" : "г"} харна.
             </p>
           )}
         </div>

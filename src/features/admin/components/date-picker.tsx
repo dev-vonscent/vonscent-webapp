@@ -94,21 +94,22 @@ export function DatePicker({
             }}
           />
           <div className="mt-4 flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={
-                !today ||
-                Boolean(min && today < min) ||
-                Boolean(max && today > max)
-              }
-              onClick={() => {
-                onChange(today!);
-                setOpen(false);
-              }}
-            >
-              Өнөөдөр
-            </Button>
+            {/* Өнөөдөр сонгох боломжгүй (жишээ нь min = маргааш) бол товчийг
+                огт гаргахгүй — идэвхгүй «Өнөөдөр» нь яагаад гэдгийг хэлдэггүй. */}
+            {today && !(min && today < min) && !(max && today > max) ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  onChange(today);
+                  setOpen(false);
+                }}
+              >
+                Өнөөдөр
+              </Button>
+            ) : (
+              <span />
+            )}
             <Button
               type="button"
               variant="secondary"

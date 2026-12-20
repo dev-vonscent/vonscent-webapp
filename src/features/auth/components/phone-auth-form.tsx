@@ -347,7 +347,19 @@ export function PhoneAuthForm({ mode }: { mode: Mode }) {
   // Товчны «ажиллаж байна» төлөв: хүсэлт явж буй ч, хуудас шилжиж буй ч адил.
   const pending = loading || leaving;
 
-  const copy = COPY[mode];
+  // Бэлгийн хуудаснаас («Бэлгээ авах») ирсэн бол юуны төлөө бүртгүүлж/
+  // нэвтэрч байгаагаа мэдэх ёстой — эс бөгөөс бэлгийн контекст алга болдог.
+  const fromGift = next.startsWith("/gift/");
+  const copy =
+    fromGift && mode !== "forgot"
+      ? {
+          ...COPY[mode],
+          subtitle:
+            mode === "register"
+              ? "Бүртгүүлсний дараа бэлгийн карт тань V point болж дансанд орно"
+              : "Нэвтэрсний дараа бэлгийн картаа V point болгоно",
+        }
+      : COPY[mode];
   const mm = Math.floor(verify.secondsLeft / 60);
   const ss = String(verify.secondsLeft % 60).padStart(2, "0");
   // Дугаар руу илгээх код — smsUri дотроос (sms:144773?body=XXXXXX).

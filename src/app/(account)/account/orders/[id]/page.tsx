@@ -88,7 +88,7 @@ export default async function OrderDetailPage({
   // Бэлгийн карт (0179): хүргэлт, сэтгэгдэлгүй — төлөгдсөн бол карт нь
   // өөрийн хуудсанд (код, хуваалцах). Төлөгдөөгүй нь доорх төлбөрийн урсгал.
   if (order.order_type === "gift_card" && order.payment_status === "paid") {
-    redirect("/account/gift-cards");
+    redirect(`/account/gift-cards#order-${order.id}`);
   }
   // Төлөгдөөгүй цуцлалт захиалга болж үлдэхгүй (0124, клиент 2026-10).
   // «Дараа захиалах» руу шилжсэн бол хуучин линкээр ирсэн хүнд «Цуцлагдсан»
