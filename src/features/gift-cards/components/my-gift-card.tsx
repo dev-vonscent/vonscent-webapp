@@ -251,9 +251,16 @@ function DownloadMenu({
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      {/* Дотор булан = гадна булан − padding (16 − 6px). Анхдагч мөр нь
+          `rounded-xl` (18px) — хайрцагаасаа (`rounded-2xl` 16px) том тул
+          ирмэгээ дагахгүй хачин харагдаж байв. */}
+      <DropdownMenuContent align="start" className="min-w-44">
         {(Object.keys(DOWNLOAD_LABEL) as CardSide[]).map((side) => (
-          <DropdownMenuItem key={side} onSelect={() => void download(side)}>
+          <DropdownMenuItem
+            key={side}
+            className="rounded-[calc(var(--radius-2xl)-0.375rem)]"
+            onSelect={() => void download(side)}
+          >
             {DOWNLOAD_LABEL[side]}
           </DropdownMenuItem>
         ))}
