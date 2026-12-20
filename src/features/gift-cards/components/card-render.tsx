@@ -87,7 +87,9 @@ export function GiftCardFront({
         height: "100%",
         display: "flex",
         overflow: "hidden",
-        backgroundColor: design.bgColor,
+        // Зурагтай бол цул өнгө хэрэггүй (зураг бүтэн дүүргэнэ) — DOM-д
+        // ачааллын үеэр өнгөт хайрцаг биш skeleton харагдана.
+        ...(!background && { backgroundColor: design.bgColor }),
         color: design.textColor,
         ...(fontFamily && { fontFamily }),
       }}
@@ -266,7 +268,9 @@ export function GiftCardMessageBack({
         height: "100%",
         display: "flex",
         overflow: "hidden",
-        backgroundColor: design.bgColor,
+        // Зурагтай бол цул өнгө хэрэггүй (зураг бүтэн дүүргэнэ) — DOM-д
+        // ачааллын үеэр өнгөт хайрцаг биш skeleton харагдана.
+        ...(!background && { backgroundColor: design.bgColor }),
         color: design.textColor,
         ...(fontFamily && { fontFamily }),
       }}
