@@ -63,8 +63,8 @@ export function recipientEmail(
       },
       heading: `${card.recipient_name}, танд бэлэг ирлээ`,
       paragraphs: [
-        `${card.from_name} танд Vonscent-ээс ${amount}-ийн бэлгийн карт илгээлээ. ` +
-          "Картын дүн V point болж таны дансанд орох бөгөөд хүссэн үнэртнээ өөрөө сонгоно.",
+        `${card.from_name} танд Vonscent-ийн ${amount}-ийн бэлгийн карт илгээлээ. ` +
+          "Картаа V point болгож дансандаа нэмээд хүссэн үнэртнээ өөрөө сонгоорой.",
       ],
       note: card.message ? `«${card.message}» — ${card.from_name}` : undefined,
       cta: { label: "Бэлгээ авах", href: link },
@@ -80,7 +80,6 @@ export function recipientEmail(
         card.expires_at
           ? `Кодыг ${formatDate(card.expires_at)} хүртэл оноо болгох боломжтой. Оноо болсны дараа хугацаагүй.`
           : "Кодыг 1 жилийн дотор оноо болгох боломжтой. Оноо болсны дараа хугацаагүй.",
-        "Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая.",
       ],
     },
   };
@@ -126,10 +125,7 @@ export function reminderEmail(
       cta: { label: "Бэлгээ авах", href: link },
       code: { label: "Эсвэл кодоо гараар оруулна", value: card.code },
       steps: { title: "Хэрхэн ашиглах вэ", items: STEPS },
-      footerNotes: [
-        "Оноо болсны дараа хугацаагүй — хүссэн үедээ зарцуулна.",
-        "Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая.",
-      ],
+      footerNotes: ["Оноо болсны дараа хугацаагүй — хүссэн үедээ зарцуулна."],
     },
   };
 }
@@ -154,13 +150,12 @@ export function buyerRedeemedEmail(
         width: 504,
         height: 318,
       },
-      heading: "Бэлэг тань хүлээн авагдлаа",
+      heading: "Хүлээн авагч бэлгийн картаа ашиглалаа",
       paragraphs: [
         `${card.recipient_name} таны илгээсэн ${amount}-ийн бэлгийн картыг ашиглаж, ` +
           "картын дүн V point болж түүний дансанд орлоо. Бэлэглэсэнд баярлалаа!",
       ],
       cta: { label: "Миний бэлгийн карт", href: `${base}/account/gift-cards` },
-      footerNotes: ["Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая."],
     },
   };
 }

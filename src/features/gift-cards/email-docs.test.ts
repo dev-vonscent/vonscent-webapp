@@ -48,6 +48,19 @@ describe("recipientEmail", () => {
     );
     expect(doc.note).toBeUndefined();
   });
+
+  it("тайлбар: илгээгчийн нэр, дүн өгөгдлөөс, ₮ давхардахгүй", () => {
+    const { doc } = recipientEmail(
+      { ...card, from_name: "Bas javkha", amount: 250000 },
+      "https://vonscent.mn",
+    );
+    expect(doc.heading).toBe("Сараа, танд бэлэг ирлээ");
+    expect(doc.paragraphs).toEqual([
+      "Bas javkha танд Vonscent-ийн 250,000₮-ийн бэлгийн карт илгээлээ. " +
+        "Картаа V point болгож дансандаа нэмээд хүссэн үнэртнээ өөрөө сонгоорой.",
+    ]);
+    expect(renderEmail(doc).text).not.toContain("₮₮");
+  });
 });
 
 describe("reminderEmail", () => {
@@ -77,6 +90,18 @@ describe("buyerRedeemedEmail", () => {
     expect(subject).toBe("Сараа бэлгийн картаа хүлээн авлаа");
     expect(renderEmail(doc).html).not.toContain("VON-7K4P-Q9XM");
   });
+
+  it("гарчиг: картаа ашигласныг хэлнэ; товч, тайлбар хэвээр", () => {
+    const { doc } = buyerRedeemedEmail(card, "https://vonscent.mn");
+    expect(doc.heading).toBe("Хүлээн авагч бэлгийн картаа ашиглалаа");
+    expect(doc.paragraphs[0]).toContain(
+      "Сараа таны илгээсэн 100,000₮-ийн бэлгийн картыг ашиглаж",
+    );
+    expect(doc.cta).toEqual({
+      label: "Миний бэлгийн карт",
+      href: "https://vonscent.mn/account/gift-cards",
+    });
+  });
 });
 
 describe("buyerExpiryEmail", () => {
@@ -90,5 +115,33 @@ describe("buyerExpiryEmail", () => {
     const { html } = renderEmail(doc);
     expect(html).toContain("VON-7K4P-Q9XM");
     expect(html).toContain(`https://vonscent.mn/gift/${card.token}`);
+  });
+});
+
+describe("хариу бичихийг санал болгох мөр байхгүй", () => {
+  const SITE = "https://vonscent.mn";
+  const UNSUB = `${SITE}/api/newsletter/unsubscribe?token=x`;
+  const docs = {
+    recipient: recipientEmail(card, SITE).doc,
+    unused: reminderEmail(card, "unused", SITE).doc,
+    expiry_7: reminderEmail(card, "expiry_7", SITE).doc,
+    redeemed: buyerRedeemedEmail(card, SITE).doc,
+    buyerExpiry: buyerExpiryEmail(card, "expiry_7", SITE).doc,
+  };
+  for (const [name, doc] of Object.entries(docs)) {
+    it(`${name}: «хариу бич» байхгүй, unsubscribe хэвээр`, () => {
+      const { html, text } = renderEmail({ ...doc, unsubscribeUrl: UNSUB });
+      expect(html).not.toMatch(/хариу бич|туслая/u);
+      expect(text).not.toMatch(/хариу бич|туслая/u);
+      expect(html).toContain("Мэдэгдэл авахаа болих");
+      expect(text).toContain(`Мэдэгдэл авахаа болих: ${UNSUB}`);
+    });
+  }
+
+  it("ашигласны мэдэгдэл unsubscribe-гүй бол footer блок огт үлдэхгүй", () => {
+    const { html, text } = renderEmail(docs.redeemed);
+    expect(html).not.toContain("height:1px;background");
+    expect(text.endsWith("—")).toBe(false);
+    expect(text).not.toMatch(/\n—(\n|$)/u);
   });
 });

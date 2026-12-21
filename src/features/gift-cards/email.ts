@@ -231,6 +231,7 @@ async function sendBuyerReceipt(
         rewards,
         reviewPoints: 0,
         owner,
+        source: "gift_card",
       })
     : null;
   const self = !card.recipient_email;

@@ -46,6 +46,28 @@ describe("paidOrderPerks", () => {
     ]);
   });
 
+  it("бэлгийн картын баримт: хүрдний эрх «нэмэгдлээ», бодит тоогоор", () => {
+    const gift = (spins: number) =>
+      paidOrderPerks({
+        ...member,
+        reviewPoints: 0,
+        rewards: { points: 0, spins, coupon: null },
+        source: "gift_card",
+      })!;
+    for (const spins of [1, 5]) {
+      const p = gift(spins);
+      expect(p.title).toBe("Танд нээгдсэн урамшуулал");
+      expect(p.items[0]).toMatchObject({
+        title: `Азын хүрд эргүүлэх ${spins} эрх нэмэгдлээ`,
+        link: { label: "Азын хүрд эргүүлэх", href: `${SITE}/lucky-wheel` },
+      });
+    }
+    // Бараа (өгөгдмөл) хэвээр «нээгдлээ».
+    expect(
+      titles({ ...member, rewards: { points: 0, spins: 5, coupon: null } }),
+    ).toContain("Азын хүрд эргүүлэх 5 эрх нээгдлээ");
+  });
+
   it("түвшин: дараагийн түвшин хүртэл үлдэгдэл, эсвэл шилжсэн", () => {
     const mid = {
       ...member,

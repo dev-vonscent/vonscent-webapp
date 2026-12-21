@@ -311,10 +311,14 @@ function renderHtml(doc: EmailDoc): string {
     steps +
     qr +
     `</td></tr>` +
-    `<tr><td style="padding:20px 28px 26px">` +
-    `<div style="height:1px;background:${C.rule};margin-bottom:16px"></div>` +
-    footerLines.join("") +
-    `</td></tr></table>` +
+    // Footer хоосон бол зураас, зайгүй — хоосон блок үлдээхгүй.
+    (footerLines.length
+      ? `<tr><td style="padding:20px 28px 26px">` +
+        `<div style="height:1px;background:${C.rule};margin-bottom:16px"></div>` +
+        footerLines.join("") +
+        `</td></tr>`
+      : `<tr><td style="height:20px;line-height:20px;font-size:0">&nbsp;</td></tr>`) +
+    `</table>` +
     `</td></tr></table></body></html>`
   );
 }
@@ -353,11 +357,11 @@ function renderText(doc: EmailDoc): string {
     parts.push("");
   }
 
-  parts.push("—");
-  parts.push(...(doc.footerNotes ?? []));
+  const footer = [...(doc.footerNotes ?? [])];
   if (doc.unsubscribeUrl) {
-    parts.push(`Мэдэгдэл авахаа болих: ${doc.unsubscribeUrl}`);
+    footer.push(`Мэдэгдэл авахаа болих: ${doc.unsubscribeUrl}`);
   }
+  if (footer.length) parts.push("—", ...footer);
 
   return parts
     .join("\n")
