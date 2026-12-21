@@ -70,30 +70,34 @@ export function BottomNav() {
   const badgeFor = (href: string) =>
     mounted && href === "/wishlist" ? wishCount : 0;
 
+  // Цэс ба чатын товч нь ТУСДАА fixed элемент, аль нь ч дэлгэцийн хоёр
+  // ирмэгийг хүртэл сунадаггүй. iOS 26 WebKit доод ирмэгийн ойрх, бүтэн
+  // өргөнтэй fixed элементийг (тунгалаг, pointer-events-none ч гэсэн) «доод
+  // toolbar» гэж үзээд доор нь хуудсыг зурахаа больж цул өнгөөр дүүргэдэг —
+  // сайтын доод хэсэг тасарсан мэт харагддаг байв (Safari, Arc). Нуугдахдаа
+  // `invisible` болж, ирмэгийн доор translate-тэй хэвээр тоологдохгүй.
+  const bar = cn(
+    "bottom-float pointer-events-none fixed z-40 transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none md:hidden",
+    // Over a black stage (the wheel) the bar is black in every theme.
+    DARK_STAGE_ROUTES.includes(pathname) && "force-black",
+    // Буцаж гарахдаа «Захиалах» зурвас гулсаж гарахыг хүлээнэ.
+    hidden ? "invisible translate-y-[140%]" : afterClaim && "delay-150",
+  );
+
   return (
-    <div
-      className={cn(
-        "bottom-float pointer-events-none fixed inset-x-0 z-40 flex justify-center transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden",
-        // Over a black stage (the wheel) the bar is black in every theme.
-        DARK_STAGE_ROUTES.includes(pathname) && "force-black",
-        // Буцаж гарахдаа «Захиалах» зурвас гулсаж гарахыг хүлээнэ.
-        hidden ? "translate-y-[140%]" : afterClaim && "delay-150",
-      )}
-    >
-      {/* Цэс + баруун талд нь тусдаа чатын товч (Crisp-ийн апп шиг). Нэг
-          wrapper дотор тул «Захиалах» зурвас гарахад хамт нуугдана. */}
-      {/* Дээд pill шиг дэлгэцийн өргөнийг (хоёр талд 16px) дүүргэнэ — табууд
-          жигд тарна. Чатын дугуй цэстэй ижил өндөр: таб 48 + padding 12 + хүрээ 2 = 62px.
+    <>
+      {/* Дээд pill шиг зүүн талд 16px, баруун талд нь чатын товч (62) + зай (8)
+          + 16px. Чатын дугуй цэстэй ижил өндөр: таб 48 + padding 12 + хүрээ 2 = 62px.
           `aspect-square` + stretch нь өргөнийг хожуу тогтоож төвлөрөлтийг
           эвддэг (360px дээр дэлгэцээс гардаг байсан) тул тогтмол хэмжээ. */}
-      <div className="flex w-full items-center gap-2 px-4">
+      <div className={cn(bar, "right-21.5 left-4")}>
         <nav
           aria-label="Үндсэн цэс"
           // Дэлгэцээс гарсан цэс гарын товчлуураар ч бариулахгүй байх ёстой.
           inert={hidden}
           className={cn(
             GLASS,
-            "pointer-events-auto flex flex-1 items-center justify-between rounded-full p-1.5",
+            "pointer-events-auto flex w-full items-center justify-between rounded-full p-1.5",
           )}
         >
           {LEFT.map((item) => (
@@ -116,9 +120,11 @@ export function BottomNav() {
             />
           ))}
         </nav>
+      </div>
+      <div className={cn(bar, "right-4")}>
         <ChatTab hidden={hidden} />
       </div>
-    </div>
+    </>
   );
 }
 
