@@ -22,6 +22,11 @@ export interface PaidPerksInput {
   rewards: OrderRewards | null;
   reviewPoints: number;
   owner: PaymentView["owner"];
+  /**
+   * Аль имэйлд — хүрдний мөрийн үг л ялгаатай. Бэлгийн картын худалдан
+   * авагчийн баримтад «нэмэгдлээ»; бараа болон вэб «нээгдлээ» хэвээр.
+   */
+  source?: "goods" | "gift_card";
 }
 
 export function paidOrderPerks(input: PaidPerksInput): {
@@ -34,7 +39,9 @@ export function paidOrderPerks(input: PaidPerksInput): {
 
   if (rewards.spins > 0) {
     items.push({
-      title: `Азын хүрд эргүүлэх ${rewards.spins} эрх нээгдлээ`,
+      title: `Азын хүрд эргүүлэх ${rewards.spins} эрх ${
+        input.source === "gift_card" ? "нэмэгдлээ" : "нээгдлээ"
+      }`,
       body: "Хүрдээ эргүүлээд бэлэг хожоорой.",
       link: { label: "Азын хүрд эргүүлэх", href: `${siteUrl}/lucky-wheel` },
     });
