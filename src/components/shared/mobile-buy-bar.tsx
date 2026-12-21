@@ -58,8 +58,8 @@ export function MobileBuyBar({
   return (
     <div
       className={cn(
-        "bottom-float pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden",
-        show ? "delay-150" : "translate-y-[140%]",
+        "bottom-float pointer-events-none fixed inset-x-4 z-40 flex justify-center transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none md:hidden",
+        show ? "delay-150" : "invisible translate-y-[140%]",
       )}
       inert={!show}
     >
