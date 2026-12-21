@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { codeSideColors, type CardSide } from "../layout";
-import { formatGiftAmount, GIFT_STATUS_LABEL } from "../lib";
+import { formatGiftAmount, GIFT_STATUS_LABEL, GIFT_STATUS_TONE } from "../lib";
 import type { MyGiftCard } from "../types";
 import { GiftCardFace, GiftCardMessageBackFace } from "./gift-card-face";
 import { CardViewToggle } from "./gift-card-sides";
@@ -41,20 +41,12 @@ async function copy(text: string, done: string) {
 /** Жагсаалтын жижиг товч — утсан дээр хурууны 44px. */
 const ACTION_TOUCH = "max-sm:h-11";
 
-const STATUS_TONE: Record<MyGiftCard["status"], string> = {
-  pending: "bg-secondary text-muted-foreground",
-  active: "bg-success/10 text-success",
-  redeemed: "bg-secondary text-muted-foreground",
-  expired: "bg-destructive/10 text-destructive",
-  void: "bg-secondary text-muted-foreground",
-};
-
 function StatusPill({ status }: { status: MyGiftCard["status"] }) {
   return (
     <span
       className={cn(
         "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium",
-        STATUS_TONE[status],
+        GIFT_STATUS_TONE[status],
       )}
     >
       {GIFT_STATUS_LABEL[status]}

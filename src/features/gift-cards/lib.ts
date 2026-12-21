@@ -30,6 +30,15 @@ export const GIFT_STATUS_LABEL: Record<GiftCardStatus, string> = {
   void: "Хүчингүй",
 };
 
+/** Төлвийн шошгоны өнгө — «Бэлгийн карт» ба «Миний захиалга» хоёуланд. */
+export const GIFT_STATUS_TONE: Record<GiftCardStatus, string> = {
+  pending: "bg-secondary text-muted-foreground",
+  active: "bg-success/10 text-success",
+  redeemed: "bg-secondary text-muted-foreground",
+  expired: "bg-destructive/10 text-destructive",
+  void: "bg-secondary text-muted-foreground",
+};
+
 /** ₮ → «100,000₮». Карт дээр мянганы таслалтай, зайгүй. */
 export function formatGiftAmount(amount: number): string {
   return money(amount);
