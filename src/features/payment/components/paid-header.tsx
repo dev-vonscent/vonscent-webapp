@@ -10,12 +10,16 @@ import { Check } from "lucide-react";
  * захиалгын/имэйлийн төлвийг шууд уншина. Зөвхөн төлбөр БОДИТООР
  * баталгаажсан success state дээр.
  *
+ * `data-no-header-title`: энэ гарчиг байх үед сайтын толгойн «Төлбөр»
+ * гарчиг нуугдана (давхардал, 2026-12-21). Хүлээгдэж буй төлөвт энэ
+ * бүрэлдэхүүн байхгүй тул «Төлбөр» хэвээр. Буцах, бусад товч хөндөгдөхгүй.
+ *
  * Check-ийн scale-in л үлдэнэ — хуудасны fade-up-ыг `(shop)/template.tsx`
  * өгдөг, `reducedMotion="user"`-ыг түүний `MotionConfig`-оос авна.
  */
 export function PaidHeader({ subline }: { subline: React.ReactNode }) {
   return (
-    <div className="mb-2 flex items-start gap-3 md:mb-3">
+    <div data-no-header-title className="mb-2 flex items-start gap-3 md:mb-3">
       <motion.span
         initial={{ scale: 0.85, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

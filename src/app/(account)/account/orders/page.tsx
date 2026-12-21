@@ -33,7 +33,10 @@ import { GIFT_STATUS_LABEL, GIFT_STATUS_TONE } from "@/features/gift-cards/lib";
 import type { OrderRow } from "@/db/types";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AccountPageHeader } from "@/features/account/components/account-page-header";
-import { OrderTabs } from "@/features/account/components/order-tabs";
+import {
+  OrderTabs,
+  OrderTotalCount,
+} from "@/features/account/components/order-tabs";
 import { SavedCheckouts } from "@/features/checkout/components/saved-checkouts";
 import { reviewPointsOf } from "@/lib/loyalty";
 import { settleExpiredOrders } from "@/features/account/settle-expired";
@@ -379,7 +382,10 @@ export default async function OrdersPage({
         className="hidden md:flex"
         aside={
           <span className="text-muted-foreground hidden text-sm md:inline">
-            {orders.length + savedCount} захиалга
+            <OrderTotalCount
+              orders={orders.length}
+              savedFallback={savedCount}
+            />
           </span>
         }
       />

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { orderIdForToken } from "@/features/payment/api";
+import { isOrderSavedForLater, orderIdForToken } from "@/features/payment/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAndMarkOrderPaid } from "@/lib/payments/confirm-order";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -54,6 +54,16 @@ export async function GET(req: Request) {
   if (!order) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (order.paid) {
     return NextResponse.json({ paid: true, deliverOn: order.deliverOn });
+  }
+  // Цуцлагдсан бол QPay-ээс асуух юм алга. Хуучин төлбөрийн хуудас (Safari
+  // back-swipe, router cache) хадгалсан захиалгыг «төлбөр хүлээж байна» гэж
+  // харуулахгүйн тулд хадгалагдсан эсэхийг хамт буцаана.
+  if (order.cancelled) {
+    return NextResponse.json({
+      paid: false,
+      cancelled: true,
+      saved: await isOrderSavedForLater(order.id),
+    });
   }
 
   if (parsed.data.verify === "1") {

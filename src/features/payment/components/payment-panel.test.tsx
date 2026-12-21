@@ -97,6 +97,7 @@ function view(over: Partial<PaymentView> = {}): PaymentView {
       paymentMethod: "qpay",
       paid: false,
       cancelled: false,
+      savedForLater: false,
       canSaveForLater: true,
       expiresAt: null,
       owner: null,
@@ -136,6 +137,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  // Хадгалсан тэмдэг (`markAbandoned`) дараагийн тестэд нэвтрэхгүй.
+  sessionStorage.clear();
 });
 
 describe("pending payment", () => {
@@ -749,5 +752,201 @@ describe("PaymentPanel — leaving an unpaid order (0124)", () => {
 
     expect(await screen.findByText("Төлбөр баталгаажлаа")).toBeTruthy();
     expect(routerPush).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * «Дараа захиалахаар хадгалах» → «Миний захиалга» → Safari back-swipe
+ * (2026-12-21, бодит iPhone). Router cache нь хуудсыг хуучин `view`-тэй
+ * (төлбөр хүлээж буй) дахин mount хийдэг байсан: таймер, апп, QR, mock товч
+ * гарч, дахин хадгалахад «төлбөрөө төлнө үү» гэж худал хэлдэг байв.
+ */
+describe("PaymentPanel — back to a page whose order was already saved", () => {
+  const STALE_KEY = "vonscent-abandoned-tok";
+
+  function stubFetch(
+    handler: (url: string, init?: RequestInit) => [unknown, number],
+  ) {
+    const fn = vi.fn(async (url: string, init?: RequestInit) => {
+      const [body, status] = handler(url, init);
+      return new Response(JSON.stringify(body), { status });
+    });
+    vi.stubGlobal("fetch", fn);
+    return fn;
+  }
+
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+    routerPush.mockReset();
+  });
+
+  it("marks the tab when the save succeeds", async () => {
+    stubFetch(() => [{ ok: true }, 200]);
+    render(<PaymentPanel view={view()} token="tok" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Дараа захиалахаар хадгалах" }),
+    );
+    expect(sessionStorage.getItem(STALE_KEY)).toBe("1");
+  });
+
+  it("re-reads the order before showing any payment action, then points to the saved tab", async () => {
+    sessionStorage.setItem(STALE_KEY, "1");
+    const fetchMock = stubFetch(() => [
+      { paid: false, cancelled: true, saved: true },
+      200,
+    ]);
+    render(
+      <PaymentPanel
+        view={view({
+          mock: true,
+          expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        })}
+        token="tok"
+      />,
+    );
+    // Шалгаж байх зуур QR, mock, хадгалах товч харагдахгүй.
+    expect(screen.queryByAltText("QPay QR код")).toBeNull();
+    expect(screen.queryByRole("button", { name: /mock/ })).toBeNull();
+
+    expect(
+      await screen.findByText("Дараа захиалахаар хадгалсан байна"),
+    ).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith("/api/payments/status?token=tok");
+    expect(
+      screen
+        .getByRole("link", { name: "Хадгалсан захиалгаа харах" })
+        .getAttribute("href"),
+    ).toBe("/account/orders?tab=saved");
+    expect(screen.queryByAltText("QPay QR код")).toBeNull();
+    expect(screen.queryByRole("button", { name: /mock/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Дараа захиалахаар хадгалах" }),
+    ).toBeNull();
+    expect(screen.queryByText(/төлбөрөө төлнө үү/)).toBeNull();
+    expect(screen.queryByText(/үлдсэн$/)).toBeNull();
+  });
+
+  it("does not claim «saved» when the saved entry is gone", async () => {
+    sessionStorage.setItem(STALE_KEY, "1");
+    stubFetch(() => [{ paid: false, cancelled: true, saved: false }, 200]);
+    render(<PaymentPanel view={view()} token="tok" />);
+    expect(await screen.findByText("Захиалга цуцлагдсан")).toBeTruthy();
+    expect(screen.queryByText(/хадгалсан байна/)).toBeNull();
+  });
+
+  it("falls back to the normal page when the order is in fact still pending", async () => {
+    sessionStorage.setItem(STALE_KEY, "1");
+    stubFetch(() => [{ paid: false }, 200]);
+    render(<PaymentPanel view={view()} token="tok" />);
+    expect(
+      await screen.findByRole("button", { name: "Дараа захиалахаар хадгалах" }),
+    ).toBeTruthy();
+  });
+
+  it("does not check on mount for a page nobody left (normal flow)", () => {
+    const fetchMock = stubFetch(() => [{ paid: false }, 200]);
+    render(<PaymentPanel view={view({ mock: true })} token="tok" />);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: /Төлбөр баталгаажуулах \(mock\)/ }),
+    ).toBeTruthy();
+  });
+
+  it("server-rendered reload of a saved order shows the saved state", () => {
+    render(
+      <PaymentPanel
+        view={view({ cancelled: true, savedForLater: true, invoice: null })}
+        token="tok"
+      />,
+    );
+    expect(screen.getByText("Дараа захиалахаар хадгалсан байна")).toBeTruthy();
+  });
+
+  it("a second save on a stale page creates nothing and shows the saved state", async () => {
+    const fetchMock = stubFetch((url) =>
+      url === "/api/payments/abandon"
+        ? [{ error: "NOT_PENDING", cancelled: true, saved: true }, 409]
+        : [{ paid: false }, 200],
+    );
+    render(<PaymentPanel view={view()} token="tok" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Дараа захиалахаар хадгалах" }),
+    );
+    expect(
+      await screen.findByText("Дараа захиалахаар хадгалсан байна"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/хадгалах боломжгүй/)).toBeNull();
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(
+      fetchMock.mock.calls.filter(([u]) => u === "/api/payments/abandon"),
+    ).toHaveLength(1);
+  });
+
+  it("mock confirm on a saved order resolves to the saved state, not «Симуляц бүтсэнгүй»", async () => {
+    stubFetch((url) =>
+      url === "/api/payments/qpay/mock/confirm"
+        ? [{ error: "ORDER_CANCELLED" }, 409]
+        : [{ paid: false, cancelled: true, saved: true }, 200],
+    );
+    render(<PaymentPanel view={view({ mock: true })} token="tok" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Төлбөр баталгаажуулах \(mock\)/ }),
+    );
+    expect(
+      await screen.findByText("Дараа захиалахаар хадгалсан байна"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Симуляц бүтсэнгүй.")).toBeNull();
+  });
+
+  it("re-reads on a bfcache restore (pageshow.persisted)", async () => {
+    const fetchMock = stubFetch(() => [
+      { paid: false, cancelled: true, saved: true },
+      200,
+    ]);
+    render(<PaymentPanel view={view()} token="tok" />);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const ev = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(ev, "persisted", { value: true });
+    window.dispatchEvent(ev);
+    expect(
+      await screen.findByText("Дараа захиалахаар хадгалсан байна"),
+    ).toBeTruthy();
+  });
+});
+
+describe("PaymentPanel — paid header vs the site header title", () => {
+  it("only the confirmed state asks the site header to drop «Төлбөр»", () => {
+    const { container, unmount } = render(
+      <PaymentPanel view={view()} token="tok" />,
+    );
+    expect(container.querySelector("[data-no-header-title]")).toBeNull();
+    unmount();
+
+    const goods = render(
+      <PaymentPanel view={view({ paid: true })} token="tok" />,
+    );
+    expect(
+      goods.container.querySelector("[data-no-header-title]"),
+    ).toBeTruthy();
+  });
+
+  it("uses the V point coin, not a generic icon, for granted points", () => {
+    render(
+      <PaymentPanel
+        view={view({
+          paid: true,
+          rewards: { points: 500, spins: 0, coupon: null },
+        })}
+        token="tok"
+      />,
+    );
+    const panel = screen.getByRole("region", {
+      name: "Танд нээгдсэн урамшуулал",
+    });
+    const svg = panel.querySelector("svg");
+    expect(svg?.getAttribute("viewBox")).toBe("0 0 32 32");
+    expect(svg?.getAttribute("class")).toContain("text-gold");
+    expect(panel.querySelector(".lucide-coins")).toBeNull();
   });
 });
