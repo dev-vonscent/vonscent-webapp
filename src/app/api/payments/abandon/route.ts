@@ -47,13 +47,22 @@ export async function POST(req: Request) {
 
   const { data } = await admin
     .from("orders")
-    .select("user_id, checkout_snapshot")
+    .select("user_id, checkout_snapshot, order_type")
     .eq("id", ref.id)
     .maybeSingle();
   const row = data as {
     user_id: string | null;
     checkout_snapshot: unknown;
+    order_type?: string;
   } | null;
+  // Бэлгийн картын захиалгыг хэрэглэгч устгаж (цуцалж) чадахгүй (клиент,
+  // 2026-12-21) — зөвхөн «Дараа захиалах», эсвэл 35 минутын дараа өөрөө.
+  if (!saveForLater && row?.order_type === "gift_card") {
+    return NextResponse.json(
+      { error: "GIFT_CARD_NOT_CANCELLABLE" },
+      { status: 409 },
+    );
+  }
   const ownerId = row?.user_id ?? null;
   // Хадгалах хуулбаргүй бол цуцлахгүй — эс бөгөөс «Дараа захиалах» дарсан
   // хүний захиалга ор мөргүй алга болно.

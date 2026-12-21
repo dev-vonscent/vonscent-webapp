@@ -29,7 +29,13 @@ export function formatSendAt(iso: string): string {
 export function recipientEmail(
   card: Pick<
     GiftCardRow,
-    "token" | "amount" | "from_name" | "recipient_name" | "message" | "code" | "expires_at"
+    | "token"
+    | "amount"
+    | "from_name"
+    | "recipient_name"
+    | "message"
+    | "code"
+    | "expires_at"
   >,
   siteUrl: string,
 ): { subject: string; doc: EmailDoc } {
@@ -48,7 +54,10 @@ export function recipientEmail(
         href: link,
         // Мэндчилгээний ар тал (код, QR-гүй — код доор тусдаа HTML-ээр).
         secondary: {
-          src: emailAssetUrl(siteUrl, `/api/gift-cards/${card.token}/image?side=back`),
+          src: emailAssetUrl(
+            siteUrl,
+            `/api/gift-cards/${card.token}/image?side=back`,
+          ),
           alt: `${card.from_name}-ийн мэндчилгээ: ${card.message || "бэлгийн карт"}`,
         },
       },
@@ -76,7 +85,6 @@ export function recipientEmail(
     },
   };
 }
-
 
 export type GiftReminderKind = "unused" | "expiry_30" | "expiry_7";
 
@@ -111,7 +119,9 @@ export function reminderEmail(
           ? `${amount}-ийн бэлгийн карт таныг хүлээж байна`
           : `${until ?? ""} хүртэл оноо болгоорой`,
       heading:
-        kind === "unused" ? "Таны бэлэг хүлээж байна" : "Бэлгийн картын хугацаа дуусах гэж байна",
+        kind === "unused"
+          ? "Таны бэлэг хүлээж байна"
+          : "Бэлгийн картын хугацаа дуусах гэж байна",
       paragraphs: [lead],
       cta: { label: "Бэлгээ авах", href: link },
       code: { label: "Эсвэл кодоо гараар оруулна", value: card.code },
@@ -163,7 +173,10 @@ export type BuyerExpiryKind = "expiry_30" | "expiry_7";
  * худалдан авагч л кодоо дамжуулж чадна.
  */
 export function buyerExpiryEmail(
-  card: Pick<GiftCardRow, "token" | "amount" | "recipient_name" | "code" | "expires_at">,
+  card: Pick<
+    GiftCardRow,
+    "token" | "amount" | "recipient_name" | "code" | "expires_at"
+  >,
   kind: BuyerExpiryKind,
   siteUrl: string,
 ): { subject: string; doc: EmailDoc } {

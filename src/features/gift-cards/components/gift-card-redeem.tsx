@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -71,33 +72,7 @@ export function GiftCardRedeemAction({
   const [points, setPoints] = React.useState<number | null>(null);
   const next = encodeURIComponent(`/gift/${token}`);
 
-  if (points !== null) {
-    return (
-      <div className="bg-secondary rounded-2xl p-6 text-center">
-        <CheckCircle2
-          className="text-success mx-auto size-10"
-          aria-hidden="true"
-        />
-        <p className="mt-3 text-lg font-semibold">
-          Таны дансанд {points.toLocaleString("mn-MN")} V point орлоо
-        </p>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Үнэртэн сонгоод төлбөр төлөхдөө «V point ашиглах»-ыг сонгоорой.
-        </p>
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button
-            asChild
-            className="bg-cta text-cta-foreground hover:bg-cta/90"
-          >
-            <Link href="/catalog">Үнэртэн сонгох</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/quiz">Надад тохирох үнэрийг олох</Link>
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (points !== null) return <GiftCardRedeemed points={points} />;
 
   if (!loggedIn) {
     return (
@@ -260,5 +235,43 @@ export function GiftCardCodeForm() {
       </div>
       <FieldError id="gift-code" message={error} />
     </form>
+  );
+}
+
+/**
+ * Оноо болсны дараах дэлгэц — redeem-ийн шууд хариу ба `router.refresh()`-ийн
+ * дараах серверийн render (`/gift/[token]`, хүлээн авагч өөрөө) хоёулаа энийг
+ * зурна, тиймээс refresh хийхэд агуулга солигдохгүй. Үндсэн алхам —
+ * «Үнэртэн сонгох», данс хоёрдогч (2026-12-21).
+ */
+export function GiftCardRedeemed({
+  points,
+  redeemedAt,
+}: {
+  points: number;
+  redeemedAt?: string | null;
+}) {
+  return (
+    <div className="bg-secondary rounded-2xl p-6 text-center">
+      <CheckCircle2
+        className="text-success mx-auto size-10"
+        aria-hidden="true"
+      />
+      <p className="mt-3 text-lg font-semibold">
+        Таны дансанд {points.toLocaleString("mn-MN")} V point орлоо
+      </p>
+      <p className="text-muted-foreground mt-1 text-sm">
+        {redeemedAt ? `${formatDate(redeemedAt)}-нд хүлээн авсан. ` : ""}
+        Үнэртэн сонгоод төлбөр төлөхдөө «V point ашиглах»-ыг сонгоорой.
+      </p>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <Button asChild className="bg-cta text-cta-foreground hover:bg-cta/90">
+          <Link href="/catalog">Үнэртэн сонгох</Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href="/account/loyalty">V point-ийн дансаа харах</Link>
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,4 @@
 import QRCode from "qrcode";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { env } from "@/lib/env";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
 import { giftUrl } from "@/features/gift-cards/lib";
@@ -12,9 +11,7 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
-  if (!(await isFeatureEnabled("gift_cards"))) {
-    return new Response("Not found", { status: 404 });
-  }
+  // Тугаас үл хамаарна (0237) — төлсөн картын token л хариу өгнө.
   const { token } = await params;
   const card = await getGiftCardByToken(token, null);
   if (!card || card.status === "void") {

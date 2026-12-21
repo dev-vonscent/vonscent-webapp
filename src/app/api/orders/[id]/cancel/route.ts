@@ -40,15 +40,33 @@ export async function POST(
   // RLS lets the owner read their own order; confirm ownership + status.
   const { data } = await supabase
     .from("orders")
-    .select("id, user_id, status, payment_status, created_at, deliver_on")
+    .select(
+      "id, user_id, status, payment_status, created_at, deliver_on, order_type",
+    )
     .eq("id", id)
     .maybeSingle();
-  const order = data as Pick<
-    OrderRow,
-    "id" | "user_id" | "status" | "payment_status" | "created_at" | "deliver_on"
-  > | null;
+  const order = data as
+    | (Pick<
+        OrderRow,
+        | "id"
+        | "user_id"
+        | "status"
+        | "payment_status"
+        | "created_at"
+        | "deliver_on"
+      > & { order_type: string })
+    | null;
   if (!order || order.user_id !== user.id) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+  // Бэлгийн картын захиалгыг хэрэглэгч өөрөө цуцлахгүй (клиент,
+  // 2026-12-21): төлөөгүй бол 35 минутын дараа «Дараа захиалах» руу өөрөө
+  // шилжинэ, төлсөн бол буцаалтгүй (0179 guard).
+  if (order.order_type === "gift_card") {
+    return NextResponse.json(
+      { error: "GIFT_CARD_NOT_CANCELLABLE" },
+      { status: 409 },
+    );
   }
   if (order.status !== "pending" && order.status !== "confirmed") {
     return NextResponse.json({ error: "NOT_CANCELLABLE" }, { status: 409 });

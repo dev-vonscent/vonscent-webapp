@@ -27,9 +27,18 @@ describe("designImageSizeError", () => {
 
 describe("designImageTargetSize", () => {
   it("2400 өргөнд хашиж, яг 1200:756 болгоно", () => {
-    expect(designImageTargetSize(4800, 3024)).toEqual({ width: 2400, height: 1512 });
-    expect(designImageTargetSize(1536, 1024)).toEqual({ width: 1536, height: 968 });
-    expect(designImageTargetSize(1300, 819)).toEqual({ width: 1300, height: 819 });
+    expect(designImageTargetSize(4800, 3024)).toEqual({
+      width: 2400,
+      height: 1512,
+    });
+    expect(designImageTargetSize(1536, 1024)).toEqual({
+      width: 1536,
+      height: 968,
+    });
+    expect(designImageTargetSize(1300, 819)).toEqual({
+      width: 1300,
+      height: 819,
+    });
   });
 });
 
@@ -44,23 +53,85 @@ describe("storage path", () => {
     );
   });
   it("нүүр: тухайн загварын front-, эсвэл хуучин хэлбэр", () => {
-    expect(isDesignImagePath("birthday", "front", `gift-card-designs/birthday/front-${H}.jpg`)).toBe(true);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "front",
+        `gift-card-designs/birthday/front-${H}.jpg`,
+      ),
+    ).toBe(true);
     // #396-ийн угтваргүй, хуучин ерөнхий upload.
-    expect(isDesignImagePath("birthday", "front", `gift-card-designs/birthday/${H}.jpg`)).toBe(true);
-    expect(isDesignImagePath("birthday", "front", "gift-cards/3e8f-uuid.webp")).toBe(true);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "front",
+        `gift-card-designs/birthday/${H}.jpg`,
+      ),
+    ).toBe(true);
+    expect(
+      isDesignImagePath("birthday", "front", "gift-cards/3e8f-uuid.webp"),
+    ).toBe(true);
     // Нөгөө тал, өөр загвар, өөр хавтас.
-    expect(isDesignImagePath("birthday", "front", `gift-card-designs/birthday/back-${H}.jpg`)).toBe(false);
-    expect(isDesignImagePath("birthday", "front", `gift-card-designs/love/front-${H}.jpg`)).toBe(false);
-    expect(isDesignImagePath("birthday", "front", "products/x/y.webp")).toBe(false);
-    expect(isDesignImagePath("birthday", "front", "banners/hero.webp")).toBe(false);
-    expect(isDesignImagePath("birthday", "front", `gift-card-designs/birthday/../love/front-${H}.jpg`)).toBe(false);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "front",
+        `gift-card-designs/birthday/back-${H}.jpg`,
+      ),
+    ).toBe(false);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "front",
+        `gift-card-designs/love/front-${H}.jpg`,
+      ),
+    ).toBe(false);
+    expect(isDesignImagePath("birthday", "front", "products/x/y.webp")).toBe(
+      false,
+    );
+    expect(isDesignImagePath("birthday", "front", "banners/hero.webp")).toBe(
+      false,
+    );
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "front",
+        `gift-card-designs/birthday/../love/front-${H}.jpg`,
+      ),
+    ).toBe(false);
   });
   it("ар: зөвхөн тухайн загварын back-", () => {
-    expect(isDesignImagePath("birthday", "back", `gift-card-designs/birthday/back-${H}.jpg`)).toBe(true);
-    expect(isDesignImagePath("birthday", "back", `gift-card-designs/birthday/front-${H}.jpg`)).toBe(false);
-    expect(isDesignImagePath("birthday", "back", `gift-card-designs/birthday/${H}.jpg`)).toBe(false);
-    expect(isDesignImagePath("birthday", "back", "gift-cards/3e8f-uuid.webp")).toBe(false);
-    expect(isDesignImagePath("birthday", "back", `gift-card-designs/love/back-${H}.jpg`)).toBe(false);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "back",
+        `gift-card-designs/birthday/back-${H}.jpg`,
+      ),
+    ).toBe(true);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "back",
+        `gift-card-designs/birthday/front-${H}.jpg`,
+      ),
+    ).toBe(false);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "back",
+        `gift-card-designs/birthday/${H}.jpg`,
+      ),
+    ).toBe(false);
+    expect(
+      isDesignImagePath("birthday", "back", "gift-cards/3e8f-uuid.webp"),
+    ).toBe(false);
+    expect(
+      isDesignImagePath(
+        "birthday",
+        "back",
+        `gift-card-designs/love/back-${H}.jpg`,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -75,9 +146,16 @@ describe("processDesignImage", () => {
     const out = await processDesignImage(await png(3000, 1890));
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect([out.width, out.height]).toEqual([DESIGN_IMAGE.width, DESIGN_IMAGE.height]);
+    expect([out.width, out.height]).toEqual([
+      DESIGN_IMAGE.width,
+      DESIGN_IMAGE.height,
+    ]);
     const meta = await sharp(out.data).metadata();
-    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 2400, 1512]);
+    expect([meta.format, meta.width, meta.height]).toEqual([
+      "jpeg",
+      2400,
+      1512,
+    ]);
     expect(out.version).toMatch(/^[0-9a-f]{16}$/u);
   });
   it("буруу харьцаа, зураг биш файлыг татгалзана", async () => {

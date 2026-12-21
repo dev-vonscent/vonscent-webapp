@@ -138,7 +138,9 @@ export function GiftCardMessageBackFace({
         text={text}
         u={u}
         background={
-          design.backImageUrl ? <CardBackground src={design.backImageUrl} /> : null
+          design.backImageUrl ? (
+            <CardBackground src={design.backImageUrl} />
+          ) : null
         }
         messageFontFamily={GIFT_MESSAGE_FONT_FAMILY}
         logo={<BrandMark height={BACK_LAYOUT.logo.height} />}

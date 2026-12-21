@@ -5,14 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import {
-  Check,
-  ChevronDown,
-  Clock,
-  QrCode,
-  RefreshCw,
-  XCircle,
-} from "lucide-react";
+import { ChevronDown, Clock, QrCode, RefreshCw, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -38,8 +31,10 @@ import { TIER_COLOR, tierForSpend, tierProgress } from "@/features/tiers/lib";
 import { TierGem } from "@/features/tiers/components/tier-gem";
 import { requestAbandon } from "../abandon";
 import type { PaymentView } from "../types";
-import { formatSendAt as formatGiftSendAt } from "@/features/gift-cards/email-docs";
 import { BankApps } from "./bank-apps";
+import { RewardsPanel } from "./rewards-panel";
+import { PaidHeader } from "./paid-header";
+import { GiftSendStatusCard } from "./gift-send-status";
 import { CopyRow } from "./copy-row";
 
 /**
@@ -286,6 +281,23 @@ export function PaymentPanel({
     } catch {
       // storage blocked — fire anyway; a duplicate event beats none
     }
+    // Бэлгийн карт — бараа биш: нэг «gift_card» зүйл, CAPI-тэй ижил.
+    if (view.giftCard) {
+      trackPurchase(
+        view.orderNo,
+        [
+          {
+            id: "gift_card",
+            name: "Бэлгийн карт",
+            price: view.total,
+            quantity: 1,
+          },
+        ],
+        view.total,
+        { giftCard: true },
+      );
+      return;
+    }
     // Бэлгийн дээж (0₮) худалдан авалт биш. Устсан барааны мөр id-гүй.
     trackPurchase(
       view.orderNo,
@@ -304,7 +316,7 @@ export function PaymentPanel({
       ),
       view.total,
     );
-  }, [paid, view.orderNo, view.total, view.lines]);
+  }, [paid, view.orderNo, view.total, view.lines, view.giftCard]);
 
   /**
    * Invoice үүсээгүй үед сэргээх зам. Серверийг дахин ажиллуулна —
@@ -1054,142 +1066,73 @@ function PaidState({
   token: string;
 }) {
   const owner = view.owner;
-  const spins = owner?.spins ?? 0;
-  const spinsEarned = owner?.spinsEarned ?? 0;
   const tier = owner?.tier ?? null;
-  const tierLabel = tier ? tierForSpend(tier.before + tier.added).label : null;
+  const spinsEarned = view.rewards?.spins ?? 0;
   const orderHref = owner
     ? `/account/orders/${owner.orderId}`
     : `/order/${token}`;
-  // Хуудасны орох fade-up-ыг `(shop)/template.tsx` өгдөг тул энд давтахгүй —
-  // тэмдэг дээрх scale-in л үлдэнэ: төлбөр батлагдсан мөч бол энэ урсгалын
-  // цорын ганц баярлах цэг, энэ нь чимэг биш хариу. `reducedMotion="user"`-ыг
-  // мөн template-ийн `MotionConfig`-оос контекстээр авна.
+  const day = deliverOn ?? earliestDeliveryDay();
   return (
-    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
-      <motion.span
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.35, delay: 0.05, ease: "easeOut" }}
-        className="bg-success/12 text-success mx-auto flex size-12 items-center justify-center rounded-full md:size-16"
-      >
-        <Check className="size-6 md:size-8" strokeWidth={2.5} />
-      </motion.span>
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 md:pt-10 md:pb-16">
+      <PaidHeader
+        subline={
+          <>
+            <span className="text-foreground font-mono font-medium">
+              {view.orderNo}
+            </span>
+            {" · "}Хүргэлт: {monthDay(day)}
+          </>
+        }
+      />
 
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-balance md:mt-6 md:text-3xl">
-        Төлбөр амжилттай төлөгдлөө
-      </h1>
-      <p className="text-muted-foreground mt-2">
-        <span className="text-foreground font-mono font-medium">
-          {view.orderNo}
-        </span>{" "}
-        дугаартай захиалга баталгаажлаа
-      </p>
+      {/* Толгойн доор — бодитоор авсан урамшуулал (2026-12-21). */}
+      <RewardsPanel rewards={view.rewards} />
 
-      <div className="bg-card mt-6 rounded-2xl p-4 text-left md:mt-8 md:p-5">
-        <p className="text-sm">
-          Хүргэгдэх өдөр:{" "}
-          <strong>
-            {formatDayLabel(
-              deliverOn ?? earliestDeliveryDay(),
-            ).toLocaleLowerCase("mn")}
-          </strong>
-        </p>
-        <p className="text-muted-foreground mt-2 text-xs">
-          Захиалгын төлвөө{" "}
+      {tier && <TierProgressBar before={tier.before} added={tier.added} />}
+
+      {/* Сэтгэгдлийн урамшуулал (0117) — зөвхөн бүртгэлтэй хэрэглэгчид:
+          зочин сэтгэгдэл бичиж чадахгүй тул `reviewPoints` нь 0 ирнэ.
+          «Сэтгэгдэл бичих» товчны шууд дээр. */}
+      {view.reviewPoints > 0 && (
+        <p className="text-muted-foreground mt-4 text-xs">
+          Захиалсан үнэртнийхээ талаар бодит сэтгэгдэл, мэдрэмжээ хуваалцаад тус
+          бүрээс{" "}
+          <strong className="text-foreground font-medium tabular-nums">
+            +{view.reviewPoints.toLocaleString("mn-MN")} V point
+          </strong>{" "}
+          цуглуулаарай. Сэтгэгдлээ{" "}
           <Link
-            href={orderHref}
-            className="text-foreground underline underline-offset-2"
+            href={owner ? orderHref : "/account/orders"}
+            className="text-foreground font-medium underline underline-offset-2"
           >
             «Миний захиалга»
           </Link>{" "}
-          хэсгээс харна уу.
+          хэсэгт бичнэ үү.
         </p>
-
-        {/* Оноо ба хүрдний эрх тус тусдаа мөр (2026-12-11): нэг өгүүлбэрт
-            нийлэхээр урт болж, оноо 0 үед хүрдний эрх ч хамт нуугддаг байв.
-            Имэйлийн «Танд нээгдсэн боломжууд»-тай ижил дараалал. */}
-        {view.pointsEarned > 0 && (
-          <>
-            <div className="gold-rule mt-3" />
-            <p className="text-muted-foreground mt-3 text-xs">
-              {tierLabel ? `${tierLabel} түвшний хэрэглэгч та` : "Та"} энэ
-              захиалгаас{" "}
-              <strong className="text-foreground font-medium tabular-nums">
-                +{view.pointsEarned.toLocaleString("mn-MN")} V point
-              </strong>{" "}
-              цуглууллаа.
-            </p>
-          </>
-        )}
-
-        {/* «Нэмэгдлээ» нь ЭНЭ захиалга эрх авчирсан үед л — 35,000₮-ийн
-            захиалга эрх өгдөггүй (клиент, 2026-12-10). Өмнөх эрх үлдсэн бол
-            зүгээр «байна» гэнэ. */}
-        {spins > 0 && (
-          <>
-            <div className="gold-rule mt-3" />
-            <p className="text-muted-foreground mt-3 text-xs">
-              {spinsEarned > 0 ? "Энэ захиалгаар танд " : "Танд "}
-              <Link
-                href="/lucky-wheel"
-                className="text-foreground font-medium underline underline-offset-2"
-              >
-                азын хүрд
-              </Link>{" "}
-              эргүүлэх{" "}
-              <strong className="text-foreground font-medium tabular-nums">
-                {spinsEarned > 0 ? spinsEarned : spins}
-              </strong>{" "}
-              {spinsEarned > 0 ? "эрх нэмэгдлээ." : "эрх байна."}
-            </p>
-          </>
-        )}
-
-        {/* Сэтгэгдлийн урамшуулал (0117) — зөвхөн бүртгэлтэй хэрэглэгчид:
-            зочин сэтгэгдэл бичиж чадахгүй тул `reviewPoints` нь 0 ирнэ. */}
-        {view.reviewPoints > 0 && (
-          <>
-            <div className="gold-rule mt-3" />
-            <p className="text-muted-foreground mt-3 text-xs">
-              Захиалсан үнэртнийхээ талаар бодит сэтгэгдэл, мэдрэмжээ хуваалцаад
-              тус бүрээс{" "}
-              <strong className="text-foreground font-medium tabular-nums">
-                +{view.reviewPoints.toLocaleString("mn-MN")} V point
-              </strong>{" "}
-              цуглуулаарай. Сэтгэгдлээ{" "}
-              <Link
-                href={owner ? orderHref : "/account/orders"}
-                className="text-foreground font-medium underline underline-offset-2"
-              >
-                «Миний захиалга»
-              </Link>{" "}
-              хэсэгт бичнэ үү.
-            </p>
-          </>
-        )}
-      </div>
-
-      {tier && <TierProgressBar before={tier.before} added={tier.added} />}
+      )}
 
       {/* Утсан дээр ч хажуу хажуудаа — эс бөгөөс хоёр дахь товч эхний
           дэлгэцээс доош, доод навигацийн ард орж байв. */}
       <div className="mt-4 grid grid-cols-2 gap-3 md:mt-6">
-        {spins > 0 ? (
-          <Button asChild variant="secondary" className="flex-1">
-            <Link href="/lucky-wheel">Азын хүрд эргүүлэх</Link>
-          </Button>
-        ) : (
-          <Button asChild variant="secondary" className="flex-1">
-            <Link href={orderHref}>Захиалгаа харах</Link>
-          </Button>
-        )}
+        <Button asChild variant="secondary" className="flex-1">
+          <Link href={orderHref}>Захиалгаа харах</Link>
+        </Button>
+        {/* Хүрдний эрх авсан бол үндсэн товч нь урамшууллын хэсэгт («Азын
+            хүрд эргүүлэх») — энд хоёр дахь үндсэн товч гаргахгүй. */}
         {owner && view.reviewPoints > 0 ? (
-          <Button asChild className="flex-1">
+          <Button
+            asChild
+            variant={spinsEarned > 0 ? "secondary" : "default"}
+            className="flex-1"
+          >
             <Link href={`${orderHref}#review`}>Сэтгэгдэл бичих</Link>
           </Button>
         ) : (
-          <Button asChild className="flex-1">
+          <Button
+            asChild
+            variant={spinsEarned > 0 ? "secondary" : "default"}
+            className="flex-1"
+          >
             <Link href="/catalog">Дэлгүүр үзэх</Link>
           </Button>
         )}
@@ -1308,64 +1251,36 @@ function GiftCardPaidState({
   giftCard: NonNullable<PaymentView["giftCard"]>;
 }) {
   return (
-    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
-      <motion.span
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.35, delay: 0.05, ease: "easeOut" }}
-        className="bg-success/12 text-success mx-auto flex size-16 items-center justify-center rounded-full"
-      >
-        <Check className="size-8" strokeWidth={2.5} />
-      </motion.span>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">
-        Бэлгийн карт бэлэн боллоо
-      </h1>
-      <p className="text-muted-foreground mt-2">
-        Хүлээн авагч:{" "}
-        <span className="text-foreground font-medium">
-          {giftCard.recipientName}
-        </span>{" "}
-        · {formatPrice(view.total)}
-      </p>
-      <div className="bg-card mt-8 rounded-2xl p-5 text-left">
-        <p className="text-sm">
-          {giftCard.recipientEmail ? (
-            <>
-              Код, заавар{" "}
-              <strong className="font-medium">{giftCard.recipientEmail}</strong>{" "}
-              хаяг руу{" "}
-              {giftCard.sentAt
-                ? "илгээлээ."
-                : giftCard.sendAt && new Date(giftCard.sendAt) > new Date()
-                  ? `${formatGiftSendAt(giftCard.sendAt)}-д илгээгдэнэ.`
-                  : "удахгүй илгээгдэнэ."}
-            </>
-          ) : (
-            "Картаа «Бэлгийн карт» хэсгээс холбоосоор хуваалцах эсвэл кодыг нь өгөөрэй."
-          )}
-        </p>
-        {view.pointsEarned > 0 && (
-          <>
-            <div className="gold-rule mt-3" />
-            <p className="text-muted-foreground mt-3 text-xs">
-              <strong className="text-foreground font-medium tabular-nums">
-                +{view.pointsEarned.toLocaleString("mn-MN")} V point
-              </strong>{" "}
-              дансанд орлоо — дараагийн захиалгадаа шууд ашиглах боломжтой.
-            </p>
-          </>
-        )}
-      </div>
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <Button asChild className="flex-1">
-          <Link href="/account/gift-cards">Картаа харах</Link>
-        </Button>
-        <Button asChild variant="secondary" className="flex-1">
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 md:pt-10 md:pb-16">
+      <PaidHeader subline={<>Бэлгийн карт · {formatPrice(view.total)}</>} />
+
+      {/* Далдалсан хаяг + илгээлтийн төлөв + «Картаа харах» нэг дор. */}
+      <GiftSendStatusCard giftCard={giftCard} />
+
+      {/* Худалдан авагчийн бодит урамшуулал (0212). */}
+      <RewardsPanel rewards={view.rewards} />
+
+      {/* Картын төлсөн дүн түвшний зарцуулалтад орно (0212) — бараатай ижил. */}
+      {view.owner?.tier && (
+        <TierProgressBar
+          before={view.owner.tier.before}
+          added={view.owner.tier.added}
+        />
+      )}
+
+      <div className="mt-4 md:mt-6">
+        <Button asChild variant="secondary" className="w-full">
           <Link href="/catalog">Дэлгүүр үзэх</Link>
         </Button>
       </div>
     </div>
   );
+}
+
+/** "2026-12-22" → «12 сарын 22». */
+function monthDay(day: string): string {
+  const [, m, d] = day.split("-");
+  return `${Number(m)} сарын ${Number(d)}`;
 }
 
 /**

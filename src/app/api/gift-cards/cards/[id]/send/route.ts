@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createClient } from "@/lib/supabase/server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { resendGiftCard } from "@/features/gift-cards/email";
 
 const bodySchema = z.object({
   email: z.string().trim().email("Имэйл хаяг буруу байна.").max(254),
+  /** Товлосон картын хаягийг л засах — илгээхгүй, товлосон өдөр хэвээр. */
+  keepSchedule: z.boolean().optional(),
 });
 
 const MESSAGES: Record<string, string> = {
@@ -20,15 +21,14 @@ const MESSAGES: Record<string, string> = {
 /**
  * POST /api/gift-cards/cards/<id>/send — худалдан авагч картаа имэйлээр
  * илгээх, дахин илгээх, буруу бичсэн хаягаа засах (gift-cards-plan §2.2).
- * Эрх: зөвхөн картын худалдан авагч, ашиглагдаагүй карт.
+ * Эрх: зөвхөн картын худалдан авагч, ашиглагдаагүй карт. Илгээлт нь яг
+ * одоо — cron хүлээхгүй. `gift_cards` тугийг шалгахгүй (0237): өмнө төлсөн
+ * картыг туг хаалттай үед ч илгээж болно.
  */
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!(await isFeatureEnabled("gift_cards"))) {
-    return NextResponse.json({ error: "FEATURE_DISABLED" }, { status: 404 });
-  }
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
@@ -59,6 +59,7 @@ export async function POST(
     email: parsed.data.email,
     buyerId: user.id,
     actor: user.id,
+    keepSchedule: parsed.data.keepSchedule ?? false,
   });
   if (!result.ok) {
     return NextResponse.json(

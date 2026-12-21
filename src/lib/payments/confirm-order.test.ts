@@ -18,12 +18,19 @@ const callRpc = vi.fn();
 vi.mock("@/lib/supabase/rpc", () => ({
   callRpc: (...a: unknown[]) => callRpc(...a),
 }));
+const notifyAdmin = vi.fn(async () => {});
 vi.mock("@/lib/notify/telegram", () => ({
-  notifyAdmin: async () => {},
+  notifyAdmin: (...a: unknown[]) => notifyAdmin(...(a as [])),
   tgEscape: (s: string) => s,
 }));
+const sendOrderCustomerEmail = vi.fn(async () => {});
 vi.mock("@/lib/notify/customer-email", () => ({
-  sendOrderCustomerEmail: async () => {},
+  sendOrderCustomerEmail: (...a: unknown[]) =>
+    sendOrderCustomerEmail(...(a as [])),
+}));
+const deliverGiftCardOrder = vi.fn(async () => {});
+vi.mock("@/features/gift-cards/email", () => ({
+  deliverGiftCardOrder: (...a: unknown[]) => deliverGiftCardOrder(...(a as [])),
 }));
 vi.mock("@/lib/meta/capi", () => ({ reportPurchase: async () => {} }));
 const checkPayment = vi.fn();
@@ -66,7 +73,11 @@ beforeEach(() => {
     payment_status: "unpaid",
     qpay_invoice_id: "inv-1",
     total: 50_000,
+    order_type: "goods",
   };
+  notifyAdmin.mockClear();
+  sendOrderCustomerEmail.mockClear();
+  deliverGiftCardOrder.mockClear();
   revalidatePath.mockReset();
   revalidateTag.mockReset();
   callRpc.mockReset().mockResolvedValue({ data: null, error: null });
@@ -113,6 +124,37 @@ describe("төлбөр батлагдахад leaderboard", () => {
       error: "COMMIT_FAILED",
     });
     expect(revalidateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("төлбөрийн дараах мэдэгдэл — бараа ба бэлгийн карт", () => {
+  it("бараа: админы Telegram + «төлбөр баталгаажлаа» имэйл, картын хүргэлтгүй", async () => {
+    expect(await markOrderPaid("o1", "mock")).toEqual({ ok: true });
+    expect(notifyAdmin).toHaveBeenCalledTimes(1);
+    expect(sendOrderCustomerEmail).toHaveBeenCalledWith("o1", "paid");
+    expect(deliverGiftCardOrder).not.toHaveBeenCalled();
+  });
+
+  it("бэлгийн карт: Telegram, барааны имэйлгүй — зөвхөн картын хүргэлт", async () => {
+    order = { ...order, order_type: "gift_card" };
+    expect(await markOrderPaid("o1", "mock")).toEqual({ ok: true });
+    expect(notifyAdmin).not.toHaveBeenCalled();
+    expect(sendOrderCustomerEmail).not.toHaveBeenCalled();
+    expect(deliverGiftCardOrder).toHaveBeenCalledWith("o1");
+  });
+
+  it("бэлгийн карт цуцлагдсаны дараа төлбөр орвол анхааруулга хэвээр явна", async () => {
+    order = { ...order, order_type: "gift_card" };
+    callRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "ORDER_CANCELLED" },
+    });
+    expect(await markOrderPaid("o1", "mock")).toEqual({
+      ok: false,
+      error: "ORDER_CANCELLED",
+    });
+    expect(notifyAdmin).toHaveBeenCalledTimes(1);
+    expect(deliverGiftCardOrder).not.toHaveBeenCalled();
   });
 });
 

@@ -1207,9 +1207,6 @@ export const GIFT_CARD_LIMITS = {
   message: 150,
 } as const;
 
-/** Худалдан авагчийн оноо карт ашиглагдаагүй бол хэдэн хоногийн дараа нээгдэх (0179). */
-export const GIFT_CARD_BUYER_POINTS_LOCK_DAYS = 7;
-
 /**
  * Meta Graph API-ийн хувилбар (Conversions API). v26.0 нь 2026-07-29-нд
  * гарсан; хувилбар нь дараагийнх гарснаас 2 жилийн дараа хаагддаг тул

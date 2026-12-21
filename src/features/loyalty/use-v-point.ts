@@ -62,9 +62,17 @@ export function useVPointSummary() {
   });
 }
 
+/**
+ * Түүхийн мөр + холбогдсон захиалгын төрөл — бэлгийн карт худалдан авсны
+ * `earn`-ийг барааныхаас ялгаж нэрлэхэд (RLS: өөрийн захиалгаа л уншина).
+ */
+export type VPointHistoryEntry = LoyaltyLedgerRow & {
+  order: { order_type: "goods" | "gift_card" } | null;
+};
+
 /** Онооны түүх — зөвхөн «Түүх харах» нээгдсэн үед татна. */
 export function useVPointHistory(enabled: boolean) {
-  return useQuery<LoyaltyLedgerRow[]>({
+  return useQuery<VPointHistoryEntry[]>({
     queryKey: [...V_POINT_QUERY_KEY, "history"],
     queryFn: async () => {
       const supabase = createClient();
@@ -73,10 +81,10 @@ export function useVPointHistory(enabled: boolean) {
       if (!data.user) return [];
       const { data: ledger } = await supabase
         .from("loyalty_ledger")
-        .select("*")
+        .select("*, order:orders!loyalty_ledger_order_id_fkey(order_type)")
         .eq("user_id", data.user.id)
         .order("created_at", { ascending: false });
-      return (ledger as LoyaltyLedgerRow[] | null) ?? [];
+      return (ledger as VPointHistoryEntry[] | null) ?? [];
     },
     enabled,
     staleTime: 30_000,

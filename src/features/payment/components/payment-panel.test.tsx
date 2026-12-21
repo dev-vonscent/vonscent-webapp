@@ -1,8 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentPanel } from "./payment-panel";
-import { formatDayLabel } from "@/lib/time";
 import type { PaymentView } from "../types";
 import { buildPaymentRecap } from "../recap";
 import {
@@ -93,7 +92,7 @@ function view(over: Partial<PaymentView> = {}): PaymentView {
       shippingFee: 9000,
       discount: 0,
       loyaltyUsed: 0,
-      pointsEarned: 0,
+      rewards: null,
       reviewPoints: 0,
       paymentMethod: "qpay",
       paid: false,
@@ -249,7 +248,7 @@ describe("pending payment", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Төлбөр шалгах/ }),
     );
-    expect(await screen.findByText("Төлбөр амжилттай төлөгдлөө")).toBeTruthy();
+    expect(await screen.findByText("Төлбөр баталгаажлаа")).toBeTruthy();
   });
 
   it("offers the mock confirm button only in mock mode", async () => {
@@ -478,14 +477,14 @@ describe("the order recap", () => {
 describe("resolved states", () => {
   it("confirms a paid order with its delivery day", () => {
     render(<PaymentPanel view={view({ paid: true })} token="tok" />);
-    expect(screen.getByText("Төлбөр амжилттай төлөгдлөө")).toBeTruthy();
-    expect(screen.getByText(/дугаартай захиалга баталгаажлаа/)).toBeTruthy();
-    const card = screen.getByText(/Хүргэгдэх өдөр:/);
     expect(
-      within(card).getByText(
-        formatDayLabel("2026-09-09").toLocaleLowerCase("mn"),
-      ),
+      screen.getByRole("heading", { level: 1, name: "Төлбөр баталгаажлаа" }),
     ).toBeTruthy();
+    // Компакт толгой: «VS-1042 · Хүргэлт: 9 сарын 9».
+    const sub = screen.getByText(/Хүргэлт: 9 сарын 9/);
+    expect(sub.textContent).toContain("VS-1042");
+    // «Захиалгаа харах» товчтой давхардсан тайлбар байхгүй.
+    expect(screen.queryByText(/хэсгээс харна уу/)).toBeNull();
     // Nothing to pay any more.
     expect(screen.queryByAltText("QPay QR код")).toBeNull();
     // Зочин / эзэн биш — хувийн хэсэггүй, ерөнхий товчнууд.
@@ -493,72 +492,175 @@ describe("resolved states", () => {
     expect(screen.getByRole("link", { name: "Захиалгаа харах" })).toBeTruthy();
   });
 
-  it("shows the owner's tier progress, wheel spins and review link", () => {
+  it("shows the owner's rewards under the heading, tier progress and review link", () => {
     render(
       <PaymentPanel
         view={view({
           paid: true,
-          pointsEarned: 1990,
+          rewards: {
+            points: 1990,
+            spins: 1,
+            coupon: { code: "VS10", label: "10%", endsAt: null },
+          },
           reviewPoints: 500,
           owner: {
             orderId: "ord-1",
             tier: { before: 300_000, added: 199_000 },
-            spins: 2,
-            spinsEarned: 1,
           },
         })}
         token="tok"
       />,
     );
+    const panel = screen.getByRole("region", {
+      name: "Танд нээгдсэн урамшуулал",
+    });
+    expect(panel.textContent).toContain("Хүрдний 1 эрх");
+    expect(panel.textContent).toContain("+1,990 V point");
+    expect(panel.textContent).toContain("10%-ийн купон");
+    // Код, нэмэлт тайлбар энэ дэлгэцэнд байхгүй.
+    expect(panel.textContent).not.toContain("VS10");
+    expect(panel.textContent).not.toContain("бэлэг хожоорой");
+    expect(panel.textContent).not.toContain("Дансанд орлоо");
+    const wheel = screen.getByRole("link", { name: "Азын хүрд эргүүлэх" });
+    expect(wheel.getAttribute("href")).toBe("/lucky-wheel");
+    // Хүрдний эрх авсан бол хуудасны ганц үндсэн товч нь хүрд.
+    expect(wheel.className).toContain("bg-cta");
     expect(
-      screen.getByText(/Standard түвшний хэрэглэгч та энэ захиалгаас/),
-    ).toBeTruthy();
-    expect(screen.getByText(/эрх нэмэгдлээ/)).toBeTruthy();
-    expect(screen.queryByText(/эрх байна/)).toBeNull();
+      screen.getByRole("link", { name: "Дансаа харах" }).className,
+    ).not.toContain("bg-cta");
     expect(
-      screen
-        .getByRole("link", { name: "Азын хүрд эргүүлэх" })
-        .getAttribute("href"),
-    ).toBe("/lucky-wheel");
+      screen.getByRole("link", { name: "Дансаа харах" }).getAttribute("href"),
+    ).toBe("/account/loyalty");
     expect(
-      screen
-        .getByRole("link", { name: "Сэтгэгдэл бичих" })
-        .getAttribute("href"),
-    ).toBe("/account/orders/ord-1#review");
+      screen.getByRole("link", { name: "Купон харах" }).getAttribute("href"),
+    ).toBe("/account/coupons");
+    const review = screen.getByRole("link", { name: "Сэтгэгдэл бичих" });
+    expect(review.getAttribute("href")).toBe("/account/orders/ord-1#review");
+    expect(review.className).not.toContain("bg-primary");
     const bar = screen.getByRole("progressbar", { name: "Түвшний явц" });
     // (499,000 − 0) / 1,000,000 → 50%
     expect(bar.getAttribute("aria-valuenow")).toBe("50");
     expect(screen.getByText("501,000₮")).toBeTruthy();
   });
 
-  it("says the customer *has* spins when this order earned none", () => {
-    render(
+  it("shows only what was actually granted — no block when nothing was", () => {
+    const { unmount } = render(
       <PaymentPanel
         view={view({
           paid: true,
-          pointsEarned: 430,
-          owner: { orderId: "o", tier: null, spins: 6, spinsEarned: 0 },
+          rewards: { points: 430, spins: 0, coupon: null },
+          owner: { orderId: "o", tier: null },
         })}
         token="tok"
       />,
     );
-    expect(screen.getByText(/эрх байна/)).toBeTruthy();
-    expect(screen.queryByText(/эрх нэмэгдлээ/)).toBeNull();
+    expect(screen.getByText("+430 V point")).toBeTruthy();
+    expect(screen.queryByText(/Хүрдний/)).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Азын хүрд эргүүлэх" }),
+    ).toBeNull();
+    expect(screen.queryByText(/купон/)).toBeNull();
+    unmount();
+
+    render(
+      <PaymentPanel
+        view={view({
+          paid: true,
+          rewards: { points: 0, spins: 0, coupon: null },
+        })}
+        token="tok"
+      />,
+    );
+    expect(screen.queryByText("Танд нээгдсэн урамшуулал")).toBeNull();
   });
 
-  it("оноо 0 байсан ч хүрдний эрх тусдаа мөрөнд гарна", () => {
+  it("gift card: the buyer sees rewards and tier progress too", () => {
     render(
       <PaymentPanel
         view={view({
           paid: true,
-          pointsEarned: 0,
-          owner: { orderId: "o", tier: null, spins: 1, spinsEarned: 0 },
+          total: 300_000,
+          deliverOn: null,
+          rewards: {
+            points: 3_000,
+            spins: 3,
+            coupon: { code: "VS10", label: "10%", endsAt: null },
+          },
+          owner: { orderId: "o", tier: { before: 0, added: 300_000 } },
+          giftCard: {
+            recipientName: "Болд",
+            recipientEmail: "bold@example.com",
+            sendAt: null,
+            sentAt: "2026-12-21T01:00:00Z",
+          },
         })}
         token="tok"
       />,
     );
-    expect(screen.queryByText(/V point/)).toBeNull();
-    expect(screen.getByText(/эрх байна/)).toBeTruthy();
+    const panel = screen.getByRole("region", {
+      name: "Танд нээгдсэн урамшуулал",
+    });
+    expect(panel.textContent).toContain("Хүрдний 3 эрх");
+    expect(panel.textContent).toContain("+3,000 V point");
+    expect(
+      screen.getByRole("progressbar", { name: "Түвшний явц" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Бэлгийн карт · 300,000₮")).toBeTruthy();
+    // «Картаа харах» нэг л удаа — илгээлтийн хэсэгт.
+    expect(screen.getAllByRole("link", { name: "Картаа харах" })).toHaveLength(
+      1,
+    );
+    // Хүлээн авагчийн нэр толгойд гарахгүй.
+    expect(screen.queryByText(/Болд/)).toBeNull();
+  });
+
+  it.each([
+    [{ kind: "sending" }, "Имэйл илгээж байна", /Энэ хуудсыг хааж болно/],
+    [
+      { kind: "sent", at: "2026-12-21T01:00:00Z" },
+      "s***@gmail.com руу илгээсэн",
+      null,
+    ],
+    [
+      { kind: "scheduled", at: "2026-12-22T01:00:00Z" },
+      "12 сарын 22, 09:00-д илгээнэ",
+      null,
+    ],
+    [
+      { kind: "retrying" },
+      "Имэйл илгээхэд түр саатлаа",
+      /Та одоохондоо юу ч хийх шаардлагагүй/,
+    ],
+    [{ kind: "failed" }, "Имэйл илгээж чадсангүй", /хаягаа шалгаад/],
+    [
+      { kind: "unknown" },
+      "Илгээлтийн төлвийг «Картаа харах»-аас шалгана уу",
+      null,
+    ],
+  ] as const)("gift card send status %o", (sendStatus, title, note) => {
+    render(
+      <PaymentPanel
+        view={view({
+          paid: true,
+          deliverOn: null,
+          giftCard: {
+            recipientName: "Болд",
+            recipientEmail: "sara@gmail.com",
+            recipientEmailMasked: "s***@gmail.com",
+            sendAt: null,
+            sentAt: null,
+            sendStatus,
+          },
+        })}
+        token="tok"
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe(title);
+    expect(screen.queryByText(/Хүрсэн/)).toBeNull();
+    // Бүтэн хаяг энэ дэлгэцэнд гарахгүй.
+    expect(screen.queryByText(/sara@gmail\.com/)).toBeNull();
+    if (note) expect(screen.getByText(note)).toBeTruthy();
   });
 
   it("explains a cancelled order rather than offering the QR", () => {
@@ -645,7 +747,7 @@ describe("PaymentPanel — leaving an unpaid order (0124)", () => {
       screen.getByRole("button", { name: "Дараа захиалахаар хадгалах" }),
     );
 
-    expect(await screen.findByText("Төлбөр амжилттай төлөгдлөө")).toBeTruthy();
+    expect(await screen.findByText("Төлбөр баталгаажлаа")).toBeTruthy();
     expect(routerPush).not.toHaveBeenCalled();
   });
 });

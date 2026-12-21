@@ -110,6 +110,7 @@ export function trackPurchase(
   orderNo: string,
   items: TrackedItem[],
   value: number,
+  opts: { giftCard?: boolean } = {},
 ) {
   ga("purchase", {
     transaction_id: orderNo,
@@ -124,6 +125,8 @@ export function trackPurchase(
     {
       content_ids: [...new Set(items.map((i) => i.id))],
       content_type: "product",
+      // Бэлгийн картын борлуулалт — CAPI-тэй ижил тэмдэглэгээ (capi.ts).
+      ...(opts.giftCard ? { content_category: "gift_card" } : {}),
       num_items: items.reduce((n, i) => n + (i.quantity ?? 1), 0),
       value,
       currency: PIXEL_CURRENCY,

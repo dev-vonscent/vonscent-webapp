@@ -1,5 +1,4 @@
 import { ImageResponse } from "next/og";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
 import {
   GIFT_MESSAGE_OG_FONT_FAMILY,
@@ -39,9 +38,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
-  if (!(await isFeatureEnabled("gift_cards"))) {
-    return new Response("Not found", { status: 404 });
-  }
+  // Тугаас үл хамаарна (0237) — төлсөн картын token л хариу өгнө.
   const { token } = await params;
   const search = new URL(req.url).searchParams;
   const sideParam = search.get("side") ?? "front";

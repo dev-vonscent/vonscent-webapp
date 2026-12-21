@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 function CardGrid({ cards }: { cards: MyGiftCard[] }) {
   return (
-    <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2">
+    <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
       {cards.map((c) => (
         <MyGiftCardItem
           key={c.id}
@@ -56,10 +56,14 @@ function SectionTitle({
 
 /**
  * «Бэлгийн карт» (gift-cards-plan §2.2) — код оруулах, миний илгээсэн
- * (эргүүлж кодоо харна, хуваалцана), надад ирсэн. Туг хаалттай бол 404.
+ * (эргүүлж кодоо харна, хуваалцана), надад ирсэн.
+ *
+ * Туг (0237) зөвхөн шинэ худалдан авалтыг хаана: хаалттай үед код оруулах,
+ * өмнөх картууд хэвээр, «Карт худалдаж авах» товчгүй. Карт огт байхгүй
+ * хэрэглэгчид хаалттай үед 404 (нээгээгүй feature-ийг ил гаргахгүй).
  */
 export default async function AccountGiftCardsPage() {
-  if (!(await isFeatureEnabled("gift_cards"))) notFound();
+  const purchasable = await isFeatureEnabled("gift_cards");
   const supabase = await createClient();
   const {
     data: { user },
@@ -67,6 +71,7 @@ export default async function AccountGiftCardsPage() {
   if (!user) redirect("/login?next=%2Faccount%2Fgift-cards");
 
   const cards = await getMyGiftCards(user.id);
+  if (!purchasable && cards.length === 0) notFound();
   // Ашиглагдаагүй нь эхэнд — хуваалцах, илгээх ажил тэдэн дээр л үлдсэн.
   const rank = (c: MyGiftCard) => (c.status === "active" ? 0 : 1);
   const bought = cards
@@ -108,7 +113,7 @@ export default async function AccountGiftCardsPage() {
             <SectionTitle id="gift-bought" count={bought.length}>
               Миний илгээсэн
             </SectionTitle>
-            {bought.length > 0 && (
+            {purchasable && bought.length > 0 && (
               <Button asChild size="sm" variant="secondary">
                 <Link href="/gift-cards">Карт худалдаж авах</Link>
               </Button>
@@ -127,9 +132,11 @@ export default async function AccountGiftCardsPage() {
             title="Одоогоор бэлгийн карт аваагүй байна"
             description="Хайртай хүндээ үнэрийн сонголтыг бэлэглээрэй."
             action={
-              <Button asChild>
-                <Link href="/gift-cards">Бэлгийн карт сонгох</Link>
-              </Button>
+              purchasable ? (
+                <Button asChild>
+                  <Link href="/gift-cards">Бэлгийн карт сонгох</Link>
+                </Button>
+              ) : undefined
             }
           />
         ) : (

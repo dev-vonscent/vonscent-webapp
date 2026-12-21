@@ -56,13 +56,23 @@ function cubicAt(
   ];
   const mt = 1 - t;
   const x =
-    mt ** 3 * a[0] + 3 * mt ** 2 * t * b[0] + 3 * mt * t ** 2 * c[0] + t ** 3 * d[0];
+    mt ** 3 * a[0] +
+    3 * mt ** 2 * t * b[0] +
+    3 * mt * t ** 2 * c[0] +
+    t ** 3 * d[0];
   const y =
-    mt ** 3 * a[1] + 3 * mt ** 2 * t * b[1] + 3 * mt * t ** 2 * c[1] + t ** 3 * d[1];
+    mt ** 3 * a[1] +
+    3 * mt ** 2 * t * b[1] +
+    3 * mt * t ** 2 * c[1] +
+    t ** 3 * d[1];
   const dx =
-    3 * mt ** 2 * (b[0] - a[0]) + 6 * mt * t * (c[0] - b[0]) + 3 * t ** 2 * (d[0] - c[0]);
+    3 * mt ** 2 * (b[0] - a[0]) +
+    6 * mt * t * (c[0] - b[0]) +
+    3 * t ** 2 * (d[0] - c[0]);
   const dy =
-    3 * mt ** 2 * (b[1] - a[1]) + 6 * mt * t * (c[1] - b[1]) + 3 * t ** 2 * (d[1] - c[1]);
+    3 * mt ** 2 * (b[1] - a[1]) +
+    6 * mt * t * (c[1] - b[1]) +
+    3 * t ** 2 * (d[1] - c[1]);
   return { x, y, deg: (Math.atan2(dy, dx) * 180) / Math.PI };
 }
 
@@ -214,7 +224,10 @@ const tulips: Motif = ({ main, soft }) => {
           </g>
         );
       })}
-      <path d="M0 100C-30 84 -46 62 -48 40C-26 50 -10 70 0 100Z" {...line(main, 2)} />
+      <path
+        d="M0 100C-30 84 -46 62 -48 40C-26 50 -10 70 0 100Z"
+        {...line(main, 2)}
+      />
       <path d="M0 100C28 86 42 66 44 46C24 56 8 74 0 100Z" {...line(main, 2)} />
       {sparkle(-96, -88, 10, main, "s1")}
       {dot(96, -82, 4, soft, "d1")}

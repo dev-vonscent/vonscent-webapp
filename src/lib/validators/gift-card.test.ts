@@ -37,13 +37,18 @@ describe("giftCardPurchaseSchema", () => {
     }
   });
 
-  it("«Өөрөө өгнө» үед имэйлгүй болно", () => {
+  it("«Өөрөө өгнө» шинэ худалдан авалтад хаалттай — сервер татгалзана", () => {
     const r = giftCardPurchaseSchema.safeParse({
       ...base,
       delivery: "self",
       recipientEmail: "",
     });
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
+    const withEmail = giftCardPurchaseSchema.safeParse({
+      ...base,
+      delivery: "self",
+    });
+    expect(withEmail.success).toBe(false);
   });
 
   it("мэндчилгээ 150 тэмдэгт хүртэл зөвшөөрнө, урт бол татгалзана", () => {

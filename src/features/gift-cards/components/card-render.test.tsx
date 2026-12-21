@@ -25,38 +25,67 @@ const text: GiftCardFaceText = {
   fromName: "БолдИлгээгч",
 };
 const personal = [text.recipientName, text.message, text.fromName];
-const IDS = ["classic", "birthday", "love", "thank-you", "march-8", "new-year", "tsagaan-sar", "teacher"];
+const IDS = [
+  "classic",
+  "birthday",
+  "love",
+  "thank-you",
+  "march-8",
+  "new-year",
+  "tsagaan-sar",
+  "teacher",
+];
 
 describe("GiftCardFront", () => {
-  it.each(IDS)("%s: зөвхөн дүн + vonscent.mn — шошго, гарчиг, тайлбар, хувийн текст гарахгүй", (id) => {
-    // Route нь `card`-ыг бүтнээр нь дамжуулдаг ч нүүр зөвхөн дүнг уншина.
-    for (const background of [null, <div key="bg" data-bg="" />]) {
-      const d = design(id);
-      const html = renderToStaticMarkup(
-        <GiftCardFront design={d} text={text} u={u} logo={null} background={background} />,
-      );
-      for (const p of personal) expect(html).not.toContain(p);
-      expect(html).toContain("1,000,000₮");
-      expect(html).toContain("vonscent.mn");
-      expect(html).not.toContain("БЭЛГИЙН КАРТ");
-      expect(html).not.toContain(d.heading);
-      expect(html).not.toContain(d.defaultMessage ?? "");
-      expect(html).not.toContain("V point");
-      expect(html).not.toContain("Өөрт тохирох үнэрээ");
-      // Текстийн бүх хэсэг (лого slot null) — дүн ба вэб хаяг л.
-      const textOnly = html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ").trim();
-      expect(textOnly).toBe("1,000,000₮ vonscent.mn");
-    }
-  });
+  it.each(IDS)(
+    "%s: зөвхөн дүн + vonscent.mn — шошго, гарчиг, тайлбар, хувийн текст гарахгүй",
+    (id) => {
+      // Route нь `card`-ыг бүтнээр нь дамжуулдаг ч нүүр зөвхөн дүнг уншина.
+      for (const background of [null, <div key="bg" data-bg="" />]) {
+        const d = design(id);
+        const html = renderToStaticMarkup(
+          <GiftCardFront
+            design={d}
+            text={text}
+            u={u}
+            logo={null}
+            background={background}
+          />,
+        );
+        for (const p of personal) expect(html).not.toContain(p);
+        expect(html).toContain("1,000,000₮");
+        expect(html).toContain("vonscent.mn");
+        expect(html).not.toContain("БЭЛГИЙН КАРТ");
+        expect(html).not.toContain(d.heading);
+        expect(html).not.toContain(d.defaultMessage ?? "");
+        expect(html).not.toContain("V point");
+        expect(html).not.toContain("Өөрт тохирох үнэрээ");
+        // Текстийн бүх хэсэг (лого slot null) — дүн ба вэб хаяг л.
+        const textOnly = html
+          .replace(/<[^>]+>/gu, " ")
+          .replace(/\s+/gu, " ")
+          .trim();
+        expect(textOnly).toBe("1,000,000₮ vonscent.mn");
+      }
+    },
+  );
 
   it("лого, дүн, vonscent.mn тус бүр өөрийн өнгөтэй", () => {
     const d = {
       ...design("classic"),
       imageUrl: "x",
-      overlayColors: { front: { logo: "#111111", amount: "#222222", footer: "#333333" } },
+      overlayColors: {
+        front: { logo: "#111111", amount: "#222222", footer: "#333333" },
+      },
     };
     const html = renderToStaticMarkup(
-      <GiftCardFront design={d} text={text} u={u} logo={<i data-logo="" />} background={<div />} />,
+      <GiftCardFront
+        design={d}
+        text={text}
+        u={u}
+        logo={<i data-logo="" />}
+        background={<div />}
+      />,
     );
     expect(html).toMatch(/color:#111111[^>]*><i data-logo/u);
     expect(html).toMatch(/color:#222222[^>]*>1,000,000₮/u);
@@ -65,12 +94,23 @@ describe("GiftCardFront", () => {
 
   it("дэвсгэр зурагтай бол код-чимэглэл, хүрээ зурахгүй", () => {
     const withImage = renderToStaticMarkup(
-      <GiftCardFront design={design("classic")} text={text} u={u} logo={null} background={<div data-bg="" />} />,
+      <GiftCardFront
+        design={design("classic")}
+        text={text}
+        u={u}
+        logo={null}
+        background={<div data-bg="" />}
+      />,
     );
     expect(withImage).not.toContain("<svg");
     expect(withImage).not.toContain("inset 0 0 0");
     const without = renderToStaticMarkup(
-      <GiftCardFront design={design("classic")} text={text} u={u} logo={null} />,
+      <GiftCardFront
+        design={design("classic")}
+        text={text}
+        u={u}
+        logo={null}
+      />,
     );
     expect(without).toContain("<svg");
   });
@@ -79,7 +119,12 @@ describe("GiftCardFront", () => {
 describe("GiftCardMessageBack", () => {
   it("хувийн мэндчилгээ ар талд гарна", () => {
     const html = renderToStaticMarkup(
-      <GiftCardMessageBack design={design("birthday")} text={text} u={u} logo={null} />,
+      <GiftCardMessageBack
+        design={design("birthday")}
+        text={text}
+        u={u}
+        logo={null}
+      />,
     );
     for (const p of personal) expect(html).toContain(p);
   });
@@ -120,23 +165,36 @@ describe("GiftCardMessageBack", () => {
     );
     expect(html).toContain("Мөр нэг\nМөр хоёр");
     expect(html).toContain("white-space:pre-line");
-    for (const sample of ["Номин", "Тэмүүлэн", "♥", "❤"]) expect(html).not.toContain(sample);
+    for (const sample of ["Номин", "Тэмүүлэн", "♥", "❤"])
+      expect(html).not.toContain(sample);
   });
 
   it("Хэнд/Хэнээс мөрийн өнгө label ба нэрэнд; нүүрний өнгө ар талд нөлөөлөхгүй", () => {
     const d = {
       ...design("birthday"),
-      overlayColors: { back: { to: "#101010", from: "#202020", message: "#303030" } },
+      overlayColors: {
+        back: { to: "#101010", from: "#202020", message: "#303030" },
+      },
     };
     const html = renderToStaticMarkup(
       <GiftCardMessageBack design={d} text={text} u={u} logo={null} />,
     );
-    expect(html).toMatch(/color:#101010[^>]*><div[^>]*>Хэнд:<\/div><div[^>]*>СарааХүлээнАвагч/u);
-    expect(html).toMatch(/color:#202020[^>]*><div[^>]*>Хэнээс:<\/div><div[^>]*>БолдИлгээгч/u);
+    expect(html).toMatch(
+      /color:#101010[^>]*><div[^>]*>Хэнд:<\/div><div[^>]*>СарааХүлээнАвагч/u,
+    );
+    expect(html).toMatch(
+      /color:#202020[^>]*><div[^>]*>Хэнээс:<\/div><div[^>]*>БолдИлгээгч/u,
+    );
     expect(html).toMatch(/color:#303030[^>]*>ХувийнМэндчилгээ/u);
     const withFront = renderToStaticMarkup(
       <GiftCardMessageBack
-        design={{ ...d, overlayColors: { ...d.overlayColors, front: { logo: "#FF0000", amount: "#00FF00" } } }}
+        design={{
+          ...d,
+          overlayColors: {
+            ...d.overlayColors,
+            front: { logo: "#FF0000", amount: "#00FF00" },
+          },
+        }}
         text={text}
         u={u}
         logo={null}
@@ -159,7 +217,12 @@ describe("GiftCardMessageBack", () => {
     expect(withImage).not.toContain("inset 0 0 0");
     for (const p of personal) expect(withImage).toContain(p);
     const without = renderToStaticMarkup(
-      <GiftCardMessageBack design={design("birthday")} text={text} u={u} logo={null} />,
+      <GiftCardMessageBack
+        design={design("birthday")}
+        text={text}
+        u={u}
+        logo={null}
+      />,
     );
     expect(without).toContain("inset 0 0 0");
   });
@@ -172,10 +235,22 @@ describe("GiftCardMessageBack", () => {
     };
     for (const html of [
       renderToStaticMarkup(
-        <GiftCardMessageBack design={design("love")} text={card} u={u} logo={null} background={<div />} />,
+        <GiftCardMessageBack
+          design={design("love")}
+          text={card}
+          u={u}
+          logo={null}
+          background={<div />}
+        />,
       ),
       renderToStaticMarkup(
-        <GiftCardFront design={design("love")} text={card} u={u} logo={null} background={<div />} />,
+        <GiftCardFront
+          design={design("love")}
+          text={card}
+          u={u}
+          logo={null}
+          background={<div />}
+        />,
       ),
     ]) {
       expect(html).not.toContain(card.code);

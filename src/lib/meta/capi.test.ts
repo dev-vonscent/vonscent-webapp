@@ -39,6 +39,7 @@ const {
 const ORDER = {
   order_no: "VS-1042",
   total: 145000,
+  order_type: "goods",
   contact_phone: "9912 3456",
   contact_email: " Bat@Example.MN ",
   user_id: "u-1",
@@ -55,7 +56,7 @@ const ITEMS = [
 ];
 
 /** `from(table).select().eq().maybeSingle()` болон `.update().eq()` дуураймал. */
-function makeSupabase() {
+function makeSupabase(order: Record<string, unknown> = ORDER) {
   const updates: unknown[] = [];
   const client = {
     from(table: string) {
@@ -63,7 +64,7 @@ function makeSupabase() {
         select: () => {
           const q = {
             eq: () => q,
-            maybeSingle: async () => ({ data: ORDER, error: null }),
+            maybeSingle: async () => ({ data: order, error: null }),
             then: (r: (v: unknown) => unknown) =>
               r({ data: table === "order_items" ? ITEMS : [], error: null }),
           };
@@ -174,6 +175,26 @@ describe("reportPurchase", () => {
       num_items: 3,
     });
     expect(event.event_source_url).toBe("https://vonscent.mn/checkout");
+    expect(event.custom_data).not.toHaveProperty("content_category");
+  });
+
+  it("marks a gift card sale as Purchase with content_category gift_card", async () => {
+    const { client } = makeSupabase({
+      ...ORDER,
+      order_no: "VS-1045",
+      total: 300000,
+      order_type: "gift_card",
+    });
+    await reportPurchase(client, "o-2", "qpay");
+    const [event] = JSON.parse(fetchMock.mock.calls[0][1].body).data;
+    expect(event.event_name).toBe("Purchase");
+    expect(event.event_id).toBe("VS-1045");
+    expect(event.custom_data).toMatchObject({
+      value: 300000,
+      content_ids: ["gift_card"],
+      content_category: "gift_card",
+      num_items: 1,
+    });
   });
 
   it("sends nothing while the flag is off", async () => {

@@ -15,7 +15,9 @@ async function fetchInter(weight: number): Promise<ArrayBuffer | null> {
       `https://fonts.googleapis.com/css2?family=Inter:wght@${weight}`,
       { cache: "force-cache" },
     ).then((r) => (r.ok ? r.text() : ""));
-    const url = css.match(/src:\s*url\(([^)]+)\)\s*format\('(?:truetype|opentype)'\)/u)?.[1];
+    const url = css.match(
+      /src:\s*url\(([^)]+)\)\s*format\('(?:truetype|opentype)'\)/u,
+    )?.[1];
     if (!url) return null;
     const res = await fetch(url, { cache: "force-cache" });
     return res.ok ? await res.arrayBuffer() : null;
@@ -25,7 +27,12 @@ async function fetchInter(weight: number): Promise<ArrayBuffer | null> {
 }
 
 export async function interFonts(): Promise<
-  { name: string; data: ArrayBuffer; weight: 400 | 600 | 700; style: "normal" }[]
+  {
+    name: string;
+    data: ArrayBuffer;
+    weight: 400 | 600 | 700;
+    style: "normal";
+  }[]
 > {
   // 600 — preview-ийн semibold (heading, «= N V point»): байхгүй бол satori
   // 700-гаар орлуулж PNG preview-ээс бүдүүн гардаг байв (`layout.ts`).
@@ -44,7 +51,9 @@ export async function interFonts(): Promise<
   );
   return weights.flatMap((w, i) => {
     const data = loaded[i];
-    return data ? [{ name: "Inter", data, weight: w, style: "normal" as const }] : [];
+    return data
+      ? [{ name: "Inter", data, weight: w, style: "normal" as const }]
+      : [];
   });
 }
 

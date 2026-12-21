@@ -1,4 +1,5 @@
 import type { GiftCardStatus } from "@/db/types";
+import type { GiftSendStatus } from "./send-status";
 import type { StoredOverlayColors } from "./layout";
 
 /** Картын загвар — карт зурахад хэрэгтэй бүхэн (0179 `gift_card_designs`). */
@@ -67,6 +68,12 @@ export interface MyGiftCard extends GiftCardFaceText {
   /** Товлосон илгээлт (худалдан авагчид). */
   sendAt: string | null;
   sentAt: string | null;
+  /**
+   * Хүлээн авагчийн имэйлийн төлөв (`send-status.ts`, амжилтын хуудастай нэг
+   * дүрэм) — зөвхөн худалдан авагчид. Сервер тооцно; raw алдаа client руу
+   * гарахгүй.
+   */
+  sendStatus: GiftSendStatus | null;
   issuedAt: string | null;
   expiresAt: string | null;
   redeemedAt: string | null;

@@ -13,11 +13,14 @@ import { OVERLAY_COLOR_KEYS } from "@/features/gift-cards/layout";
  * давхарга.
  *
  * `delivery`:
- *   email     → хүлээн авагчийн имэйл рүү төлбөр орсон даруйд
+ *   email     → хүлээн авагчийн имэйл рүү төлбөр орсон даруйд (cron хүлээхгүй)
  *   scheduled → сонгосон өдрийн 09:00 (УБ)-д (төрсөн өдөр г.м.)
- *   self      → код зөвхөн худалдан авагчийн бүртгэлд (холбоос хуулах, зураг)
+ *
+ * «Өөрөө өгнө» (`self`, имэйлгүй) шинэ худалдан авалтад хаалттай (клиент,
+ * 2026-12-21) — сервер ч татгалзана. Өмнө нь ингэж авсан карт
+ * (`recipient_email` null) хэвээр ажиллана: код, холбоос, оноо болгох.
  */
-export const GIFT_CARD_DELIVERY = ["email", "scheduled", "self"] as const;
+export const GIFT_CARD_DELIVERY = ["email", "scheduled"] as const;
 
 /** Товлосон илгээлтийн цаг (УБ) ба хамгийн хол өдөр (код 1 жил хүчинтэй). */
 export const GIFT_CARD_SEND_HOUR = 9;
@@ -88,7 +91,6 @@ export const giftCardPurchaseSchema = z
         });
       }
     }
-    if (v.delivery === "self") return;
     if (!v.recipientEmail) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

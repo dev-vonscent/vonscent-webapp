@@ -351,7 +351,10 @@ export default async function OrderDetailPage({
 
   // Төлсөн захиалгыг хэрэглэгч цуцлахгүй (клиент, 2026-10-26) — зөвхөн
   // төлөөгүй, хүргэх өдөр нь эхлээгүй захиалга.
+  // Бэлгийн картын захиалгыг хэрэглэгч цуцлахгүй (клиент, 2026-12-21).
+  const isGiftCard = order.order_type === "gift_card";
   const cancellable =
+    !isGiftCard &&
     order.payment_status !== "paid" &&
     (order.status === "pending" || order.status === "confirmed") &&
     isOrderEditable(order);
@@ -489,6 +492,7 @@ export default async function OrderDetailPage({
               cancellable={cancellable}
               payToken={awaitingPayment ? order.pay_token : null}
               canSaveForLater={order.checkout_snapshot !== null}
+              removable={!isGiftCard}
             />
           )}
         </div>

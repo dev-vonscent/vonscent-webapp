@@ -4,13 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  AlertTriangle,
-  CalendarClock,
-  Gift,
-  Send,
-  Undo2,
-} from "lucide-react";
+import { AlertTriangle, CalendarClock, Gift, Send, Undo2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -37,8 +31,8 @@ import { GiftCardSides } from "./gift-card-sides";
 
 /**
  * «Хэзээ өгөх вэ» — «Одоо» (`email`, төлбөр орсон даруйд) эсвэл «Тодорхой
- * өдөр» (`scheduled`). «Өөрөө өгнө» (`self`) сонголтыг маягтаас хассан
- * (схем, сервер хуучин картын төлөө хүлээн авсаар).
+ * өдөр» (`scheduled`). «Өөрөө өгнө» (`self`) шинэ худалдан авалтад
+ * хаалттай — схем, сервер хоёулаа татгалзана (клиент, 2026-12-21).
  */
 const WHEN_OPTIONS = [
   {
@@ -191,7 +185,11 @@ function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
   );
 }
 
-type Draft = Partial<GiftCardPurchaseInput> & { savedId?: string };
+/** Хуучин ноорогт `delivery: "self"` байж болно — сэргээхдээ «Одоо» болгоно. */
+type Draft = Omit<Partial<GiftCardPurchaseInput>, "delivery"> & {
+  delivery?: string;
+  savedId?: string;
+};
 
 function readDraft(): Draft | null {
   try {
@@ -277,10 +275,14 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
   React.useEffect(() => {
     const draft = readDraft();
     if (!draft) return;
-    const { savedId: fromSaved, ...values } = draft;
+    const { savedId: fromSaved, delivery, ...values } = draft;
     setSavedId(fromSaved ?? null);
-    if (values.delivery === "self") values.delivery = "email";
-    reset({ ...getValues(), ...values, designId: design.id });
+    reset({
+      ...getValues(),
+      ...values,
+      delivery: delivery === "scheduled" ? "scheduled" : "email",
+      designId: design.id,
+    });
   }, [reset, getValues, design.id]);
 
   // «Хэнээс» хоосон бол нэвтэрсэн хэрэглэгчийн нэрээр. «Б. Болд» → «Болд»
