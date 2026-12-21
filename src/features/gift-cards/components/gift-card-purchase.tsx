@@ -158,8 +158,27 @@ function revealFirstError(errors: Partial<Record<string, unknown>>) {
     return;
   }
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  const behavior = reduce ? "auto" : "smooth";
+  // Утсан дээр наалттай карт дэлгэцийн дээд ~40%-ийг эзэлдэг тул «голд»
+  // гүйлгэвэл богино дэлгэцэд (375×667) талбар картын ард ордог байв.
+  // Карт наалдах үеийн доод ирмэгийн доор, label-ийн мөрийг оруулж байрлуулна.
+  const sticky = document.querySelector<HTMLElement>("[data-gift-sticky]");
+  if (sticky && sticky.offsetHeight > 0) {
+    const stuckBottom =
+      (parseFloat(getComputedStyle(sticky).top) || 0) + sticky.offsetHeight;
+    const top =
+      window.scrollY +
+      el.getBoundingClientRect().top -
+      stuckBottom -
+      ERROR_LABEL_SPACE;
+    window.scrollTo({ top: Math.max(0, top), behavior });
+    return;
+  }
+  el.scrollIntoView({ block: "center", behavior });
 }
+
+/** Алдаатай талбарын дээрх label-ийн мөр + бага зэрэг завсар (px). */
+const ERROR_LABEL_SPACE = 40;
 
 function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
   return (
@@ -435,6 +454,7 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
           {/* Бичих зуур invisible (display биш): өндрөө хадгалж хуудас
               үсрэхгүй, iOS-ийн гүйлгэлтээр дэлгэцнээс гарах картыг харуулахгүй. */}
           <div
+            data-gift-sticky
             className={cn(
               "bg-background before:bg-background sticky top-(--header-offset) z-20 -mx-4 mt-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out before:absolute before:inset-x-0 before:bottom-full before:h-2 md:hidden",
               typing && "invisible",
