@@ -453,13 +453,19 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
           {/* before: header нуугдахад (`--header-offset` 0.5rem) дээгүүр нь
               гүйж буй маягт харагдахгүй. Тогтмол 0.5rem — offset-ийн өндрөөр
               бол наалдаагүй үед гарчгийг дардаг; mt-4-өөс бага. */}
-          {/* Бичих зуур invisible (display биш): өндрөө хадгалж хуудас
-              үсрэхгүй, iOS-ийн гүйлгэлтээр дэлгэцнээс гарах картыг харуулахгүй. */}
+          {/* Бичих зуур наалдахаа больж (`static`) урсгал дахь байрандаа
+              үлдэнэ: iOS гар нээгдэхэд visual viewport-оо гүйлгэж наалттай
+              картыг дэлгэцнээс гаргадаг (WebKit #202120). Sticky элемент
+              урсгалд зайгаа үргэлж эзэлдэг тул static болгоход хуудас
+              үсрэхгүй. Өмнө нь `invisible` байсан — гар нээлттэй үед дээш
+              гүйлгэхэд картын зай хоосон цагаан хэвээр үлддэг байв (имэйлд
+              жижиг preview ч байхгүй). Одоо дээш гүйлгэхэд карт байрандаа
+              харагдана. */}
           <div
             data-gift-sticky
             className={cn(
               "bg-background before:bg-background sticky top-(--header-offset) z-20 -mx-4 mt-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out before:absolute before:inset-x-0 before:bottom-full before:h-2 md:hidden",
-              typing && "invisible",
+              typing && "static before:hidden",
             )}
           >
             <GiftCardSides
@@ -695,8 +701,11 @@ export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
             </LoadingButton>
             {!profileLoading && !profile && (
               <p className="text-muted-foreground text-center text-xs">
-                Төлбөр төлөхийн өмнө утасны дугаараараа нэвтэрнэ. Бөглөсөн зүйл
-                тань хадгалагдана.
+                <strong className="text-foreground font-medium">
+                  Бэлгийн карт авахын тулд нэвтэрнэ үү.
+                </strong>{" "}
+                Бөглөсөн мэдээлэл тань хадгалагдаж, нэвтэрсний дараа энэ
+                хуудсанд буцна.
               </p>
             )}
             <div className="md:hidden">{pointsNote}</div>
