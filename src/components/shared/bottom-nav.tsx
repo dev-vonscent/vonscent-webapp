@@ -73,7 +73,7 @@ export function BottomNav() {
   return (
     <div
       className={cn(
-        "pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden",
+        "bottom-float pointer-events-none fixed inset-x-0 z-40 flex justify-center transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden",
         // Over a black stage (the wheel) the bar is black in every theme.
         DARK_STAGE_ROUTES.includes(pathname) && "force-black",
         // Буцаж гарахдаа «Захиалах» зурвас гулсаж гарахыг хүлээнэ.
@@ -86,7 +86,7 @@ export function BottomNav() {
           жигд тарна. Чатын дугуй цэстэй ижил өндөр: таб 48 + padding 12 + хүрээ 2 = 62px.
           `aspect-square` + stretch нь өргөнийг хожуу тогтоож төвлөрөлтийг
           эвддэг (360px дээр дэлгэцээс гардаг байсан) тул тогтмол хэмжээ. */}
-      <div className="mb-3 flex w-full items-center gap-2 px-4">
+      <div className="flex w-full items-center gap-2 px-4">
         <nav
           aria-label="Үндсэн цэс"
           // Дэлгэцээс гарсан цэс гарын товчлуураар ч бариулахгүй байх ёстой.

@@ -843,6 +843,20 @@
 @utility pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 0px);
 }
+/*
+ * Хөвөгч доод капсул (доод цэс, «Захиалах»/төлөх зурвас) — доод ирмэгээс
+ * 12px + safe-area дээр.
+ *
+ * `fixed bottom-0 inset-x-0` бүрхүүл (тунгалаг ч гэсэн) iOS 26 Safari-д
+ * «доод toolbar» гэж танигддаг: Safari түүний доорх хэсэгт хуудсыг
+ * toolbar-ын ард зурахаа больж, цул өнгөөр дүүргэдэг тул сайтын доод хэсэг
+ * тасарсан мэт харагддаг байв. Ирмэгт хүрэхгүй бол хуудас Liquid Glass
+ * toolbar-ын ард үргэлжилнэ. Тиймээс `bottom-0 pb-safe` + дотор `mb-3`
+ * БИШ, энэ utility.
+ */
+@utility bottom-float {
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
 @utility h-safe-nav {
   height: calc(4rem + env(safe-area-inset-bottom));
 }
