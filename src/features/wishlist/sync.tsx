@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createClient } from "@/lib/supabase/browser";
-import { useWishlist } from "./store";
+import { shouldDropLocalList, useWishlist } from "./store";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,13 +45,19 @@ export function WishlistSync() {
     const supabase = createClient();
     if (!supabase) return;
 
-    /** Records the new auth user; clears the local list on sign-out. */
+    /** Records the new auth user; drops a list that belongs to another account. */
     function applyUser(next: string | null) {
-      if (userIdRef.current && !next) {
-        // Sign-out: the local list belongs to the account that left. This runs
-        // in an event callback, never inside a state updater, so subscribers
-        // are notified outside of render.
-        useWishlist.setState({ ids: [], collectionIds: [], giftCardIds: [] });
+      // Sign-out (in this tab, or server-side via the 303 sign-out form, seen
+      // here only on the next page load) or a different account: the local
+      // list belongs to the account that left. Clearing it BEFORE `userId`
+      // changes means the merge below never unions it into the new account.
+      // This runs in an event callback, never inside a state updater, so
+      // subscribers are notified outside of render.
+      if (
+        (userIdRef.current && !next) ||
+        shouldDropLocalList(useWishlist.getState().owner, next)
+      ) {
+        useWishlist.getState().clear();
       }
       userIdRef.current = next;
       setUserId(next);
@@ -98,6 +104,7 @@ export function WishlistSync() {
 }
 
 const EMPTY: string[] = [];
+const NOOP = () => undefined;
 
 /** Хүснэгт бүрийн FK-ийн эх хүснэгт. */
 const PARENT = {
@@ -160,6 +167,8 @@ function useMirror({
       prev.current = union;
       mergedFor.current = userId;
       write(union);
+      // From now on the local list is this account's (not a guest's).
+      useWishlist.setState({ owner: userId });
       const missing = union.filter((id) => valid(id) && !remote.includes(id));
       if (!missing.length) return;
       // Устгагдсан бараа/багцын id localStorage-д үлддэг (DB-ийн мөр нь
@@ -196,17 +205,23 @@ function useMirror({
     if (!added.length && !removed.length) return;
     const supabase = createClient();
     if (!supabase) return;
+    // supabase-js-ийн query builder нь «lazy»: `then()` дуудагдахгүй бол
+    // хүсэлт ОГТ явдаггүй. Өмнө нь `void builder` байсан тул нэвтэрсэн үеийн
+    // ❤ товшилт DB-д хүрдэггүй — нэмсэн нь дараагийн merge-ээр л, хассан нь
+    // хэзээ ч хүрэхгүй (дараагийн нэвтрэлтэд буцаж гарч ирдэг) байв.
     if (added.length) {
       void supabase
         .from(table)
-        .upsert(added.map((id) => ({ user_id: userId, [column]: id })));
+        .upsert(added.map((id) => ({ user_id: userId, [column]: id })))
+        .then(NOOP);
     }
     if (removed.length) {
       void supabase
         .from(table)
         .delete()
         .eq("user_id", userId)
-        .in(column, removed);
+        .in(column, removed)
+        .then(NOOP);
     }
   }, [list, userId, table, column, valid]);
 }

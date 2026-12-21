@@ -47,8 +47,9 @@ async function copy(text: string, done: string) {
 }
 
 /** Намдуу хоёрдогч үйлдэл — утсан дээр хурууны 44px. */
+/** Хоёр баганат мөрийн товч: баганаа дүүргэж, дүрс+текст голлоно. */
 const QUIET_ACTION =
-  "text-muted-foreground hover:bg-accent hover:text-foreground h-11 rounded-full px-3.5 sm:h-10";
+  "text-muted-foreground hover:bg-accent hover:text-foreground h-11 w-full min-w-0 justify-center rounded-full px-3.5 sm:h-10";
 
 function StatusPill({ status }: { status: MyGiftCard["status"] }) {
   return (
@@ -636,10 +637,11 @@ export function MyGiftCardItem({
         />
       )}
 
-      {/* Хуваалцах, зураг татах — намдуу хоёрдогч мөр. Зүүн тэнхлэг: дүрс нь
-          имэйлийн хэсгийн дотор зайтай (14px) таарна. */}
+      {/* Хуваалцах, зураг татах — намдуу хоёрдогч мөр. Картын контентын
+          бүтэн өргөнд ижил хоёр багана, товч бүр баганадаа голлоно (өмнө нь
+          зүүн тийш шахагдаж баруун талд сул зай үлддэг байв). */}
       {shareable && url && (
-        <div className="mt-1.5 flex flex-wrap gap-x-1">
+        <div className="mt-1.5 grid grid-cols-2 gap-2">
           {canShare ? (
             <Button
               type="button"
