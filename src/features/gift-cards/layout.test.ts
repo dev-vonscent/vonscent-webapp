@@ -54,11 +54,17 @@ describe("FRONT_SAFE_AREAS", () => {
 
   it("лого зүүн дээд safe area дотор", () => {
     const h = L.logo.height;
-    inside({ x: L.padX, y: L.padTop, w: Math.round(h * (233 / 240)), h }, A.logo);
+    inside(
+      { x: L.padX, y: L.padTop, w: Math.round(h * (233 / 240)), h },
+      A.logo,
+    );
   });
   it("дүн баруун дээд safe area дотор (1,000,000₮ ~0.56em/тэмдэгт)", () => {
     const w = Math.ceil("1,000,000₮".length * L.amount.fontSize * 0.56);
-    inside({ x: CARD_W - L.padX - w, y: L.padTop, w, h: L.amount.fontSize }, A.amount);
+    inside(
+      { x: CARD_W - L.padX - w, y: L.padTop, w, h: L.amount.fontSize },
+      A.amount,
+    );
   });
   it("нүүр зөвхөн лого, дүн, вэб хаягийн safe area-тай (гарчиг/текст байхгүй)", () => {
     expect(Object.keys(A).sort()).toEqual(["amount", "footer", "logo"]);
@@ -66,7 +72,12 @@ describe("FRONT_SAFE_AREAS", () => {
   it("vonscent.mn зүүн доод safe area дотор", () => {
     const h = L.footer.fontSize * 1.25;
     inside(
-      { x: L.padX, y: CARD_H - L.padBottom - h, w: 11 * L.footer.fontSize * 0.6, h },
+      {
+        x: L.padX,
+        y: CARD_H - L.padBottom - h,
+        w: 11 * L.footer.fontSize * 0.6,
+        h,
+      },
       A.footer,
     );
   });
@@ -91,7 +102,11 @@ describe("ornamentColor", () => {
   });
   it("хар шахам өргөлт → текстийн өнгө (ягаан дээр хар хэт хүнд)", () => {
     expect(
-      ornamentColor({ bgColor: "#C2245C", textColor: "#FFFFFF", accentColor: "#0E0E0E" }),
+      ornamentColor({
+        bgColor: "#C2245C",
+        textColor: "#FFFFFF",
+        accentColor: "#0E0E0E",
+      }),
     ).toBe("#FFFFFF");
   });
   it("дэвсгэртэй уусах өргөлт эсвэл null → текстийн өнгө", () => {
@@ -148,13 +163,19 @@ describe("BACK_SAFE_AREAS", () => {
 
   it("том лого цаасны тасархай дотор", () => {
     const h = B.logo.height;
-    inside({ x: B.logo.left, y: B.logo.top, w: Math.round(h * (233 / 240)), h }, A.logo);
+    inside(
+      { x: B.logo.left, y: B.logo.top, w: Math.round(h * (233 / 240)), h },
+      A.logo,
+    );
     expect(h).toBeGreaterThanOrEqual(100);
   });
   it("дүн цаасны баруун дээд, тасархайн өндөрт", () => {
     const w = Math.ceil("1,000,000₮".length * B.amount.fontSize * 0.56);
     const right = P.x + P.w - B.amount.right;
-    inside({ x: right - w, y: B.amount.top, w, h: B.amount.fontSize }, A.amount);
+    inside(
+      { x: right - w, y: B.amount.top, w, h: B.amount.fontSize },
+      A.amount,
+    );
     expect(right).toBeLessThan(P.x + P.w);
   });
   it("нүүр, ар хоёр дүнгээ баруун дээд буланд", () => {
@@ -168,11 +189,15 @@ describe("BACK_SAFE_AREAS", () => {
   it("захидлын хайрцаг тасархайн доор, цаасан дотор, letter safe area дотор", () => {
     expect(B.letter.top).toBeGreaterThan(P.y + P.notch.h);
     expect(CARD_H - B.letter.bottom).toBeLessThan(P.y + P.h);
-    inside({ x: B.letter.left, y: B.letter.top, w: B.letter.width, h: box }, A.letter);
+    inside(
+      { x: B.letter.left, y: B.letter.top, w: B.letter.width, h: box },
+      A.letter,
+    );
     inside(A.letter, { x: P.x, y: P.y, w: P.w, h: P.h });
   });
   it("5 мөр мэндчилгээ + хазайлт хайрцагт багтана", () => {
-    const lift = B.letter.width * Math.tan((Math.abs(B.message.rotate) * Math.PI) / 180);
+    const lift =
+      B.letter.width * Math.tan((Math.abs(B.message.rotate) * Math.PI) / 180);
     expect(letterH).toBeLessThanOrEqual(box);
     // Дээд талаас эхэлдэг тул 5 мөр ч хайрцгийн доод ирмэгийг давахгүй; баруун үзүүр өгсөнө.
     expect(lift).toBeLessThan(B.message.marginTop + B.divider.marginTop);
@@ -188,10 +213,15 @@ describe("BACK_SAFE_AREAS", () => {
     const h = B.footer.fontSize * 1.25;
     const y = CARD_H - B.footer.bottom - h;
     expect(y).toBeGreaterThan(P.y + P.h);
-    inside({ x: B.footer.left, y, w: 11 * B.footer.fontSize * 0.6, h }, A.footer);
+    inside(
+      { x: B.footer.left, y, w: 11 * B.footer.fontSize * 0.6, h },
+      A.footer,
+    );
   });
   it("баруун ирмэгийн чимэглэлд (тууз) ≥ 100px зай", () => {
-    expect(P.x + P.w - (B.letter.left + B.letter.width)).toBeGreaterThanOrEqual(100);
+    expect(P.x + P.w - (B.letter.left + B.letter.width)).toBeGreaterThanOrEqual(
+      100,
+    );
   });
   it("баруун доод илгээгчийн (гарын үсэг) хэсэг байхгүй", () => {
     expect(Object.keys(A)).not.toContain("signature");
@@ -215,7 +245,11 @@ describe("overlay өнгө", () => {
 
   it("тохируулаагүй загвар хуучин өнгөөрөө (fallback)", () => {
     const c = resolveOverlayColors({ ...legacy, overlayColors: null });
-    expect(c.front).toEqual({ logo: "#FFFFFF", amount: "#FFFFFF", footer: "#B8C0D6" });
+    expect(c.front).toEqual({
+      logo: "#FFFFFF",
+      amount: "#FFFFFF",
+      footer: "#B8C0D6",
+    });
     expect(c.back).toEqual({
       logo: "#FFFFFF",
       amount: "#FFFFFF",

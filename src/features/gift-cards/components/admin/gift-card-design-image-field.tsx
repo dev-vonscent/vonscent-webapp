@@ -21,10 +21,14 @@ const SIDE_LABEL: Record<CardSide, string> = {
 };
 
 /** Browser-т зургийн хэмжээ (EXIF эргэлттэй). Уншиж чадахгүй бол null. */
-async function readSize(file: File): Promise<{ width: number; height: number } | null> {
+async function readSize(
+  file: File,
+): Promise<{ width: number; height: number } | null> {
   if (typeof createImageBitmap !== "function") return null;
   try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
     const size = { width: bitmap.width, height: bitmap.height };
     bitmap.close();
     return size;
@@ -71,11 +75,15 @@ export function GiftCardDesignImageField({
       return;
     }
     if (file.size > DESIGN_IMAGE.maxSourceBytes) {
-      setError(`${Math.round(DESIGN_IMAGE.maxSourceBytes / 1024 / 1024)}MB-аас том байна.`);
+      setError(
+        `${Math.round(DESIGN_IMAGE.maxSourceBytes / 1024 / 1024)}MB-аас том байна.`,
+      );
       return;
     }
     const size = await readSize(file);
-    const sizeError = size ? designImageSizeError(size.width, size.height) : null;
+    const sizeError = size
+      ? designImageSizeError(size.width, size.height)
+      : null;
     if (sizeError) {
       setError(sizeError);
       return;
@@ -91,7 +99,12 @@ export function GiftCardDesignImageField({
     try {
       const fd = new FormData();
       fd.append("file", prepared.file);
-      const res = await xhrUpload<{ url?: string; width?: number; height?: number; error?: string }>({
+      const res = await xhrUpload<{
+        url?: string;
+        width?: number;
+        height?: number;
+        error?: string;
+      }>({
         url: `/api/admin/gift-card-designs/${designId}/image?side=${side}`,
         body: fd,
         onProgress: (pct) => setProgress(pct < 100 ? pct : null),

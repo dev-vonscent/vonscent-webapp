@@ -31,6 +31,7 @@ export function OrderActions({
   cancellable,
   payToken = null,
   canSaveForLater = true,
+  removable = true,
 }: {
   orderId: string;
   /** Хүргэгдсэн захиалгын дахин захиалах мөрүүд (бэлэггүй). Хоосон бол товч гарахгүй. */
@@ -43,6 +44,11 @@ export function OrderActions({
   payToken?: string | null;
   /** Захиалгад сагсны хуулбар бий эсэх — байхгүй бол зөвхөн «Устгах». */
   canSaveForLater?: boolean;
+  /**
+   * «Устгах» харагдах эсэх. Бэлгийн картын захиалгыг хэрэглэгч устгаж
+   * (цуцалж) чадахгүй — route ч татгалзана (клиент, 2026-12-21).
+   */
+  removable?: boolean;
 }) {
   const router = useRouter();
   const add = useCart((s) => s.add);
@@ -145,13 +151,15 @@ export function OrderActions({
                 <BookmarkPlus className="size-4" /> Дараа захиалах
               </LoadingButton>
             )}
-            <Button
-              variant="ghost"
-              disabled={saving}
-              onClick={() => remove(payToken)}
-            >
-              <Trash2 className="size-4" /> Устгах
-            </Button>
+            {removable && (
+              <Button
+                variant="ghost"
+                disabled={saving}
+                onClick={() => remove(payToken)}
+              >
+                <Trash2 className="size-4" /> Устгах
+              </Button>
+            )}
           </>
         ) : (
           items.length > 0 && (

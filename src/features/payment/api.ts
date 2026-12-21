@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProductsByIds } from "@/features/products/api";
 import { ensureInvoice } from "@/lib/payments/invoice";
 import { isQpayMockMode } from "@/lib/payments/qpay";
-import { loyaltyFor, ownerRewards } from "./rewards";
+import { orderRewards, ownerRewards, reviewPointsFor } from "./rewards";
 import { getOrderGiftCard } from "@/features/gift-cards/server";
 import type { PaymentEntry, PaymentLine, PaymentView } from "./types";
 import { loadBundleInfo } from "@/lib/orders/bundle-info";
@@ -108,19 +108,25 @@ async function sessionUserId(): Promise<string | null> {
 }
 
 /**
- * Төлсний дараах дэлгэцийн хувийн хэсэг: түвшний явц, хүрдний эрх.
+ * Төлсний дараах дэлгэцийн хувийн хэсэг: түвшний явц ба бодитоор олгосон
+ * урамшуулал (V point, хүрдний эрх, купон) — бараа ч, бэлгийн карт ч.
  * Захиалгын эзэн өөрөө нэвтэрсэн үед л — төлбөрийн линк бусдад дамжиж
- * болох тул нийт худалдан авалт, хүрдний эрхийг токен барьсан хэнд ч өгөхгүй.
- * Тооцоо нь имэйлтэй нэг (`rewards.ts`).
+ * болох тул купоны код, оноо, нийт худалдан авалтыг токен барьсан хэнд ч
+ * өгөхгүй. Тооцоо нь имэйлтэй нэг (`rewards.ts`).
  */
 async function ownerExtras(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
   order: OrderRow,
   paid: boolean,
-): Promise<PaymentView["owner"]> {
-  if (!order.user_id || order.order_type !== "goods") return null;
-  if ((await sessionUserId().catch(() => null)) !== order.user_id) return null;
-  return ownerRewards(supabase, order, paid);
+): Promise<Pick<PaymentView, "owner" | "rewards">> {
+  const none = { owner: null, rewards: null };
+  if (!order.user_id) return none;
+  if ((await sessionUserId().catch(() => null)) !== order.user_id) return none;
+  const [owner, rewards] = await Promise.all([
+    ownerRewards(supabase, order, paid),
+    paid ? orderRewards(supabase, order.id).catch(() => null) : null,
+  ]);
+  return { owner, rewards };
 }
 
 export async function getPaymentByToken(
@@ -150,8 +156,8 @@ export async function getPaymentByToken(
         ]),
       )
     : new Map<string, string>();
-  const [{ pointsEarned, reviewPoints }, owner] = await Promise.all([
-    loyaltyFor(supabase, order),
+  const [reviewPoints, { owner, rewards }] = await Promise.all([
+    reviewPointsFor(supabase, order).catch(() => 0),
     ownerExtras(supabase, order, paid),
   ]);
   const giftCard =
@@ -194,7 +200,7 @@ export async function getPaymentByToken(
     packagingName: order.packaging_name ?? null,
     discount: order.discount,
     loyaltyUsed: order.loyalty_used,
-    pointsEarned,
+    rewards,
     reviewPoints,
     paymentMethod: order.payment_method,
     paid,

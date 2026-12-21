@@ -48,7 +48,10 @@ export const DESIGN_IMAGE_SIDE_HINT: Record<CardSide, string> = {
 const RATIO = CARD_W / CARD_H;
 
 /** Хэмжээ тохирохгүй бол admin-д харуулах мессеж, тохирвол null. */
-export function designImageSizeError(width: number, height: number): string | null {
+export function designImageSizeError(
+  width: number,
+  height: number,
+): string | null {
   if (!(width > 0 && height > 0)) return "Зургийг уншиж чадсангүй.";
   const ratio = width / height;
   if (Math.abs(ratio / RATIO - 1) > DESIGN_IMAGE.aspectTolerance) {
@@ -64,7 +67,10 @@ export function designImageSizeError(width: number, height: number): string | nu
  * Хадгалах хэмжээ: харьцааг яг 1200:756 болгож (төвөөс тайрна), өргөнийг
  * 2400-д хашна. Жижиг эхийг томруулахгүй.
  */
-export function designImageTargetSize(width: number, height: number): {
+export function designImageTargetSize(
+  width: number,
+  height: number,
+): {
   width: number;
   height: number;
 } {
@@ -101,11 +107,15 @@ export function isDesignImagePath(
   path: string,
 ): boolean {
   if (!/^[a-z0-9-]{2,40}$/u.test(designId)) return false;
-  const own = new RegExp(`^gift-card-designs/${designId}/${side}-${HASH}\\.jpg$`, "u");
+  const own = new RegExp(
+    `^gift-card-designs/${designId}/${side}-${HASH}\\.jpg$`,
+    "u",
+  );
   if (own.test(path)) return true;
   if (side === "back") return false;
   return (
-    new RegExp(`^gift-card-designs/${designId}/${HASH}\\.jpg$`, "u").test(path) ||
-    /^gift-cards\/[\w-]+\.(?:webp|jpg|jpeg|png)$/u.test(path)
+    new RegExp(`^gift-card-designs/${designId}/${HASH}\\.jpg$`, "u").test(
+      path,
+    ) || /^gift-cards\/[\w-]+\.(?:webp|jpg|jpeg|png)$/u.test(path)
   );
 }

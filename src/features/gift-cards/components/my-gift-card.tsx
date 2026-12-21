@@ -3,14 +3,21 @@
 import * as React from "react";
 import {
   ChevronDown,
+  Clock,
   Copy,
   Download,
   Gift,
   KeyRound,
   Link2,
   Loader2,
+  Mail,
+  MailCheck,
   PenLine,
+  Send,
+  Settings2,
   Share2,
+  TriangleAlert,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +32,7 @@ import { toast } from "@/lib/toast";
 import { codeSideColors, type CardSide } from "../layout";
 import { formatGiftAmount, GIFT_STATUS_LABEL, GIFT_STATUS_TONE } from "../lib";
 import type { MyGiftCard } from "../types";
+import { formatScheduledLong, type GiftSendStatus } from "../send-status";
 import { GiftCardFace, GiftCardMessageBackFace } from "./gift-card-face";
 import { CardViewToggle } from "./gift-card-sides";
 import { GiftCardSendButton } from "./gift-card-send";
@@ -38,8 +46,9 @@ async function copy(text: string, done: string) {
   }
 }
 
-/** Жагсаалтын жижиг товч — утсан дээр хурууны 44px. */
-const ACTION_TOUCH = "max-sm:h-11";
+/** Намдуу хоёрдогч үйлдэл — утсан дээр хурууны 44px. */
+const QUIET_ACTION =
+  "text-muted-foreground hover:bg-accent hover:text-foreground h-11 rounded-full px-3.5 sm:h-10";
 
 function StatusPill({ status }: { status: MyGiftCard["status"] }) {
   return (
@@ -51,6 +60,184 @@ function StatusPill({ status }: { status: MyGiftCard["status"] }) {
     >
       {GIFT_STATUS_LABEL[status]}
     </span>
+  );
+}
+
+type SendView = {
+  icon: LucideIcon;
+  tone: "ok" | "warn" | "muted";
+  title: string;
+  /** Гарчгийн доорх мөрүүд (огноо, хаяг). */
+  lines: string[];
+  /** Зөвхөн асуудалтай төлөвт — шаардлагатай тайлбар. */
+  note?: string;
+  /** `primary` = картын үндсэн үйлдэл (амжилтгүй үед), бусад нь намдуу. */
+  action: "primary" | "quiet";
+  label?: string;
+  actionIcon?: LucideIcon;
+};
+
+/**
+ * Хүлээн авагчийн имэйлийн төлөв → харагдац. Дүрэм нь амжилтын хуудастай
+ * нэг (`send-status.ts`, сервер тооцно); энд зөвхөн текст. Баттай мэдэхгүй
+ * төлвийг таамаглахгүй — саармаг.
+ */
+function sendView(status: GiftSendStatus | null, email: string): SendView {
+  const s = status ?? { kind: "unknown" as const };
+  switch (s.kind) {
+    case "sent":
+      return {
+        icon: MailCheck,
+        tone: "ok",
+        title: "Имэйл илгээсэн",
+        lines: [email],
+        action: "quiet",
+      };
+    case "scheduled":
+      return {
+        icon: Clock,
+        tone: "muted",
+        title: "Илгээлт товлосон",
+        lines: [formatScheduledLong(s.at), email],
+        action: "quiet",
+        label: "Илгээлтийн тохиргоо",
+        actionIcon: Settings2,
+      };
+    case "sending":
+      return {
+        icon: Send,
+        tone: "muted",
+        title: "Имэйл илгээж байна",
+        lines: [email],
+        action: "quiet",
+      };
+    case "retrying":
+      return {
+        icon: Clock,
+        tone: "warn",
+        title: "Имэйл илгээхэд түр саатлаа",
+        lines: [email],
+        note: "Та одоохондоо юу ч хийх шаардлагагүй.",
+        action: "quiet",
+      };
+    case "failed":
+      return {
+        icon: TriangleAlert,
+        tone: "warn",
+        title: "Имэйл илгээж чадсангүй",
+        lines: [email],
+        note: "Хүлээн авагчийн хаягийг шалгана уу.",
+        action: "primary",
+      };
+    default:
+      return {
+        icon: Mail,
+        tone: "muted",
+        title: "Илгээлтийн төлөв тодорхойгүй",
+        lines: [email],
+        action: "quiet",
+      };
+  }
+}
+
+/**
+ * Урт имэйлийг «@»-ийн өмнө тасална. Багтахгүй бол `wrap-anywhere` хаягийг
+ * бүтнээр нь уншигдахаар хаана ч тасална (дэлгэцээс халихгүй).
+ */
+function SoftBreaks({ text }: { text: string }) {
+  const at = text.lastIndexOf("@");
+  if (at <= 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <wbr />
+      {text.slice(at)}
+    </>
+  );
+}
+
+const TONE_ICON: Record<SendView["tone"], string> = {
+  ok: "text-done",
+  warn: "text-warning",
+  muted: "text-muted-foreground",
+};
+
+/**
+ * Картын имэйл илгээлтийн хэсэг — дүрс, гарчиг, хаяг (нэг удаа), асуудалтай
+ * үед тайлбар, имэйлийн үйлдэл. Картын ашиглалтын төлөв («Ашиглаагүй»)-өөс
+ * тусдаа. `action` нь тухайн картын илгээх цонх (өөр картын цонх биш).
+ */
+function SendPanel({
+  view,
+  action,
+}: {
+  view: SendView;
+  action: (props: {
+    label?: string;
+    icon?: LucideIcon;
+    variant: "default" | "ghost";
+    className: string;
+  }) => React.ReactNode;
+}) {
+  const Icon = view.icon;
+  return (
+    <section
+      aria-label="Имэйл илгээлт"
+      className="bg-secondary mt-3 flex flex-col rounded-2xl p-3.5 sm:flex-1"
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className={cn(
+            "bg-background flex size-9 shrink-0 items-center justify-center rounded-xl",
+            TONE_ICON[view.tone],
+          )}
+        >
+          <Icon className="size-4.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="font-semibold">{view.title}</p>
+          {view.lines.map((line) => (
+            <p
+              key={line}
+              className="text-muted-foreground mt-0.5 wrap-anywhere"
+            >
+              <SoftBreaks text={line} />
+            </p>
+          ))}
+        </div>
+      </div>
+      {view.note && (
+        <>
+          <div className="gold-rule mt-3" />
+          <p className="mt-2.5 flex items-start gap-2 text-sm">
+            <span
+              className="bg-warning mt-1.75 size-1.5 shrink-0 rounded-full"
+              aria-hidden="true"
+            />
+            {view.note}
+          </p>
+        </>
+      )}
+      {/* Desktop-д нэг мөрийн хоёр картын хэсэг ижил өндөртэй — үйлдэл доод
+          ирмэгтээ буухад доорх хуваалцах мөрүүд нэг шугамд таарна. */}
+      <div className="pt-3 sm:mt-auto">
+        {view.action === "primary"
+          ? action({
+              label: view.label,
+              icon: view.actionIcon ?? Send,
+              variant: "default",
+              className:
+                "bg-cta text-cta-foreground hover:bg-cta/90 h-11 w-full rounded-xl font-semibold",
+            })
+          : action({
+              label: view.label,
+              icon: view.actionIcon,
+              variant: "ghost",
+              className:
+                "bg-background hover:bg-accent h-11 rounded-full px-4 sm:h-9",
+            })}
+      </div>
+    </section>
   );
 }
 
@@ -191,6 +378,7 @@ function DownloadMenu({
   token: string;
   className?: string;
 }) {
+  // Намдуу мөрөнд (`ghost`) — имэйлийн үйлдлээс доогуур эрэмбэ.
   const [busy, setBusy] = React.useState<CardSide | null>(null);
 
   async function download(side: CardSide) {
@@ -227,7 +415,7 @@ function DownloadMenu({
         <Button
           type="button"
           size="sm"
-          variant="secondary"
+          variant="ghost"
           className={className}
           disabled={busy !== null}
           aria-busy={busy !== null}
@@ -340,19 +528,13 @@ export function MyGiftCardItem({
       ? `${formatDate(card.redeemedAt)}-нд оноо болгосон`
       : card.status === "expired"
         ? "Хугацаа дууссан — ашиглагдаагүй"
-        : card.recipientEmail
-          ? card.sentAt
-            ? `${card.recipientEmail} руу илгээсэн`
-            : card.sendAt && new Date(card.sendAt) > new Date()
-              ? `${card.recipientEmail} руу ${formatDate(card.sendAt)}-нд илгээгдэнэ`
-              : `${card.recipientEmail} руу илгээгдэнэ`
-          : "Та өөрөө өгнө — холбоос эсвэл кодоо хуваалцаарай"
+        : null
     : `${card.redeemedAt ? `${formatDate(card.redeemedAt)}-нд ` : ""}${(card.points ?? card.amount).toLocaleString("mn-MN")} V point дансанд орсон`;
 
   return (
     <li
       id={`order-${card.orderId}`}
-      className="min-w-0 scroll-mt-[calc(var(--header-offset)+1rem)]"
+      className="flex min-w-0 scroll-mt-[calc(var(--header-offset)+1rem)] flex-col"
     >
       <div className="perspective-[1600px]">
         <div
@@ -422,21 +604,48 @@ export function MyGiftCardItem({
               {formatGiftAmount(card.amount)}
             </span>
           </p>
-          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm wrap-break-word">
-            {meta}
-          </p>
+          {meta && (
+            <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm wrap-break-word">
+              {meta}
+            </p>
+          )}
         </div>
         <StatusPill status={card.status} />
       </div>
 
+      {/* Имэйл илгээлт — картын ашиглалтын төлвөөс («Ашиглаагүй») тусдаа. */}
+      {bought && !done && card.recipientEmail && (
+        <SendPanel
+          view={sendView(card.sendStatus, card.recipientEmail)}
+          action={(p) =>
+            shareable ? (
+              <GiftCardSendButton
+                cardId={card.id}
+                currentEmail={card.recipientEmail}
+                sent={
+                  Boolean(card.sentAt) ||
+                  card.sendStatus?.kind === "failed" ||
+                  card.sendStatus?.kind === "retrying"
+                }
+                scheduledFor={card.sentAt ? null : card.sendAt}
+                size="sm"
+                {...p}
+              />
+            ) : null
+          }
+        />
+      )}
+
+      {/* Хуваалцах, зураг татах — намдуу хоёрдогч мөр. Зүүн тэнхлэг: дүрс нь
+          имэйлийн хэсгийн дотор зайтай (14px) таарна. */}
       {shareable && url && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-1.5 flex flex-wrap gap-x-1">
           {canShare ? (
             <Button
               type="button"
               size="sm"
-              variant="secondary"
-              className={ACTION_TOUCH}
+              variant="ghost"
+              className={QUIET_ACTION}
               onClick={share}
             >
               <Share2 className="size-4" aria-hidden="true" />
@@ -446,8 +655,8 @@ export function MyGiftCardItem({
             <Button
               type="button"
               size="sm"
-              variant="secondary"
-              className={ACTION_TOUCH}
+              variant="ghost"
+              className={QUIET_ACTION}
               onClick={() =>
                 copy(url, "Холбоос хуулагдлаа — Messenger-ээр илгээж болно.")
               }
@@ -457,14 +666,7 @@ export function MyGiftCardItem({
             </Button>
           )}
           {/* Нүүр эсвэл мэндчилгээ (код, QR-гүй) — Messenger, story-д. */}
-          <DownloadMenu token={card.token!} className={ACTION_TOUCH} />
-          <GiftCardSendButton
-            cardId={card.id}
-            currentEmail={card.recipientEmail}
-            sent={Boolean(card.sentAt)}
-            size="sm"
-            className={ACTION_TOUCH}
-          />
+          <DownloadMenu token={card.token!} className={QUIET_ACTION} />
         </div>
       )}
     </li>

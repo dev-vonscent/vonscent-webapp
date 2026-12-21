@@ -106,8 +106,8 @@ export async function POST(req: Request) {
         recipient_name: input.recipientName,
         message: input.message,
         from_name: input.fromName,
-        recipient_email:
-          input.delivery === "self" ? null : input.recipientEmail,
+        // «Өөрөө өгнө» хаалттай (схем) — шинэ карт бүр хүлээн авагчийн имэйлтэй.
+        recipient_email: input.recipientEmail,
         send_at:
           input.delivery === "scheduled" ? giftCardSendAt(input.sendDay) : null,
         contact_name: profile?.full_name || input.fromName,

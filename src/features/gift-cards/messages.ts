@@ -21,7 +21,8 @@ export const REDEEM_MESSAGES: Record<string, string> = {
 export const ORDER_MESSAGES: Record<string, string> = {
   LOGIN_REQUIRED: "Бэлгийн карт худалдаж авахын тулд нэвтэрнэ үү.",
   GIFT_CARD_AMOUNT: "Картын дүнгээ сонгоно уу.",
-  GIFT_CARD_DESIGN: "Энэ загвар одоогоор боломжгүй байна. Өөр загвар сонгоно уу.",
+  GIFT_CARD_DESIGN:
+    "Энэ загвар одоогоор боломжгүй байна. Өөр загвар сонгоно уу.",
   FEATURE_DISABLED: "Бэлгийн карт одоогоор идэвхгүй байна.",
   AUTH_REQUIRED: "Бэлгийн карт худалдаж авахын тулд нэвтэрнэ үү.",
   GIFT_CARD_SEND_AT_NEEDS_EMAIL:

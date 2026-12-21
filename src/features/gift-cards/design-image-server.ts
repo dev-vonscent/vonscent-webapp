@@ -39,7 +39,10 @@ export async function processDesignImage(
       .resize({ ...target, fit: "cover", position: "centre" })
       .jpeg({ quality: 88, mozjpeg: true })
       .toBuffer();
-    const version = createHash("sha256").update(data).digest("hex").slice(0, 16);
+    const version = createHash("sha256")
+      .update(data)
+      .digest("hex")
+      .slice(0, 16);
     return { ok: true, data, ...target, version };
   } catch {
     return bad;

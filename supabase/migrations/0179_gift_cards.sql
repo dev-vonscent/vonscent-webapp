@@ -5,16 +5,24 @@
 --
 -- Туг хаалттай үед prod-д юу ч хуримтлагдахгүй:
 --   * place_gift_card_order → FEATURE_DISABLED (захиалга, карт үүсэхгүй)
---   * redeem_gift_card      → FEATURE_DISABLED
---   * expire_gift_cards (cron) → шууд return
+--   * redeem_gift_card      → FEATURE_DISABLED (0237-оос хойш: туг зөвхөн
+--     шинэ худалдан авалтыг хаана — өмнө төлөгдсөн картын redeem ажиллана)
+--   * expire_gift_cards (cron) → шууд return (0237-оос хойш тугаас үл хамаарна)
 --   * Бусад өөрчлөлт (mark_order_paid-ийн салаа, guard trigger,
 --     user_lifetime_spend шүүлт) зөвхөн `order_type = 'gift_card'` мөрөнд
 --     хамаарна — ийм мөр зөвхөн place_gift_card_order-оор үүснэ.
 --
 -- Клиентийн шийдвэр (plan §12): нэвтрэлт заавал, сагсгүй шууд худалдан
--- авалт, купон/оноо хэрэглэхгүй, буцаалтгүй, худалдан авагчийн оноо карт
--- ашиглагдах эсвэл 7 хоногийн дараа нээгдэнэ, зэрэглэлийн зарцуулалтад
--- орохгүй, код 1 жил (сунгахгүй), оноо болсны дараа хугацаагүй.
+-- авалт, купон/оноо хэрэглэхгүй, буцаалтгүй, код 1 жил (сунгахгүй), оноо
+-- болсны дараа хугацаагүй.
+--
+-- ХУУЧИРСАН (энэ файлын анхны дүрэм, одоо хүчингүй):
+--   * «Худалдан авагчийн оноо 7 хоногийн дараа нээгдэнэ» — 0210/0222-оос
+--     хойш төлбөр орсон даруйд нээгдэнэ.
+--   * «Зэрэглэлийн зарцуулалтад орохгүй» — 0212-оос хойш картын төлсөн дүн
+--     түвшний зарцуулалтад орно; хүрдний эрх, босготой купон ч олгогдоно.
+--   * «Өөрөө өгнө» (recipient_email null) — 0237-оос хойш шинэ худалдан
+--     авалтад хаалттай; хуучин картууд хэвээр ажиллана.
 
 insert into feature_flags (key) values ('gift_cards') on conflict do nothing;
 
@@ -142,7 +150,8 @@ create table if not exists gift_cards (
   recipient_name text not null check (length(btrim(recipient_name)) between 1 and 40),
   message text check (length(message) <= 120),
   from_name text not null check (length(btrim(from_name)) between 1 and 40),
-  -- null = «Өөрөө өгнө» (код зөвхөн худалдан авагчийн бүртгэлд).
+  -- null = «Өөрөө өгнө» (код зөвхөн худалдан авагчийн бүртгэлд). 0237-оос
+  -- хойш шинэ худалдан авалтад имэйл заавал (API/Zod) — хуучин мөрөнд л null.
   recipient_email text check (recipient_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   -- Товлосон илгээлт (null = төлбөр орсон даруйд).
   send_at timestamptz,
@@ -428,9 +437,9 @@ begin
       select id, 'issued', p_by, jsonb_build_object('source', p_source)
         from gift_cards where order_id = p_order and status = 'active';
 
-    -- Худалдан авагчийн оноо (K12): зэрэглэлийн хувиар. Картын захиалга
-    -- зарцуулалтад орохгүй (§12-Q3) тул user_lifetime_spend-ээс хасах
-    -- шаардлагагүй. Карт ашиглагдах эсвэл 7 хоногийн дараа нээгдэнэ (§12-Q4).
+    -- Худалдан авагчийн оноо (K12): зэрэглэлийн хувиар. (Хуучирсан: энэ
+    -- хувилбарт 7 хоног түгжээтэй, зарцуулалтад ороогүй — одоогийн дүрэм
+    -- 0212/0222: шууд нээгдэнэ, зарцуулалтад орно.)
     if v_user is not null then
       select coalesce((value->>'earnPer')::int, 100),
              coalesce((value->>'earnPoints')::int, 1)

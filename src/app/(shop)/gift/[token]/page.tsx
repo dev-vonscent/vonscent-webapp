@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { env } from "@/lib/env";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
 import { GiftCardSides } from "@/features/gift-cards/components/gift-card-sides";
-import { GiftCardRedeemAction } from "@/features/gift-cards/components/gift-card-redeem";
+import {
+  GiftCardRedeemAction,
+  GiftCardRedeemed,
+} from "@/features/gift-cards/components/gift-card-redeem";
 import {
   GiftCardFaq,
   GiftCardSteps,
@@ -33,7 +35,6 @@ export async function generateMetadata({
 }: {
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
-  if (!(await isFeatureEnabled("gift_cards"))) return BASE_METADATA;
   const { token } = await params;
   const card = await getGiftCardByToken(token, null);
   if (!card || card.status === "void") return BASE_METADATA;
@@ -73,7 +74,8 @@ export default async function GiftPage({
 }: {
   params: Promise<{ token: string }>;
 }) {
-  if (!(await isFeatureEnabled("gift_cards"))) notFound();
+  // Тугаас үл хамаарна (0237): туг зөвхөн шинэ худалдан авалтыг хаана, энэ
+  // хуудас нь төлсөн картын token-оор л нээгдэнэ.
   const { token } = await params;
   const supabase = await createClient();
   const {
@@ -141,12 +143,16 @@ export default async function GiftPage({
             )}
           </>
         )}
-        {card.status === "redeemed" && (
+        {/* Хүлээн авагч өөрөө: redeem-ийн дараах `router.refresh()` энэ
+            салааг зурна — амжилтын дэлгэцтэй ижил (оноо, «Үнэртэн сонгох»
+            үндсэн, «V point-ийн дансаа харах» хоёрдогч). */}
+        {card.status === "redeemed" && card.redeemedByViewer && (
+          <GiftCardRedeemed points={card.amount} redeemedAt={card.redeemedAt} />
+        )}
+        {card.status === "redeemed" && !card.redeemedByViewer && (
           <div className="bg-secondary rounded-2xl p-6 text-center">
             <p className="font-semibold">
-              {card.redeemedByViewer
-                ? `Та энэ бэлгийг ${card.redeemedAt ? `${formatDate(card.redeemedAt)}-нд ` : ""}хүлээн авсан.`
-                : "Энэ бэлгийн карт аль хэдийн оноо болсон байна."}
+              Энэ бэлгийн карт аль хэдийн оноо болсон байна.
             </p>
             <Button
               asChild

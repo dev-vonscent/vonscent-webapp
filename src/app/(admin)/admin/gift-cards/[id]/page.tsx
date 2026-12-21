@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { getAdminGiftCard } from "@/features/gift-cards/admin-api";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
@@ -44,7 +43,7 @@ export default async function AdminGiftCardPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  if (!(await isFeatureEnabled("gift_cards"))) notFound();
+  // Тугаас үл хамаарна (0237): төлсөн картыг туг хаалттай үед ч удирдана.
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/u.test(id)) notFound();
   const card = await getAdminGiftCard(id);

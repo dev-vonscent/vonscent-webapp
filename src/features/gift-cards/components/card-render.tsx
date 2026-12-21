@@ -188,7 +188,10 @@ export function GiftCardMessageBack({
   const recipient = clampText(text.recipientName, B.names.name.maxChars);
   const from = clampText(text.fromName, B.names.name.maxChars);
   const message = clampText(
-    (text.message.trim() || design.defaultMessage || "").replace(/\r\n?/gu, "\n"),
+    (text.message.trim() || design.defaultMessage || "").replace(
+      /\r\n?/gu,
+      "\n",
+    ),
     B.message.maxChars,
   );
   const c = resolveOverlayColors(design).back;

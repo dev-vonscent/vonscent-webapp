@@ -37,14 +37,18 @@ export function sha256(value: string): string {
  * Meta-гийн `ph`: улсын кодтой, зөвхөн цифр. Захиалгын утас нь 8 оронтой
  * дотоодын дугаар (`validators/order.ts`) — урд нь 976 залгана.
  */
-export function normalizePhone(phone: string | null | undefined): string | null {
+export function normalizePhone(
+  phone: string | null | undefined,
+): string | null {
   const digits = (phone ?? "").replace(/\D/g, "");
   if (digits.length === 8) return `976${digits}`;
   if (digits.length === 11 && digits.startsWith("976")) return digits;
   return null;
 }
 
-export function normalizeEmail(email: string | null | undefined): string | null {
+export function normalizeEmail(
+  email: string | null | undefined,
+): string | null {
   const v = (email ?? "").trim().toLowerCase();
   return v.includes("@") ? v : null;
 }
@@ -82,7 +86,16 @@ export interface PurchaseInput {
   fbc: string | null;
   ip: string | null;
   userAgent: string | null;
+  /**
+   * Бэлгийн картын борлуулалт — бараа биш тул `content_category` =
+   * "gift_card"-аар ялгана (тусдаа event биш, ижил Purchase). Барааны
+   * Purchase-д байхгүй.
+   */
+  giftCard?: boolean;
 }
+
+/** Бэлгийн картын Purchase-ийн content id/category — pixel-тэй ижил. */
+export const GIFT_CARD_CONTENT_ID = "gift_card";
 
 /**
  * CAPI-ийн нэг Purchase event. Цэвэр функц — тестэд шууд шалгагдана.
@@ -115,6 +128,12 @@ export function buildPurchaseEvent(input: PurchaseInput) {
       currency: "MNT",
       content_ids: input.contentIds,
       content_type: "product",
+      ...(input.giftCard
+        ? {
+            content_category: GIFT_CARD_CONTENT_ID,
+            content_name: "Бэлгийн карт",
+          }
+        : {}),
       num_items: input.numItems,
       order_id: input.orderNo,
     },
@@ -155,6 +174,7 @@ export async function captureOrderContext(
 interface OrderRow {
   order_no: string;
   total: number;
+  order_type: "goods" | "gift_card";
   contact_phone: string | null;
   contact_email: string | null;
   user_id: string | null;
@@ -192,29 +212,39 @@ export async function reportPurchase(
     const { data } = await supabase
       .from("orders")
       .select(
-        "order_no, total, contact_phone, contact_email, user_id, meta_fbp, meta_fbc, client_ip, client_user_agent",
+        "order_no, total, order_type, contact_phone, contact_email, user_id, meta_fbp, meta_fbc, client_ip, client_user_agent",
       )
       .eq("id", orderId)
       .maybeSingle();
     const order = data as OrderRow | null;
     if (!order) return;
 
-    const { data: itemData } = await supabase
-      .from("order_items")
-      .select("product_id, qty, is_sample, is_gift")
-      .eq("order_id", orderId);
-    // Бэлгийн дээж, бэлэг нь худалдан авсан бараа биш.
-    const items = ((itemData as ItemRow[] | null) ?? []).filter(
-      (i) => !i.is_sample && !i.is_gift,
-    );
+    // Бэлгийн карт (0179) — order_items-гүй. Хоосон content_ids-ийн оронд
+    // нэг «gift_card» зүйл, `content_category`-оор ялгагдана.
+    const giftCard = order.order_type === "gift_card";
+    const items = giftCard
+      ? []
+      : await (async () => {
+          const { data: itemData } = await supabase
+            .from("order_items")
+            .select("product_id, qty, is_sample, is_gift")
+            .eq("order_id", orderId);
+          // Бэлгийн дээж, бэлэг нь худалдан авсан бараа биш.
+          return ((itemData as ItemRow[] | null) ?? []).filter(
+            (i) => !i.is_sample && !i.is_gift,
+          );
+        })();
 
     const event = buildPurchaseEvent({
       orderNo: order.order_no,
       value: order.total,
-      contentIds: [
-        ...new Set(items.map((i) => i.product_id).filter(Boolean)),
-      ] as string[],
-      numItems: items.reduce((n, i) => n + i.qty, 0),
+      contentIds: giftCard
+        ? [GIFT_CARD_CONTENT_ID]
+        : ([
+            ...new Set(items.map((i) => i.product_id).filter(Boolean)),
+          ] as string[]),
+      numItems: giftCard ? 1 : items.reduce((n, i) => n + i.qty, 0),
+      giftCard,
       eventTime: Math.floor(Date.now() / 1000),
       // `/pay/<token>` биш: token нь төлбөрийн хуудасны түлхүүр, гуравдагч
       // тал руу явах ёсгүй. Домэйн л тааруулалтад хэрэгтэй.

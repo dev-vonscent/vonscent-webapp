@@ -85,6 +85,21 @@ describe("OrderActions — awaiting payment", () => {
     expect(screen.getByRole("button", { name: /Устгах/ })).toBeTruthy();
   });
 
+  it("gift card: save-for-later only — no delete, no cancel", () => {
+    render(
+      <OrderActions
+        orderId="o1"
+        items={[]}
+        cancellable={false}
+        payToken="tok"
+        removable={false}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /Дараа захиалах/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Устгах/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Цуцлах/ })).toBeNull();
+  });
+
   it("deletes through the payment abandon endpoint once confirmed", async () => {
     const fetch = stubFetch();
     render(<OrderActions orderId="o1" items={[]} cancellable payToken="tok" />);

@@ -9,7 +9,11 @@
     },
     {
       "path": "/api/cron/gift-cards",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/gift-cards/morning",
+      "schedule": "15,30,45 1 * * *"
     },
     {
       "path": "/api/cron/midnight-revalidate",

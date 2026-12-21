@@ -72,7 +72,11 @@ function useImageTone(url: string | null): string | null {
         }
         const n = px.length / 4;
         const hex = `#${sum
-          .map((c) => Math.round(c / n).toString(16).padStart(2, "0"))
+          .map((c) =>
+            Math.round(c / n)
+              .toString(16)
+              .padStart(2, "0"),
+          )
           .join("")}`.toUpperCase();
         if (alive) setTone({ url, hex });
       } catch {
@@ -137,8 +141,8 @@ function ColorField({
       </div>
       {low && (
         <p id={hintId} className="text-warning text-xs">
-          Контраст {ratio.toFixed(1)}:1 — дэвсгэр дээр бүдэг харагдана
-          (≥{minRatio}:1).
+          Контраст {ratio.toFixed(1)}:1 — дэвсгэр дээр бүдэг харагдана (≥
+          {minRatio}:1).
         </p>
       )}
     </div>
@@ -153,7 +157,11 @@ function ColorField({
  * хуучин загвар `bg_color`-оо хэвээр ашиглана. Live preview (нүүр /
  * мэндчилгээ toggle, safe area давхарлалт).
  */
-export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }) {
+export function GiftCardDesignEditor({
+  design,
+}: {
+  design: AdminGiftCardDesign;
+}) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
@@ -162,8 +170,10 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
   const [showSafe, setShowSafe] = React.useState(false);
   const [side, setSide] = React.useState<CardSide>("front");
   const [confirm, confirmDialog] = useConfirm();
-  const set = <K extends keyof AdminGiftCardDesign>(k: K, value: AdminGiftCardDesign[K]) =>
-    setV((prev) => ({ ...prev, [k]: value }));
+  const set = <K extends keyof AdminGiftCardDesign>(
+    k: K,
+    value: AdminGiftCardDesign[K],
+  ) => setV((prev) => ({ ...prev, [k]: value }));
   // Элемент бүрийн өнгө — тохируулаагүй нь хуучин fallback-аар эхэлнэ.
   const [colors, setColors] = React.useState<OverlayColors>(() =>
     resolveOverlayColors(design),
@@ -264,7 +274,12 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
             >
               <Trash2 className="size-4" aria-hidden="true" /> Устгах
             </Button>
-            <LoadingButton type="submit" form={formId} loading={pending} className="flex-1">
+            <LoadingButton
+              type="submit"
+              form={formId}
+              loading={pending}
+              className="flex-1"
+            >
               Хадгалах
             </LoadingButton>
           </div>
@@ -308,11 +323,23 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
           <div className="space-y-3 md:order-1">
             <div className="space-y-1.5">
               <Label htmlFor="d-title">Нэр (сонголтод)</Label>
-              <Input id="d-title" value={v.title} maxLength={40} onChange={(e) => set("title", e.target.value)} />
+              <Input
+                id="d-title"
+                value={v.title}
+                maxLength={40}
+                onChange={(e) => set("title", e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="d-heading">Гарчиг (мэдээлэл, карт дээр гарахгүй)</Label>
-              <Input id="d-heading" value={v.heading} maxLength={60} onChange={(e) => set("heading", e.target.value)} />
+              <Label htmlFor="d-heading">
+                Гарчиг (мэдээлэл, карт дээр гарахгүй)
+              </Label>
+              <Input
+                id="d-heading"
+                value={v.heading}
+                maxLength={60}
+                onChange={(e) => set("heading", e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="d-message">Санал болгох мэндчилгээ</Label>
@@ -337,7 +364,11 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
                   <ColorField
                     key={`${side}-${key}`}
                     id={`d-color-${side}-${key}`}
-                    label={(OVERLAY_COLOR_LABELS[side] as Record<string, string>)[key]}
+                    label={
+                      (OVERLAY_COLOR_LABELS[side] as Record<string, string>)[
+                        key
+                      ]
+                    }
                     value={(colors[side] as Record<string, string>)[key]}
                     onChange={(c) => setColor(side, key, c)}
                     against={sideBackground[side]}
@@ -357,7 +388,9 @@ export function GiftCardDesignEditor({ design }: { design: AdminGiftCardDesign }
                   className="w-24"
                   aria-describedby="d-sort-hint"
                   value={v.sortOrder}
-                  onChange={(e) => set("sortOrder", Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    set("sortOrder", Number(e.target.value) || 0)
+                  }
                 />
                 <p id="d-sort-hint" className="text-muted-foreground text-xs">
                   1 = хамгийн эхэнд

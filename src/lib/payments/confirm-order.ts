@@ -59,9 +59,11 @@ interface OrderPaymentRow {
   payment_status: string;
   qpay_invoice_id: string | null;
   total: number;
+  /** 0179 — бэлгийн картын захиалга барааны мэдэгдэл, имэйлгүй. */
+  order_type: "goods" | "gift_card";
 }
 
-const SELECT = "id, order_no, payment_status, qpay_invoice_id, total";
+const SELECT = "id, order_no, payment_status, qpay_invoice_id, total, order_type";
 
 async function loadOrder(
   supabase: SupabaseClient,
@@ -148,18 +150,23 @@ async function commit(
   // Топ худалдан авагчид төлөгдсөн захиалгаар тоологдоно — нүүрийн самбар
   // дараагийн захиалга хүртэл хоцрохгүй.
   revalidateLeaderboard();
-  // Админы Telegram дохио ЗӨВХӨН энд — төлбөр бодитоор орж, захиалга
-  // баталгаажсаны дараа. Захиалга үүсэх мөчид (`api/orders`) юу ч явахгүй.
-  await notifyPaid(supabase, order);
-  // Урамшууллын купоныг энд ҮҮСГЭХГҮЙ: `orders_reward_coupon` trigger (0025,
-  // 0041) нь `payment_status → 'paid'` болох мөчид `grant_reward_coupon`-ыг
-  // өөрөө дуудна. Тэр нь `mark_order_paid`-ийн UPDATE-ийн дотор явдаг тул
-  // энэ мөрөнд хүрэхэд купон аль хэдийн бэлэн — имэйл түүнийг уншина.
-  await sendOrderCustomerEmail(order.id, "paid");
-  // Бэлгийн карт (0179): худалдан авагчийн баримт + хүлээн авагч руу код.
-  // Энгийн захиалгад карт байхгүй тул юу ч хийхгүй. `sent_at`-ийн эзэмшил
-  // нь webhook/reconcile давхар дуудагдахад нэг л имэйл баталгаажуулна.
-  await deliverGiftCardOrder(order.id);
+  if (order.order_type === "gift_card") {
+    // Бэлгийн карт (0179): хүлээн авагч руу код (шууд илгээх бол яг одоо —
+    // cron хүлээхгүй) + худалдан авагчийн баримт. `sent_at`-ийн эзэмшил нь
+    // webhook/reconcile давхар дуудагдахад нэг л имэйл баталгаажуулна.
+    // Админы Telegram «Төлбөр төлөгдлөө» явахгүй: савлах, хүргэх ажил алга
+    // (клиент, 2026-12-21). Барааны «төлбөр баталгаажлаа» имэйл ч хамаарахгүй.
+    await deliverGiftCardOrder(order.id);
+  } else {
+    // Админы Telegram дохио ЗӨВХӨН энд — төлбөр бодитоор орж, захиалга
+    // баталгаажсаны дараа. Захиалга үүсэх мөчид (`api/orders`) юу ч явахгүй.
+    await notifyPaid(supabase, order);
+    // Урамшууллын купоныг энд ҮҮСГЭХГҮЙ: `orders_reward_coupon` trigger
+    // (0025, 0041) нь `payment_status → 'paid'` болох мөчид
+    // `grant_reward_coupon`-ыг өөрөө дуудна. Тэр нь `mark_order_paid`-ийн
+    // UPDATE-ийн дотор явдаг тул энд купон аль хэдийн бэлэн — имэйл уншина.
+    await sendOrderCustomerEmail(order.id, "paid");
+  }
   // Meta CAPI Purchase (`meta_capi` туг, 0171) — browser pixel алдсан
   // худалдан авалтыг нөхнө. Best-effort, дотроо туг/env/mock-ийг шалгана.
   await reportPurchase(supabase, order.id, source);
@@ -246,7 +253,7 @@ async function notifyPaid(
   const { data } = await supabase
     .from("orders")
     .select(
-      "contact_name, contact_phone, ship_city, ship_district, ship_detail, note, payment_method, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, packaging_fee, packaging_name, discount, loyalty_used, total, deliver_on, created_at, order_type",
+      "contact_name, contact_phone, ship_city, ship_district, ship_detail, note, payment_method, subtotal, gross_subtotal, sale_breakdown, coupon_code, coupon_pct, shipping_fee, packaging_fee, packaging_name, discount, loyalty_used, total, deliver_on, created_at",
     )
     .eq("id", order.id)
     .maybeSingle();
@@ -273,7 +280,6 @@ async function notifyPaid(
     total: number;
     deliver_on: string | null;
     created_at: string;
-    order_type: string | null;
   } | null;
   if (!row) {
     await notifyAdmin(`${head}💰 ${formatPrice(order.total)}\n${link}`);
@@ -309,12 +315,9 @@ async function notifyPaid(
     .join(", ");
   // Задаргаа нь pay хуудасны тооцоотой нэг эх сурвалжаас (`orderSummaryRows`):
   // үндсэн үнэ → багцын хямдрал → купон → V point → хүргэлт → нийт.
-  // Купоны код хэрэглэгчийн оруулсан утга тул escape хийнэ.
-  // Бэлгийн карт (0179) хүргэгдэхгүй — «🚚 Маргааш», «Хүргэлт Үнэгүй» мөр
-  // савлагч/курьерыг төөрөгдүүлнэ.
-  const isGiftCard = row.order_type === "gift_card";
+  // Купоны код хэрэглэгчийн оруулсан утга тул escape хийнэ. Бэлгийн
+  // картын захиалга энд ирэхгүй (`commit`).
   const breakdown = orderSummaryRows(summarySource(row))
-    .filter((r) => !(isGiftCard && r.label === "Хүргэлт"))
     .map((r) => tgEscape(`${r.label} ${r.value}`))
     .join("\n");
 
@@ -322,9 +325,7 @@ async function notifyPaid(
     head +
       `👤 ${tgEscape(row.contact_name ?? "")} · ${tgEscape(row.contact_phone ?? "")}\n` +
       (address ? `📍 ${tgEscape(address)}\n` : "") +
-      (isGiftCard
-        ? ""
-        : `🚚 ${tgEscape(formatDeliveryDay(deliveryDayOf(row)))}\n`) +
+      `🚚 ${tgEscape(formatDeliveryDay(deliveryDayOf(row)))}\n` +
       (itemList ? `\n${itemList}\n` : "") +
       (row.note ? `\n📝 ${tgEscape(row.note)}\n` : "") +
       `\n${breakdown}\n` +

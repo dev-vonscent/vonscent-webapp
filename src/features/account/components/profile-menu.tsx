@@ -138,6 +138,15 @@ export function ProfileMenu() {
               </Link>
             </DropdownMenuItem>
           )}
+          {/* Профайл хуудастай ижил дараалал (2026-12-21): хүрд → купон →
+              бэлгийн карт. */}
+          {profile && wheelOn && (
+            <DropdownMenuItem asChild>
+              <Link href="/lucky-wheel">
+                <Disc3 /> Азын хүрд
+              </Link>
+            </DropdownMenuItem>
+          )}
           {profile && (
             <DropdownMenuItem asChild>
               <Link href="/account/coupons">
@@ -157,13 +166,6 @@ export function ProfileMenu() {
             <DropdownMenuItem asChild>
               <Link href="/account/gift-cards">
                 <Gift /> Бэлгийн карт
-              </Link>
-            </DropdownMenuItem>
-          )}
-          {profile && wheelOn && (
-            <DropdownMenuItem asChild>
-              <Link href="/lucky-wheel">
-                <Disc3 /> Азын хүрд
               </Link>
             </DropdownMenuItem>
           )}

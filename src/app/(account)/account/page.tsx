@@ -30,6 +30,8 @@ import { useSignOutConfirm } from "@/features/account/components/use-sign-out-co
 import { isPhoneEmail } from "@/lib/auth/phone-email";
 import { formatNumber, formatPhone } from "@/lib/format";
 import { WheelEntryCard } from "@/features/lucky-wheel/components/wheel-entry-card";
+import { useWallet } from "@/features/account/use-coupons";
+import { useGiftCardSummary } from "@/features/gift-cards/use-summary";
 import type { ProductListItem } from "@/lib/types";
 import { useFeatureFlag } from "@/components/feature-flags";
 import { useMyTier } from "@/features/tiers/use-tier";
@@ -76,6 +78,15 @@ export default function ProfilePage() {
   const [saleWishCount, setSaleWishCount] = React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
   const [configured, setConfigured] = React.useState(true);
+  // Мөрийн төлөв: идэвхтэй купон (купоны хуудастай нэг кэш), илгээгээгүй
+  // бэлгийн карт. Нэвтэрсэн нь тодорхой болсны дараа л.
+  const { data: wallet } = useWallet(configured && userId !== null);
+  const activeCoupons = (wallet ?? []).filter(
+    (c) => c.status === "active",
+  ).length;
+  const { data: giftCards } = useGiftCardSummary(
+    configured && userId !== null,
+  );
   const [profileOpen, setProfileOpen] = React.useState(false);
   const [passcodeOpen, setPasscodeOpen] = React.useState(false);
 
@@ -300,57 +311,60 @@ export default function ProfilePage() {
         />
       </div>
 
-      {/* Settings rows */}
+      {/* Settings rows — дараалал тогтмол (клиент, 2026-12-21): эхлээд
+          урамшуулал, худалдан авалтад түлхэц өгөх мөрүүд (хүрд → купон →
+          бэлгийн карт → түвшин), дараа нь бүртгэл, тохиргоо. Төлөв өөрчлөгдөхөд
+          мөр байраа солихгүй — зөвхөн гарчгийн доорх мөр шинэчлэгдэнэ. */}
       <div className="space-y-2">
-        {/* Миний мэдээлэл → Түвшин → Купон → Бэлгийн карт → Азын хүрд → Нууц код:
-            хувийн мэдээллээс урамшуулал руу, тохиргоо хамгийн сүүлд. */}
-        {configured && profileInfoOn && <ProfileInfoEntryCard />}
-
-        {configured && tiersOn && (
-          <Link
-            href="/account/tier"
-            className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
-          >
-            <IconCircle icon={Gem} />
-            <span className="font-medium">Түвшин</span>
-            {tier && (
-              <span className="text-muted-foreground ml-auto flex items-center gap-1.5 text-sm">
-                <TierGem tier={tier.key} />
-                {tier.label} · {tier.rate}%
-              </span>
-            )}
-            <ChevronRight
-              className={cn("text-muted-foreground size-4", !tier && "ml-auto")}
-            />
-          </Link>
-        )}
+        {/* Хүрд — эргэлт, гранд шагнал хүлээж байвал өөрөө хэлнэ, хүрд
+            идэвхгүй (шагналгүй) үед харагдахгүй. */}
+        {configured && wheelOn && <WheelEntryCard />}
 
         {/* Купонууд өөрийн хуудсанд шилжсэн (0104) — энд зөвхөн орох зам. */}
         {configured && (
-          <Link
+          <EntryRow
             href="/account/coupons"
-            className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
-          >
-            <IconCircle icon={Ticket} />
-            <span className="font-medium">Миний купон</span>
-            <ChevronRight className="text-muted-foreground ml-auto size-4" />
-          </Link>
+            icon={Ticket}
+            title="Миний купон"
+            status={
+              activeCoupons > 0 ? `${activeCoupons} идэвхтэй` : undefined
+            }
+            highlight={activeCoupons > 0}
+          />
         )}
 
-        {configured && giftCardsOn && (
-          <Link
+        {/* Туг хаалттай ч өмнө авсан/хүлээн авсан карттай бол (0237). */}
+        {configured && (giftCardsOn || (giftCards?.total ?? 0) > 0) && (
+          <EntryRow
             href="/account/gift-cards"
-            className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
-          >
-            <IconCircle icon={Gift} />
-            <span className="font-medium">Бэлгийн карт</span>
-            <ChevronRight className="text-muted-foreground ml-auto size-4" />
-          </Link>
+            icon={Gift}
+            title="Бэлгийн карт"
+            status={
+              giftCards && giftCards.unsent > 0
+                ? `${giftCards.unsent} илгээгээгүй`
+                : undefined
+            }
+            highlight={(giftCards?.unsent ?? 0) > 0}
+          />
         )}
 
-        {/* Хүрд урамшууллын хажууд — эргэлт, гранд шагнал хүлээж байвал өөрөө
-            хэлнэ, юу ч байхгүй үед харагдахгүй. */}
-        {configured && wheelOn && <WheelEntryCard />}
+        {configured && tiersOn && (
+          <EntryRow
+            href="/account/tier"
+            icon={Gem}
+            title="Түвшин"
+            status={
+              tier ? (
+                <span className="flex items-center gap-1.5">
+                  <TierGem tier={tier.key} />
+                  {tier.label} · {tier.rate}%
+                </span>
+              ) : undefined
+            }
+          />
+        )}
+
+        {configured && profileInfoOn && <ProfileInfoEntryCard />}
 
         {/* Passcode change — phone accounts only (the 4-digit code is theirs;
             an email/OAuth account would just get a 401 from the route). */}
@@ -423,6 +437,47 @@ export default function ProfilePage() {
         phone={phone}
       />
     </div>
+  );
+}
+
+/**
+ * Профайлын мөр — «Азын хүрд»-ийн (`WheelEntryCard`) загвараар: гарчиг, доор
+ * нь төлөв. Төлөвгүй үед ч өндөр нь өөрчлөгдөхгүй.
+ */
+function EntryRow({
+  href,
+  icon,
+  title,
+  status,
+  highlight = false,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  status?: React.ReactNode;
+  highlight?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
+    >
+      <IconCircle icon={icon} />
+      <span className="min-w-0">
+        <span className="block font-medium">{title}</span>
+        {status && (
+          <span
+            className={cn(
+              "block text-xs tabular-nums",
+              highlight ? "text-gold-strong" : "text-muted-foreground",
+            )}
+          >
+            {status}
+          </span>
+        )}
+      </span>
+      <ChevronRight className="text-muted-foreground ml-auto size-4 shrink-0" />
+    </Link>
   );
 }
 
