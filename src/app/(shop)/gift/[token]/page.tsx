@@ -14,6 +14,7 @@ import {
 import {
   GiftCardFaq,
   GiftCardSteps,
+  recipientSteps,
 } from "@/features/gift-cards/components/gift-card-steps";
 
 export const dynamic = "force-dynamic";
@@ -182,7 +183,17 @@ export default async function GiftPage({
             <h2 id="gift-how" className="text-xl font-semibold tracking-tight">
               Хэрхэн ашиглах вэ
             </h2>
-            <GiftCardSteps className="mt-4" compact skipOpened />
+            {/* Нэвтэрсэн хүлээн авагчид бүртгэлийн алхам дахин гаргахгүй.
+                Худалдан авагч өөрөө нээвэл хүлээн авагчийн бүтэн дарааллыг
+                харуулна (холбоосоо дамжуулах хүн юу хийхийг мэднэ). */}
+            <GiftCardSteps
+              className="mt-4"
+              compact
+              steps={recipientSteps(
+                user && !card.viewerIsBuyer ? "signed-in" : "guest",
+                card.amount,
+              )}
+            />
           </section>
           <section className="mt-12" aria-labelledby="gift-faq">
             <h2 id="gift-faq" className="text-xl font-semibold tracking-tight">

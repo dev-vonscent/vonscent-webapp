@@ -1,7 +1,10 @@
 import { Logo } from "@/components/shared/logo";
 import { KeyboardInset } from "@/components/shared/keyboard-inset";
 import { Suspense } from "react";
-import { AuthBackPill } from "@/features/auth/components/auth-back-pill";
+import {
+  AuthBackPill,
+  AuthBackPillFallback,
+} from "@/features/auth/components/auth-back-pill";
 import { ContactFab } from "@/components/shared/social-links";
 import { HeaderChatButton } from "@/features/chat/components/header-chat-button";
 import { SITE } from "@/lib/constants";
@@ -53,8 +56,10 @@ export default function AuthLayout({
         />
       </div>
 
-      {/* ── Back pill (contextual: shop, or login on forgot-password) ── */}
-      <AuthBackPill />
+      {/* ── Back pill (contextual: shop, gift flow `?next=`, or login on forgot-password) ── */}
+      <Suspense fallback={<AuthBackPillFallback />}>
+        <AuthBackPill />
+      </Suspense>
       {/* Тусламж — дэлгүүрийн адил: утсанд баруун дээд булангийн чатын
           товч (FAB утсанд нуугддаг), desktop-д баруун доод булангийн FAB. */}
       <HeaderChatButton className="glass text-muted-foreground hover:text-foreground shadow-soft absolute top-4 right-4 z-10 size-9 rounded-full sm:top-6 sm:right-6 md:hidden" />
