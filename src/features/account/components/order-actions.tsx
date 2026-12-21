@@ -63,7 +63,12 @@ export function OrderActions({
     if (!result.ok) {
       // Энэ хооронд төлөгдсөн бол хуудас шинэ төлөвөө харуулна.
       if (result.paid) await refresh();
-      else setError(result.message);
+      // Өөр табаас аль хэдийн хадгалсан/цуцалсан — хуучирсан хуудсыг
+      // шинэчилнэ; хадгалсан бол «Дараа» таб руу.
+      else if (result.cancelled) {
+        if (result.saved) router.push("/account/orders?tab=saved");
+        else await refresh();
+      } else setError(result.message);
       return;
     }
     clearPendingOrder(token);

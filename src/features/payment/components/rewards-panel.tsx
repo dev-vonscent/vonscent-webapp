@@ -1,12 +1,7 @@
 import Link from "next/link";
-import {
-  ChevronRight,
-  Coins,
-  Disc3,
-  Ticket,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight, Disc3, Ticket, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VPointIcon } from "@/components/shared/v-point-icon";
 import { formatDate } from "@/lib/format";
 import type { OrderRewards } from "../types";
 
@@ -44,8 +39,10 @@ export function RewardsPanel({ rewards }: { rewards: OrderRewards | null }) {
       key: "points",
       node: (
         <div className="flex items-center gap-2 py-2">
+          {/* V point-ийн дансны хуудастай (`v-point-page.tsx`) ижил зоос —
+              ерөнхий lucide зоос биш. */}
           <RewardLine
-            icon={Coins}
+            mark={<VPointIcon className="text-gold size-10" />}
             value={`+${points.toLocaleString("mn-MN")} V point`}
           />
           <InlineAction href="/account/loyalty" label="Дансаа харах" />
@@ -98,18 +95,27 @@ export function RewardsPanel({ rewards }: { rewards: OrderRewards | null }) {
 
 function RewardLine({
   icon: Icon,
+  mark,
   value,
   note,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  /** Өөрөө дугуй хэлбэртэй 40px тэмдэг (V point зоос) — дэвсгэргүй. */
+  mark?: React.ReactNode;
   value: string;
   note?: string;
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
-      <span className="bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
+      {mark ? (
+        <span className="flex size-10 shrink-0 items-center justify-center">
+          {mark}
+        </span>
+      ) : Icon ? (
+        <span className="bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+      ) : null}
       <div className="min-w-0">
         <p className="font-semibold tabular-nums">{value}</p>
         {note && (

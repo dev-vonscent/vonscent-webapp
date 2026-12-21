@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { orderIdForToken } from "@/features/payment/api";
+import { isOrderSavedForLater, orderIdForToken } from "@/features/payment/api";
 import { revalidateStock } from "@/lib/cache";
 import { stockScopeForOrder } from "@/lib/orders/stock-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,6 +44,20 @@ export async function POST(req: Request) {
   const ref = await orderIdForToken(token);
   if (!ref) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (ref.paid) return NextResponse.json({ paid: true });
+  // Аль хэдийн цуцлагдсан (ихэвчлэн «Дараа захиалах» дарсны дараа Safari-ийн
+  // back-swipe-аар сэргэсэн хуучин хуудас). Хуулбар нь цуцлалтын trigger-ээр
+  // арилсан тул доорх `NO_SNAPSHOT` руу унавал «хадгалах боломжгүй, төлнө
+  // үү» гэж худал хэлнэ — бодит төлвийг буцаана.
+  if (ref.cancelled) {
+    return NextResponse.json(
+      {
+        error: "NOT_PENDING",
+        cancelled: true,
+        saved: await isOrderSavedForLater(ref.id),
+      },
+      { status: 409 },
+    );
+  }
 
   const { data } = await admin
     .from("orders")
@@ -111,6 +125,16 @@ export async function POST(req: Request) {
   if (!abandoned) {
     const fresh = await orderIdForToken(token);
     if (fresh?.paid) return NextResponse.json({ paid: true });
+    if (fresh?.cancelled) {
+      return NextResponse.json(
+        {
+          error: "NOT_PENDING",
+          cancelled: true,
+          saved: await isOrderSavedForLater(ref.id),
+        },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: "NOT_PENDING" }, { status: 409 });
   }
 

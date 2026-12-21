@@ -5,7 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ChevronDown, Clock, QrCode, RefreshCw, XCircle } from "lucide-react";
+import {
+  BookmarkCheck,
+  ChevronDown,
+  Clock,
+  QrCode,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -29,7 +36,7 @@ import {
 import { clearPendingOrder } from "@/features/checkout/pending-order";
 import { TIER_COLOR, tierForSpend, tierProgress } from "@/features/tiers/lib";
 import { TierGem } from "@/features/tiers/components/tier-gem";
-import { requestAbandon } from "../abandon";
+import { requestAbandon, wasAbandoned } from "../abandon";
 import type { PaymentView } from "../types";
 import { BankApps } from "./bank-apps";
 import { RewardsPanel } from "./rewards-panel";
@@ -149,6 +156,17 @@ export function PaymentPanel({
    */
   const [cancelled, setCancelled] = React.useState(view.cancelled);
   /**
+   * Цуцлагдсан захиалга «Дараа захиалах»-д хадгалагдсан хэвээр эсэх —
+   * серверээс (view, status, abandon хариу), хэзээ ч таамгаар биш.
+   */
+  const [saved, setSaved] = React.useState(view.savedForLater);
+  /**
+   * Энэ табд захиалгыг аль хэдийн орхисон (`markAbandoned`) бол хуудас
+   * хуучин `view`-тэй дахин mount болсон байна — бодит төлвийг уншиж дуустал
+   * QR, банкны апп, «Хадгалах»/mock товчийг харуулахгүй.
+   */
+  const [verifying, setVerifying] = React.useState(false);
+  /**
    * Хүргэх өдөр нь төлбөр төлөгдсөн мөчид ахьж болно (migration 0069: 09:00-аас
    * хойш төлсөн бол тэр өдөр хүргэх боломж аль хэдийн өнгөрсөн). Хуудас
    * нээгдэхэд уншсан өдөр нь тийм тохиолдолд хуучирдаг тул төлөгдсөн гэсэн
@@ -187,13 +205,17 @@ export function PaymentPanel({
       const data = (await res.json()) as {
         paid?: boolean;
         cancelled?: boolean;
+        saved?: boolean;
         deliverOn?: string | null;
       };
       if (data?.paid) {
         if (data.deliverOn) setDeliverOn(data.deliverOn);
         setPaid(true);
       }
-      if (data?.cancelled) setCancelled(true);
+      if (data?.cancelled) {
+        setSaved(Boolean(data.saved));
+        setCancelled(true);
+      }
       // Аль аль нь poller-ийн төгсгөл: цааш хүлээх зүйл алга.
       return Boolean(data?.paid) || Boolean(data?.cancelled);
     },
@@ -256,6 +278,38 @@ export function PaymentPanel({
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [isQpay, waiting, view.mock, check, reserveEnd]);
+
+  // Back/forward-аар хуучин төлбөрийн хуудас сэргэх хоёр зам:
+  //  1. Next-ийн router cache (client-side `router.push`-ын дараах Safari
+  //     back-swipe) — компонент хуучин `view`-тэй ДАХИН MOUNT болно. Энэ
+  //     табд захиалгыг орхисон тэмдэг байвал зурахаас өмнө (layout effect)
+  //     төлөв шалгах горимд орж, серверээс уншина.
+  //  2. Браузерын bfcache (`pageshow.persisted`) — компонент mount хэвээр,
+  //     state нь хуучин. Тэр үед ч нэг удаа уншина.
+  // Хоёулаа хямд DB уншилт (`verify`-гүй) — QPay руу хүрэхгүй.
+  const initiallyWaiting = !view.paid && !view.cancelled;
+  React.useLayoutEffect(() => {
+    if (!initiallyWaiting || !wasAbandoned(token)) return;
+    let alive = true;
+    setVerifying(true);
+    check(false)
+      .catch(() => false)
+      .finally(() => {
+        if (alive) setVerifying(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [initiallyWaiting, token, check]);
+
+  React.useEffect(() => {
+    if (!initiallyWaiting) return;
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void check(false).catch(() => {});
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [initiallyWaiting, check]);
 
   // Хуудас дээр байх зуур төлөгдвөл серверийн view хуучирсан (хүрдний эрх
   // төлөгдөхөд л олгогдоно) — төлсний дараах дэлгэцэд шинийг нь авна.
@@ -353,7 +407,11 @@ export function PaymentPanel({
         body: JSON.stringify({ token }),
       });
       if (!res.ok) {
-        setError("Симуляц бүтсэнгүй.");
+        // Захиалга энэ хооронд цуцлагдсан/хадгалагдсан (409) бол бодит
+        // төлвийг уншиж тэр дэлгэц рүү шилжинэ — «бүтсэнгүй» гэж үлдэхгүй.
+        const resolved =
+          res.status === 409 && (await check(false).catch(() => false));
+        if (!resolved) setError("Симуляц бүтсэнгүй.");
         return;
       }
       const data = (await res.json().catch(() => null)) as {
@@ -377,7 +435,12 @@ export function PaymentPanel({
     const result = await requestAbandon(token, saveForLater);
     if (!result.ok) {
       if (result.paid) setPaid(true);
-      else setError(result.message);
+      // Аль хэдийн хадгалсан/цуцалсан — давхар хадгалалт үүсгэхгүй, бодит
+      // төлвийг (хадгалсан эсвэл цуцлагдсан) харуулна.
+      else if (result.cancelled) {
+        setSaved(result.saved);
+        setCancelled(true);
+      } else setError(result.message);
       return;
     }
     clearPendingOrder(token);
@@ -393,6 +456,8 @@ export function PaymentPanel({
     }
   }
 
+  if (verifying) return <VerifyingState />;
+  if (cancelled && saved) return <SavedForLaterState />;
   if (cancelled) return <CancelledState token={token} />;
   if (paid && view.giftCard)
     return <GiftCardPaidState view={view} giftCard={view.giftCard} />;
@@ -1281,6 +1346,53 @@ function GiftCardPaidState({
 function monthDay(day: string): string {
   const [, m, d] = day.split("-");
   return `${Number(m)} сарын ${Number(d)}`;
+}
+
+/** Хуучин хуудас сэргэсний дараа бодит төлвийг уншиж буй богино агшин. */
+function VerifyingState() {
+  return (
+    <div
+      role="status"
+      className="text-muted-foreground mx-auto flex max-w-lg flex-col items-center gap-3 px-4 pt-16 pb-10 text-sm"
+    >
+      <RefreshCw className="size-5 animate-spin" aria-hidden="true" />
+      Захиалгын төлөв шалгаж байна…
+    </div>
+  );
+}
+
+/**
+ * «Дараа захиалахаар хадгалах» дарсны дараа энэ хуудас руу буцаж ирсэн
+ * (Safari back-swipe, reload, өөр таб). Захиалга цуцлагдаж, нэхэмжлэл нь
+ * хүчингүй болсон — QR, апп, «төлнө үү» гэж санал болгохгүй; үргэлжлүүлэх
+ * цорын ганц зам бол «Дараа» табын «Захиалах» (шинэ захиалга, шинэ нэхэмжлэл).
+ * Сервер `saved_checkouts`-д мөр байгааг баталсан үед л гарна.
+ */
+function SavedForLaterState() {
+  return (
+    <div className="mx-auto max-w-lg px-4 pt-6 pb-10 text-center md:pt-10 md:pb-16">
+      <span className="bg-secondary text-foreground mx-auto flex size-16 items-center justify-center rounded-full">
+        <BookmarkCheck className="size-8" strokeWidth={2} />
+      </span>
+      <h1 className="mt-6 text-3xl font-semibold tracking-tight text-balance">
+        Дараа захиалахаар хадгалсан байна
+      </h1>
+      <p className="text-muted-foreground mt-2 text-pretty">
+        Энэ төлбөрийн нэхэмжлэл хүчингүй болсон. «Миний захиалга» → «Дараа»
+        хэсгээс «Захиалах» дарж үргэлжлүүлнэ үү.
+      </p>
+      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        <Button asChild className="bg-cta text-cta-foreground hover:bg-cta/90">
+          <Link href="/account/orders?tab=saved">
+            Хадгалсан захиалгаа харах
+          </Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href="/catalog">Дэлгүүр үзэх</Link>
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /**
