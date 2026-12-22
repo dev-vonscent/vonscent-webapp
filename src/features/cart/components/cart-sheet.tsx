@@ -30,6 +30,7 @@ import { CartSizeSelect } from "@/features/cart/components/cart-size-select";
 import { useCartSelection } from "@/features/cart/use-cart-selection";
 import { useExtrasAvailability } from "@/features/extras/use-extras-availability";
 import { CartExtraLine } from "@/features/extras/components/cart-extra-line";
+import { SealedCartNote } from "@/features/cart/components/sealed-cart-note";
 import {
   unavailableLabel,
   useCartAvailability,
@@ -456,20 +457,34 @@ export function CartSheet({
                   </button>
                 </div>
               )}
-              <div className="flex items-center justify-between text-sm">
-                {/* Сонгосон мөрийн тоо дээрх «Бүгдийг сонгох n/m»-д байгаа. */}
-                <span className="text-muted-foreground">Барааны дүн</span>
-                <span className="font-medium tabular-nums">
-                  {formatPrice(subtotal)}
-                </span>
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between">
+                  {/* Сонгосон мөрийн тоо дээрх «Бүгдийг сонгох n/m»-д байгаа. */}
+                  <span className="text-muted-foreground">Барааны дүн</span>
+                  <span className="font-medium tabular-nums">
+                    {formatPrice(subtotal)}
+                  </span>
+                </div>
+                {/* Дүн биш: төлбөр нь хүргэлтийн бүсээс хамаарна, бүс нь
+                    checkout-д хаяг сонгосны дараа л мэдэгдэнэ. Checkout-ийн
+                    хураангуйтай ижил «Хаягаас хамаарна». */}
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Хүргэлт</span>
+                  <span className="text-muted-foreground">
+                    Хаягаас хамаарна
+                  </span>
+                </div>
               </div>
               <GiftProgressNote subtotal={subtotal} />
-              {/* No figure here on purpose: the fee depends on the delivery
-                  zone, which is only known once an address is chosen. */}
-              <p className="text-muted-foreground text-xs text-balance">
-                Хүргэлтийн төлбөр хаягийн байршлаас хамааран ялгаатай байна —
-                эцсийн дүнг захиалгын хуудаснаас харна уу.
-              </p>
+              <SealedCartNote
+                extras={extras}
+                isSelected={isExtraSelected}
+                otherSelected={
+                  items.some((i) => isItemSelected(i.key)) ||
+                  collections.some((c) => isCollectionSelected(c.key)) ||
+                  extras.some((e) => !e.sealed && isExtraSelected(e.key))
+                }
+              />
               {noneSelected ? (
                 <Button
                   className="bg-cta text-cta-foreground hover:bg-cta/90 w-full"

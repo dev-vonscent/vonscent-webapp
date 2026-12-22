@@ -77,6 +77,10 @@
      only hue in the system besides destructive red, and it reads at 8.77:1 on
      `card` — see The 4.5 Rule in DESIGN.md. */
   --warning: #e0a355;
+  /* Анхааруулгын карт, pill (`.warning-callout`, «Купон ашиглах
+     боломжгүй») — dark темд --warning-ээс, light темд тусдаа шар. */
+  --warning-surface: color-mix(in oklab, var(--warning) 15%, transparent);
+  --warning-edge: color-mix(in oklab, var(--warning) 40%, transparent);
 
   /* no borders */
   --border: transparent;
@@ -168,6 +172,8 @@
   --success: #4b5563;
   --live: #15803d;
   --warning: #8a5200; /* 6.12:1 on card */
+  --warning-surface: #fbf3e4; /* --warning текст 5.8:1 */
+  --warning-edge: #ebc35e;
 
   --border: transparent;
   --input: transparent;
@@ -230,6 +236,8 @@
   --success: #3b5578;
   --live: #15803d;
   --warning: #8a5200; /* 6.01:1 on card */
+  --warning-surface: #fbf3e4;
+  --warning-edge: #ebc35e;
 
   --border: transparent;
   --input: transparent;
@@ -367,6 +375,8 @@
   --success: #7d4457;
   --live: #15803d;
   --warning: #8a4a12; /* 5.92:1 on card */
+  --warning-surface: #fbf3e4;
+  --warning-edge: #ebc35e;
 
   --border: transparent;
   --input: transparent;
@@ -444,6 +454,7 @@
   --color-announce-chip: var(--announce-chip);
   --color-announce-chip-accent: var(--announce-chip-accent);
   --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -878,6 +889,13 @@
   .chrome-rule-t {
     border-top: 1px solid
       color-mix(in oklab, var(--foreground) 10%, transparent) !important;
+  }
+  /* Хоёр дахь үл хамаарах: анхааруулгын карт (design.md §6 «Border
+     хэрэглэхгүй»). Дээрх `*`-ийн дүрмийг utility (`border-warning/40`)
+     дарж чадахгүй тул ижил аргаар — энэ layer-т class-аар. Өнгө нь
+     `--warning-edge`-ээс (dark: --warning 40%, light: шар). */
+  .warning-callout {
+    border: 1px solid var(--warning-edge) !important;
   }
   /* Focus, the vonscent way.
      Pointer interaction stays completely clean — no ring on click or tap.
