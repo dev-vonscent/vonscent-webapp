@@ -417,9 +417,13 @@ export const PREPARABLE_ORDER_STATUSES = [
   "shipping",
 ] as const satisfies readonly OrderStatus[];
 
-/** Хүргэлтийн шошго хэвлэж болох төлөв (0202, `label_print`) — клиент 2026-11. */
+/**
+ * Хүргэлтийн шошго хэвлэж болох төлөв (0202, `label_print`). `shipping` нь
+ * 11:00-ийн `auto_dispatch_orders`-ийн дараа хоцорч хэвлэх боломж (2026-12).
+ */
 export const LABEL_PRINTABLE_ORDER_STATUSES = [
   "confirmed",
+  "shipping",
 ] as const satisfies readonly OrderStatus[];
 
 /** Нэг удаад хэвлэх шошгоны дээд тоо — жагсаалтын нэг хуудас (50). */

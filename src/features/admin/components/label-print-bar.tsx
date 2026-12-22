@@ -17,16 +17,21 @@ import type { OrderRow } from "@/db/types";
  * Захиалгын жагсаалтын дээрх шошго хэвлэх мөр (0202, `label_print`):
  * хэвлэгч холбох, сонгосон захиалгуудын «Хаяг хэвлэх» (45×60, логотой) ба
  * «Усны шошго» (40×15 хос цаас). Хоёр өөр цаас тул тусдаа товч. Хаягийн
- * шошго бүгд хэвлэгдвэл сонголт цэвэрлэгдэнэ.
+ * шошго бүгд хэвлэгдвэл сонголт цэвэрлэгдэнэ. «Бүгдийг сонгох» нь зөвхөн
+ * хаягийн шошго нь хэвлэгдээгүй захиалгыг сонгоно (`selectAllCount`).
  */
 export function LabelPrintBar({
   orders,
-  printableCount,
+  selectAllCount,
+  allSelected,
   onSelectAll,
   onClear,
 }: {
   orders: OrderRow[];
-  printableCount: number;
+  /** «Бүгдийг сонгох»-д орох (хаягийн шошго хэвлэгдээгүй) захиалгын тоо. */
+  selectAllCount: number;
+  /** Тэдгээр бүгд сонгогдсон эсэх. */
+  allSelected: boolean;
   onSelectAll: () => void;
   onClear: () => void;
 }) {
@@ -45,7 +50,6 @@ export function LabelPrintBar({
   }
 
   const selectedCount = orders.length;
-  const allSelected = selectedCount > 0 && selectedCount === printableCount;
   return (
     <div className="bg-card space-y-2 rounded-2xl px-3 py-2.5 md:px-4">
       {/* Нэг мөр: хэвлэгч · сонголтын төлөв · хэвлэх товчнууд. Өмнө нь
@@ -64,12 +68,14 @@ export function LabelPrintBar({
                 variant="ghost"
                 size="sm"
                 className="text-muted-foreground hover:text-foreground h-8 px-2 underline underline-offset-4"
-                onClick={allSelected ? onClear : onSelectAll}
+                onClick={
+                  allSelected || selectAllCount === 0 ? onClear : onSelectAll
+                }
                 disabled={p.busy !== null}
               >
-                {allSelected
+                {allSelected || selectAllCount === 0
                   ? "Сонголт цуцлах"
-                  : `Бүгдийг сонгох (${printableCount})`}
+                  : `Бүгдийг сонгох (${selectAllCount})`}
               </Button>
             </>
           ) : (
@@ -77,7 +83,7 @@ export function LabelPrintBar({
               <span className="text-muted-foreground">
                 Шошго хэвлэх захиалгаа сонгоно уу
               </span>
-              {printableCount > 0 && (
+              {selectAllCount > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -85,7 +91,7 @@ export function LabelPrintBar({
                   onClick={onSelectAll}
                   disabled={p.busy !== null}
                 >
-                  Бүгдийг сонгох ({printableCount})
+                  Бүгдийг сонгох ({selectAllCount})
                 </Button>
               )}
             </>
