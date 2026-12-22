@@ -52,7 +52,7 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
   function addToCart(mode: "add" | "buy-now" = "add"): boolean {
     if (!priceRow || !available) return false;
     const put = mode === "buy-now" ? startBuyNowCollection : addCollection;
-    put(toCartCollection(collection, priceRow));
+    put(toCartCollection(collection, priceRow, cutoutOn));
     // Барааны хуудсын адил «Захиалах» ч AddToCart болно (`product-purchase.tsx`).
     trackAddToCart({
       id: collection.id,

@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isCutoutUrl } from "@/lib/packshot";
 import { BOTTLE_KIND, bottleKind } from "../lib/bottle-kind";
 import { BOTTLE_BADGE } from "../lib/sections";
 import {
@@ -84,7 +85,21 @@ export function ExtraCard({
           compact ? "rounded-xl" : "rounded-2xl",
         )}
       >
-        {extra.image ? (
+        {extra.image && isCutoutUrl(extra.image) ? (
+          // Cutout (тунгалаг сав) — барааны карттай ижил: нэг өнгийн фон,
+          // бүтнээр (`ProductCardImage`).
+          <>
+            <div aria-hidden className="bg-packshot absolute inset-0" />
+            <Image
+              src={extra.image}
+              alt={extra.name}
+              fill
+              sizes={sizes}
+              data-cutout=""
+              className="object-contain transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-3 group-hover:-rotate-3 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 motion-reduce:group-hover:rotate-0"
+            />
+          </>
+        ) : extra.image ? (
           <Image
             src={extra.image}
             alt={extra.name}

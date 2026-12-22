@@ -122,6 +122,7 @@ export default function WishlistPage() {
   const collectionIds = useWishlist((s) => s.collectionIds ?? EMPTY_IDS);
   const giftCardIds = useWishlist((s) => s.giftCardIds ?? EMPTY_IDS);
   const giftCardsEnabled = useFeatureFlag("gift_cards");
+  const cutoutOn = useFeatureFlag("packshot_cutout");
   const clearWishlist = useWishlist((s) => s.clear);
   const addToCart = useCart((s) => s.add);
   const addCollection = useCart((s) => s.addCollection);
@@ -173,10 +174,13 @@ export default function WishlistPage() {
   // «Бүгдийг сагслах» яг юу нэмэхийг нэг газраас: ус, багц бүрийн хамгийн
   // хямд авч болох хэмжээ. Тоо, нийт дүн хоёулаа эндээс — товч дээрх тоо,
   // толгой хэсгийн дүн, сагсанд очих дүн гурав зөрөхгүй.
-  const productLines = React.useMemo(() => wishlistCartLines(items), [items]);
+  const productLines = React.useMemo(
+    () => wishlistCartLines(items, cutoutOn),
+    [items, cutoutOn],
+  );
   const bundleLines = React.useMemo(
-    () => wishlistBundleLines(bundles),
-    [bundles],
+    () => wishlistBundleLines(bundles, cutoutOn),
+    [bundles, cutoutOn],
   );
   const addableCount = productLines.length + bundleLines.length;
   const totalValue =

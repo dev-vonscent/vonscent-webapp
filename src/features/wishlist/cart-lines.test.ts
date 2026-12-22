@@ -99,7 +99,7 @@ describe("wishlistCartLines («Бүгдийг сагслах»)", () => {
   });
 
   it("зөвхөн зарагдаж буй усыг хамгийн хямд хэмжээгээр нь нэмнэ", () => {
-    const lines = wishlistCartLines([soldOut, live, comingSoon]);
+    const lines = wishlistCartLines([soldOut, live, comingSoon], false);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
       productId: "live",
@@ -110,7 +110,7 @@ describe("wishlistCartLines («Бүгдийг сагслах»)", () => {
   });
 
   it("«Тун удахгүй» ба дууссан ус л байвал юу ч нэмэхгүй", () => {
-    expect(wishlistCartLines([soldOut, comingSoon])).toEqual([]);
+    expect(wishlistCartLines([soldOut, comingSoon], false)).toEqual([]);
   });
 
   it("soldOut=false боловч зарагдах хэмжээгүй усыг алгасна", () => {
@@ -119,7 +119,18 @@ describe("wishlistCartLines («Бүгдийг сагслах»)", () => {
       soldOut: false,
       variants: [variant("stale-5", 5, 30000, false)],
     });
-    expect(wishlistCartLines([stale])).toEqual([]);
+    expect(wishlistCartLines([stale], false)).toEqual([]);
+  });
+
+  it("туг нээлттэй, cutout байвал сагсанд cutout зураг очно", () => {
+    const withCutout = product({
+      ...live,
+      image: { url: "/old.webp", alt: "", cutoutUrl: "/cutout-1.webp" },
+    });
+    expect(wishlistCartLines([withCutout], true)[0]?.image).toBe(
+      "/cutout-1.webp",
+    );
+    expect(wishlistCartLines([withCutout], false)[0]?.image).toBe("/old.webp");
   });
 });
 

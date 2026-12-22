@@ -44,6 +44,7 @@ import { getNoteImages } from "@/features/notes/server";
 import { getScentFamilyLabels } from "@/features/taxonomy/api";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { formatPrice } from "@/lib/format";
+import { isCutoutUrl } from "@/lib/packshot";
 import { pageMetadata } from "@/lib/seo";
 
 /**
@@ -142,7 +143,9 @@ export default async function ExtraPage({
           }
         : null;
   const scent = notes
-    ? { hasNotes: notes.top.length + notes.heart.length + notes.base.length > 0 }
+    ? {
+        hasNotes: notes.top.length + notes.heart.length + notes.base.length > 0,
+      }
     : null;
   // Бүтэн / үлдэгдэлтэй шил: дотор нь үнэртэн бий — барааны хуудастай ижил
   // нотын зураг (`note_images`) ба «Үнэртний мэдээлэл» (төрөл, хүйс, барилт,
@@ -175,7 +178,12 @@ export default async function ExtraPage({
   // савны зураг (3) шилэнд хамааралгүй тул авахгүй.
   const notesImage = scentProduct?.images[1];
   const gallery = [
-    ...ownImages.map((url) => ({ url, alt: card.name })),
+    // Cutout (0239) — галерей тунгалаг савыг фон дээр бүтнээр харуулна.
+    ...ownImages.map((url) => ({
+      url,
+      alt: card.name,
+      cutoutUrl: isCutoutUrl(url) ? url : null,
+    })),
     ...(notesImage && !ownImages.includes(notesImage.url)
       ? [{ ...notesImage, alt: `${card.name} — үнэрийн нот` }]
       : []),

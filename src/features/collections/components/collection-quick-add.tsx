@@ -50,6 +50,7 @@ export function CollectionQuickAdd({
   );
   const [added, setAdded] = React.useState(false);
   const bundlesOn = useFeatureFlag("sale_event_bundles");
+  const cutoutOn = useFeatureFlag("packshot_cutout");
   const addCollection = useCart((s) => s.addCollection);
 
   const priceRow = collection.prices.find((p) => p.ml === ml) ?? null;
@@ -57,7 +58,7 @@ export function CollectionQuickAdd({
 
   function onAdd() {
     if (!priceRow || !available) return;
-    addCollection(toCartCollection(collection, priceRow));
+    addCollection(toCartCollection(collection, priceRow, cutoutOn));
     trackAddToCart({
       id: collection.id,
       name: `${collection.name} ${ml}ml`,
