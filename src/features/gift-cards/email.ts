@@ -6,6 +6,8 @@ import { emailAssetUrl } from "@/lib/email/asset-url";
 import { env } from "@/lib/env";
 import { formatPrice } from "@/lib/format";
 import { resolveRecipient } from "@/lib/notify/customer-email";
+import { paidOrderPerks } from "@/lib/notify/order-email-perks";
+import { orderRewards, ownerRewards } from "@/features/payment/rewards";
 import { notifyAdmin, tgEscape } from "@/lib/notify/telegram";
 import type { GiftCardRow } from "@/db/types";
 import { formatGiftAmount } from "./lib";
@@ -32,6 +34,27 @@ type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
 /** Автомат дахин оролдлогын дээд тоо (cron). Гараар илгээх нь тусдаа хязгаартай. */
 export const MAX_AUTO_SENDS = 5;
+
+/**
+ * Бүтэлгүйтсэн илгээлтийн дараагийн оролдлого хүртэлх хамгийн бага зай,
+ * `send_count` (өмнөх оролдлогын тоо)-оор. Cron (цагт 1 + 09:15/30/45) ба
+ * энэ зайгаар 09:00-д унасан товлосон карт ≈09:15, 09:45, 11:00, 13:00-д
+ * дахин оролдоно — 10:00-аар тасрахгүй, тэр өдөртөө дуусна. 5 дахь нь
+ * бүтэлгүйтвэл админд анхааруулга (`alertSendGaveUp`).
+ */
+const RETRY_BACKOFF_MIN = [0, 15, 30, 60, 120] as const;
+
+/** `send_count` удаа оролдсон картыг одоо дахин оролдож болох эсэх. Exported for tests. */
+export function retryDue(
+  card: Pick<GiftCardRow, "send_count" | "updated_at">,
+  now = Date.now(),
+): boolean {
+  if (card.send_count <= 0) return true;
+  const gap =
+    RETRY_BACKOFF_MIN[Math.min(card.send_count, RETRY_BACKOFF_MIN.length - 1)];
+  // Cron-ийн цохилт минутын эхэнд яг таардаггүй — 1 минутын зөрүүг зөвшөөрнө.
+  return now - new Date(card.updated_at).getTime() >= (gap - 1) * 60e3;
+}
 
 /**
  * Resend-ийн үнэгүй багц: өдөрт 100, сард 3,000 имэйл, секундэд ~2 хүсэлт
@@ -161,7 +184,10 @@ async function alertSendGaveUp(supabase: Admin, card: GiftCardRow) {
 }
 
 /**
- * Худалдан авагчийн баримт — карт идэвхжлээ (+ «Өөрөө өгнө» бол код).
+ * Худалдан авагчийн баримт — карт идэвхжлээ (+ хуучин «Өөрөө өгнө» бол код).
+ * Худалдан авагчийн бодитоор авсан урамшуулал (V point, хүрдний эрх, купон,
+ * түвшин) барааны «Захиалга баталгаажлаа»-тай ижил хэлбэрээр
+ * (`paidOrderPerks`). Хүлээн авагчийн имэйлд урамшуулал БАЙХГҮЙ.
  * `true` = дууссан (илгээсэн, эсвэл илгээх хаяггүй); `false` = дахин оролдоно.
  */
 async function sendBuyerReceipt(
@@ -171,22 +197,48 @@ async function sendBuyerReceipt(
 ): Promise<boolean> {
   const { data } = await supabase
     .from("orders")
-    .select("order_no, total, user_id, contact_email")
+    .select(
+      "id, order_no, subtotal, total, user_id, contact_email, status, payment_status, order_type",
+    )
     .eq("id", orderId)
     .maybeSingle();
   const order = data as {
+    id: string;
     order_no: string;
+    subtotal: number;
     total: number;
     user_id: string | null;
     contact_email: string | null;
+    status: string;
+    payment_status: string;
+    order_type: "goods" | "gift_card";
   } | null;
   if (!order) return true;
+  const base = env.siteUrl.replace(/\/+$/u, "");
   const to = await resolveRecipient(supabase, order);
   if (!to) return true;
-  const base = env.siteUrl.replace(/\/+$/u, "");
+  // Урамшууллыг уншиж чадахгүй бол баримт түүнгүйгээр явна.
+  const [rewards, owner] = order.user_id
+    ? await Promise.all([
+        orderRewards(supabase, order.id).catch(() => null),
+        ownerRewards(supabase, order, true).catch(() => null),
+      ])
+    : [null, null];
+  const perks = order.user_id
+    ? paidOrderPerks({
+        siteUrl: base,
+        isMember: true,
+        rewards,
+        reviewPoints: 0,
+        owner,
+        source: "gift_card",
+      })
+    : null;
   const self = !card.recipient_email;
   const scheduled =
-    !self && card.send_at !== null && new Date(card.send_at).getTime() > Date.now();
+    !self &&
+    card.send_at !== null &&
+    new Date(card.send_at).getTime() > Date.now();
   const { html, text } = renderEmail({
     preheader: `${order.order_no} — бэлгийн карт идэвхжлээ`,
     hero: {
@@ -209,6 +261,7 @@ async function sendBuyerReceipt(
       { label: "Нийт төлсөн", value: formatPrice(order.total), strong: true },
     ],
     code: self ? { label: "Бэлгийн код", value: card.code } : undefined,
+    perks: perks ?? undefined,
     cta: { label: "Картаа харах", href: `${base}/account/gift-cards` },
     footerNotes: [
       "Бэлгийн картыг буцаах боломжгүй.",
@@ -255,7 +308,10 @@ export async function deliverGiftCardOrder(orderId: string): Promise<void> {
  * чадаагүй бол эзэмшлийг буцааж, cron дахин оролдоно (self картад код
  * агуулдаг тул алдагдах ёсгүй).
  */
-async function notifyBuyer(supabase: Admin, card: GiftCardRow): Promise<boolean> {
+async function notifyBuyer(
+  supabase: Admin,
+  card: GiftCardRow,
+): Promise<boolean> {
   const at = new Date().toISOString();
   const { data: claimed } = await supabase
     .from("gift_cards")
@@ -309,7 +365,10 @@ export async function retryPendingGiftCardEmails(): Promise<number> {
     .limit(CRON_SEND_BATCH);
   let n = 0;
   for (const card of (data as GiftCardRow[] | null) ?? []) {
-    if (await sendToRecipient(supabase, card, { manual: false, actor: null })) n++;
+    // Саяхан бүтэлгүйтсэн бол дараагийн цохилтыг хүлээнэ (`RETRY_BACKOFF_MIN`).
+    if (!retryDue(card)) continue;
+    if (await sendToRecipient(supabase, card, { manual: false, actor: null }))
+      n++;
   }
   return n;
 }
@@ -338,7 +397,12 @@ export type ResendResult =
   | { ok: true; email: string; scheduled?: string }
   | {
       ok: false;
-      error: "NOT_FOUND" | "NOT_ACTIVE" | "TOO_MANY" | "TOO_SOON" | "SEND_FAILED";
+      error:
+        | "NOT_FOUND"
+        | "NOT_ACTIVE"
+        | "TOO_MANY"
+        | "TOO_SOON"
+        | "SEND_FAILED";
     };
 
 /** Гараар илгээх дээд тоо (нэг картад, автомат оролдлогыг тоолохгүй). */
@@ -349,12 +413,17 @@ export const MANUAL_SEND_COOLDOWN_MIN = 5;
 /**
  * Худалдан авагч картаа имэйлээр илгээх/дахин илгээх, хаягийг засах
  * (gift-cards-plan §2.2, §6.4). Эрх: `buyerId` (route-ээс) эсвэл админ (null).
+ *
+ * Товч дарахад ЯГ ОДОО илгээнэ — товлосон илгээлтийн cron хүлээхгүй
+ * (клиент, 2026-12-21). Товлосон, хараахан илгээгээгүй картад
+ * `keepSchedule` = хаягийг л засаж, товлосон өдрөө үлдээнэ.
  */
 export async function resendGiftCard(input: {
   cardId: string;
   email: string;
   buyerId: string | null;
   actor: string;
+  keepSchedule?: boolean;
 }): Promise<ResendResult> {
   const supabase = createAdminClient();
   if (!supabase) return { ok: false, error: "SEND_FAILED" };
@@ -392,9 +461,10 @@ export async function resendGiftCard(input: {
       to: email,
     });
   }
-  // Товлосон, хараахан илгээгээгүй карт: хаягийг л засна — сюрприз нь
-  // товлосон өдөртөө (cron) очно.
+  // Товлосон, хараахан илгээгээгүй картад «Зөвхөн хаягаа засах» — сюрприз
+  // нь товлосон өдөртөө (cron) очно.
   if (
+    input.keepSchedule &&
     !card.sent_at &&
     card.send_at &&
     new Date(card.send_at).getTime() > Date.now()
@@ -514,7 +584,11 @@ export async function sendGiftCardReminders(now = new Date()): Promise<number> {
       await logEvent(supabase, card.id, "reminded", null, { kind, ok });
       if (ok) n++;
       // Түр алдаа — дараагийн cron (өдрийн төсөв дотор) дахин оролдоно.
-      else await supabase.from("gift_cards").update({ [column]: null }).eq("id", card.id);
+      else
+        await supabase
+          .from("gift_cards")
+          .update({ [column]: null })
+          .eq("id", card.id);
     }
   }
   // «Өөрөө өгнө» карт — худалдан авагчид (0210), үлдсэн төсвөөр.
@@ -528,7 +602,10 @@ async function buyerRecipient(supabase: Admin, card: GiftCardRow) {
     .select("user_id, contact_email")
     .eq("id", card.order_id)
     .maybeSingle();
-  const order = data as { user_id: string | null; contact_email: string | null } | null;
+  const order = data as {
+    user_id: string | null;
+    contact_email: string | null;
+  } | null;
   return order ? resolveRecipient(supabase, order) : null;
 }
 
@@ -551,7 +628,10 @@ export async function notifyBuyerRedeemed(cardId: string): Promise<void> {
   const to = await buyerRecipient(supabase, card);
   if (!to) return;
   const { subject, doc } = buyerRedeemedEmail(card, env.siteUrl);
-  const { html, text } = renderEmail({ ...doc, unsubscribeUrl: to.unsubscribeUrl });
+  const { html, text } = renderEmail({
+    ...doc,
+    unsubscribeUrl: to.unsubscribeUrl,
+  });
   const ok = await pacedSend({
     to: to.email,
     subject,
@@ -559,7 +639,10 @@ export async function notifyBuyerRedeemed(cardId: string): Promise<void> {
     text,
     replyTo: STORE_INBOX,
   });
-  await logEvent(supabase, card.id, "buyer_notified", null, { kind: "redeemed", ok });
+  await logEvent(supabase, card.id, "buyer_notified", null, {
+    kind: "redeemed",
+    ok,
+  });
 }
 
 const BUYER_EXPIRY_COLUMN: Record<BuyerExpiryKind, string> = {
@@ -627,7 +710,8 @@ export async function sendBuyerExpiryReminders(
         p_user: card.buyer_id,
         p_kind: "gift_card",
         p_title: `${card.recipient_name}-д зориулсан бэлгийн карт ${days} хоногийн дараа дуусна`,
-        p_body: "Ашиглагдаагүй байна — холбоос эсвэл кодоо хүлээн авагчдаа дамжуулаарай.",
+        p_body:
+          "Ашиглагдаагүй байна — холбоос эсвэл кодоо хүлээн авагчдаа дамжуулаарай.",
         p_url: "/account/gift-cards",
         p_data: { giftCardId: card.id },
         p_dedupe: `gift_card:${card.id}:${kind}`,
@@ -636,7 +720,10 @@ export async function sendBuyerExpiryReminders(
       const to = await buyerRecipient(supabase, card);
       if (!to) continue;
       const { subject, doc } = buyerExpiryEmail(card, kind, env.siteUrl);
-      const { html, text } = renderEmail({ ...doc, unsubscribeUrl: to.unsubscribeUrl });
+      const { html, text } = renderEmail({
+        ...doc,
+        unsubscribeUrl: to.unsubscribeUrl,
+      });
       const ok = await pacedSend({
         to: to.email,
         subject,
@@ -651,7 +738,11 @@ export async function sendBuyerExpiryReminders(
       });
       if (ok) n++;
       // Түр алдаа — дараагийн cron дахин (хонх нь dedupe-тэй, давхардахгүй).
-      else await supabase.from("gift_cards").update({ [column]: null }).eq("id", card.id);
+      else
+        await supabase
+          .from("gift_cards")
+          .update({ [column]: null })
+          .eq("id", card.id);
     }
   }
   return n;

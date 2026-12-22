@@ -1,7 +1,13 @@
 import type { GiftCardStatus } from "@/db/types";
+import { money } from "./layout";
+
+/** Загварын дэлгэрэнгүй (маягт) хуудас — `/gift-cards/<designId>`. */
+export function giftDesignPath(designId: string): string {
+  return `/gift-cards/${encodeURIComponent(designId)}`;
+}
 
 /**
- * `/gift-cards`-ийн маягтын ноорог (sessionStorage): нэвтрэх рүү шилжихэд,
+ * `/gift-cards/<designId>`-ийн маягтын ноорог (sessionStorage): нэвтрэх рүү шилжихэд,
  * «Дараа захиалах»-аас үргэлжлүүлэхэд (`savedId`-тай) сэргээнэ.
  */
 export const GIFT_CARD_DRAFT_KEY = "vonscent:gift-card-draft";
@@ -24,9 +30,18 @@ export const GIFT_STATUS_LABEL: Record<GiftCardStatus, string> = {
   void: "Хүчингүй",
 };
 
+/** Төлвийн шошгоны өнгө — «Бэлгийн карт» ба «Миний захиалга» хоёуланд. */
+export const GIFT_STATUS_TONE: Record<GiftCardStatus, string> = {
+  pending: "bg-secondary text-muted-foreground",
+  active: "bg-success/10 text-success",
+  redeemed: "bg-secondary text-muted-foreground",
+  expired: "bg-destructive/10 text-destructive",
+  void: "bg-secondary text-muted-foreground",
+};
+
 /** ₮ → «100,000₮». Карт дээр мянганы таслалтай, зайгүй. */
 export function formatGiftAmount(amount: number): string {
-  return `${amount.toLocaleString("en-US")}₮`;
+  return money(amount);
 }
 
 /** RPC-ийн `redeem_gift_card`-тай ижил кодын хэвшүүлэлт (0179). */

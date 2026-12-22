@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useVPointHistory } from "../use-v-point";
+import { useVPointHistory, type VPointHistoryEntry } from "../use-v-point";
 
 /** Ledger reasons the RPCs write, in the customer's words. */
 const REASON_LABEL: Record<string, string> = {
@@ -20,6 +20,14 @@ const REASON_LABEL: Record<string, string> = {
   spin: "Хүрднээс хожсон",
   spin_cost: "Хүрд эргүүлсэн",
 };
+
+/** Шошго — бэлгийн карт худалдан авснаас цугларсныг тусад нь нэрлэнэ. */
+export function historyLabel(e: VPointHistoryEntry): string | undefined {
+  if (e.reason === "earn" && e.order?.order_type === "gift_card") {
+    return "Бэлгийн карт худалдан авсны урамшуулал";
+  }
+  return REASON_LABEL[e.reason];
+}
 
 /**
  * Онооны хөдөлгөөн. Ихэнх хэрэглэгч үлдэгдлээ л хардаг тул хуудсанд байнга
@@ -70,7 +78,7 @@ export function VPointHistoryDialog({
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {REASON_LABEL[e.reason] ??
+                    {historyLabel(e) ??
                       (earned ? "Оноо хуримтлуулсан" : "Оноо ашигласан")}
                   </p>
                   <p className="text-muted-foreground flex items-center gap-1 text-xs tabular-nums">

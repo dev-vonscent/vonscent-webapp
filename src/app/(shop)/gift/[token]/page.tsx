@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { env } from "@/lib/env";
 import { getGiftCardByToken } from "@/features/gift-cards/server";
-import { GiftCardFace } from "@/features/gift-cards/components/gift-card-face";
-import { GiftCardRedeemAction } from "@/features/gift-cards/components/gift-card-redeem";
+import { GiftCardSides } from "@/features/gift-cards/components/gift-card-sides";
+import {
+  GiftCardRedeemAction,
+  GiftCardRedeemed,
+} from "@/features/gift-cards/components/gift-card-redeem";
 import {
   GiftCardFaq,
   GiftCardSteps,
+  recipientSteps,
 } from "@/features/gift-cards/components/gift-card-steps";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +36,6 @@ export async function generateMetadata({
 }: {
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
-  if (!(await isFeatureEnabled("gift_cards"))) return BASE_METADATA;
   const { token } = await params;
   const card = await getGiftCardByToken(token, null);
   if (!card || card.status === "void") return BASE_METADATA;
@@ -73,7 +75,8 @@ export default async function GiftPage({
 }: {
   params: Promise<{ token: string }>;
 }) {
-  if (!(await isFeatureEnabled("gift_cards"))) notFound();
+  // Тугаас үл хамаарна (0237): туг зөвхөн шинэ худалдан авалтыг хаана, энэ
+  // хуудас нь төлсөн картын token-оор л нээгдэнэ.
   const { token } = await params;
   const supabase = await createClient();
   const {
@@ -94,24 +97,33 @@ export default async function GiftPage({
     : null;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4 pb-8 md:py-12">
-      {/* Нэрэнд тийн ялгал залгахгүй (Болд-оос/Сараа-гаас) — «Илгээгч: …». */}
-      <p className="text-muted-foreground text-sm">
-        Танд бэлэг ирлээ · Илгээгч:{" "}
+    <div className="mx-auto max-w-2xl px-4 pt-4 pb-10 md:py-12">
+      {/* Нэрэнд тийн ялгал залгахгүй (Болд-оос/Сараа-гаас) — «Илгээгч: …».
+          Хүлээн авагчийг нэрээр нь угтана (OG гарчигтай ижил). */}
+      <p className="text-muted-foreground text-center text-sm">
+        {card.recipientName ? `${card.recipientName}, танд` : "Танд"} бэлэг
+        ирлээ · Илгээгч:{" "}
         <span className="text-foreground font-medium">{card.fromName}</span>
       </p>
       <h1
         data-page-title
-        className="mt-1 text-3xl font-semibold tracking-tight"
+        className="mt-1 text-center text-3xl font-semibold tracking-tight"
       >
         {card.amount.toLocaleString("mn-MN")}₮-ийн бэлгийн карт
       </h1>
 
-      <GiftCardFace
+      {/* Нүүр ба мэндчилгээ (имэйлийн хоёр зурагтай ижил renderer). */}
+      <GiftCardSides
         className="mt-6"
         priority
         design={card.design}
-        text={card}
+        // Client component-д зөвхөн картын текст (бүх view биш).
+        text={{
+          amount: card.amount,
+          recipientName: card.recipientName,
+          message: card.message,
+          fromName: card.fromName,
+        }}
       />
 
       <div className="mt-6">
@@ -132,16 +144,20 @@ export default async function GiftPage({
             )}
           </>
         )}
-        {card.status === "redeemed" && (
+        {/* Хүлээн авагч өөрөө: redeem-ийн дараах `router.refresh()` энэ
+            салааг зурна — амжилтын дэлгэцтэй ижил (оноо, «Үнэртэн сонгох»
+            үндсэн, «V point-ийн дансаа харах» хоёрдогч). */}
+        {card.status === "redeemed" && card.redeemedByViewer && (
+          <GiftCardRedeemed points={card.amount} redeemedAt={card.redeemedAt} />
+        )}
+        {card.status === "redeemed" && !card.redeemedByViewer && (
           <div className="bg-secondary rounded-2xl p-6 text-center">
             <p className="font-semibold">
-              {card.redeemedByViewer
-                ? `Та энэ бэлгийг ${card.redeemedAt ? `${formatDate(card.redeemedAt)}-нд ` : ""}хүлээн авсан.`
-                : "Энэ бэлгийн карт аль хэдийн оноо болсон байна."}
+              Энэ бэлгийн карт аль хэдийн оноо болсон байна.
             </p>
             <Button
               asChild
-              className="bg-cta text-cta-foreground hover:bg-cta/90 mt-4"
+              className="bg-cta text-cta-foreground hover:bg-cta/90 mt-4 font-semibold"
             >
               <Link href="/catalog">Үнэртэн сонгох</Link>
             </Button>
@@ -167,13 +183,23 @@ export default async function GiftPage({
             <h2 id="gift-how" className="text-xl font-semibold tracking-tight">
               Хэрхэн ашиглах вэ
             </h2>
-            <GiftCardSteps className="mt-4 sm:grid-cols-1" />
+            {/* Нэвтэрсэн хүлээн авагчид бүртгэлийн алхам дахин гаргахгүй.
+                Худалдан авагч өөрөө нээвэл хүлээн авагчийн бүтэн дарааллыг
+                харуулна (холбоосоо дамжуулах хүн юу хийхийг мэднэ). */}
+            <GiftCardSteps
+              className="mt-4"
+              compact
+              steps={recipientSteps(
+                user && !card.viewerIsBuyer ? "signed-in" : "guest",
+                card.amount,
+              )}
+            />
           </section>
           <section className="mt-12" aria-labelledby="gift-faq">
             <h2 id="gift-faq" className="text-xl font-semibold tracking-tight">
               Түгээмэл асуулт
             </h2>
-            <GiftCardFaq className="mt-2" />
+            <GiftCardFaq className="mt-1" />
           </section>
         </>
       )}

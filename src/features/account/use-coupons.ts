@@ -6,8 +6,9 @@ import type { WalletCoupon } from "./components/coupons";
 export const WALLET_QUERY_KEY = ["account", "coupons"] as const;
 
 /** The customer's coupons — every status, one row each (0104). */
-export function useWallet() {
+export function useWallet(enabled = true) {
   return useQuery<WalletCoupon[]>({
+    enabled,
     queryKey: WALLET_QUERY_KEY,
     queryFn: async () => {
       const res = await fetch("/api/account/coupons", { cache: "no-store" });

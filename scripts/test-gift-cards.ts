@@ -1,7 +1,7 @@
 /**
- * Бэлгийн картын integration тест (0179, gift-cards-plan §4) — бодит Postgres.
+ * Бэлгийн картын integration тест (0179, 0210, 0212, 0222, 0237) — бодит Postgres.
  *
- *   pnpm db:test-gift-cards-dev      # зөвхөн .env.dev
+ *   pnpm db:test-gift-cards-local    # локал Docker сан (зөвлөмж)
  *
  * Сценари бүр `begin … rollback` дотор: туг (`gift_cards`)-ийг transaction
  * дотор асааж, юу ч үлдээхгүй.
@@ -116,19 +116,39 @@ async function main() {
   const [buyer, recipient] = users.rows.map((r) => r.id);
 
   try {
-    await scenario(c, "Туг хаалттай → юу ч үүсэхгүй", async () => {
+    await scenario(c, "Туг хаалттай → шинэ худалдан авалт хаалттай", async () => {
       await setFlag(c, false);
       const err = await errorOf(c, "select place_gift_card_order($1, $2::jsonb)", [
         buyer,
         JSON.stringify(cardInput()),
       ]);
       check("FEATURE_DISABLED", err?.includes("FEATURE_DISABLED") ?? false, err);
-      const r = await errorOf(c, "select redeem_gift_card($1, 'VON-AAAA-AAAA')", [
-        recipient,
-      ]);
-      check("redeem FEATURE_DISABLED", r?.includes("FEATURE_DISABLED") ?? false, r);
+      // 0237: redeem тугийг шалгахгүй — байхгүй код ердийн NOT_FOUND.
+      const r = await redeem(c, recipient, "VON-AAAA-AAAA");
+      check("redeem тугаас үл хамаарна (NOT_FOUND)", r.reason === "NOT_FOUND", r);
+    });
+
+    await scenario(c, "Туг хаалттай үед өмнө төлсөн карт ажилласаар (0237)", async () => {
+      await setFlag(c, true);
+      const a = await place(c, buyer, { amount: 100000 });
+      const b = await place(c, buyer, { amount: 200000 });
+      await c.query("select mark_order_paid($1, null, 'mock')", [a.order_id]);
+      await c.query("select mark_order_paid($1, null, 'mock')", [b.order_id]);
+      const ka = await card(c, a.order_id);
+      const kb = await card(c, b.order_id);
+      await setFlag(c, false);
+
+      const r = await redeem(c, recipient, ka.code);
+      check("туг хаалттай — redeem амжилттай", r.ok === true && r.points === 100000, r);
+
+      await c.query(
+        "update gift_cards set expires_at = now() - interval '1 minute' where id = $1",
+        [kb.id],
+      );
       const { rows } = await c.query<{ n: number }>("select expire_gift_cards() as n");
-      check("cron 0 буцаана", rows[0].n === 0);
+      check("туг хаалттай — хугацаа дуусгах ажилласан", rows[0].n >= 1, rows[0]);
+      const kb2 = await card(c, b.order_id);
+      check("карт expired", kb2.status === "expired", kb2.status);
     });
 
     await scenario(c, "Validation", async () => {
@@ -190,22 +210,42 @@ async function main() {
       );
       check("earn нэг л мөр (idempotent)", earn.rows.length <= 1, earn.rows);
       if (earn.rows.length === 1) {
-        const lock = (new Date(earn.rows[0].available_at).getTime() - Date.now()) / 86400e3;
-        check("earn түгжигдсэн, ~7 хоног", !earn.rows[0].released && lock > 6.9 && lock < 7.1, earn.rows[0]);
+        // 0210/0222: худалдан авагчийн оноо төлбөр орсон даруйд нээгдэнэ.
+        check("earn шууд нээгдсэн", earn.rows[0].released === true, earn.rows[0]);
         const mid = await points(c, buyer);
-        check("pending_points өссөн",
-          mid.pending_points === before.pending_points + earn.rows[0].delta, { before, mid });
+        check("loyalty_points өссөн",
+          mid.loyalty_points === before.loyalty_points + earn.rows[0].delta &&
+            mid.pending_points === before.pending_points, { before, mid });
       }
 
+      // 0212: картын төлсөн дүн түвшний зарцуулалтад ОРНО.
       const spendAfter = (
         await c.query<{ s: string }>("select user_lifetime_spend($1) as s", [buyer])
       ).rows[0].s;
-      check("зэрэглэлийн зарцуулалт өөрчлөгдөөгүй", spendAfter === spendBefore, { spendBefore, spendAfter });
+      check("түвшний зарцуулалт +100,000",
+        Number(spendAfter) === Number(spendBefore) + 100000, { spendBefore, spendAfter });
 
-      const spins = await c.query("select 1 from spin_wheel_credits where order_id = $1", [placed.order_id]);
-      check("хүрдний эрх олгоогүй", spins.rows.length === 0);
+      // 0212: хүрдний эрх 100,000₮ тутамд (туг, тохиргоо асаалттай бол).
+      const { rows: wheel } = await c.query<{ on: boolean; step: number }>(
+        `select feature_enabled('lucky_wheel') as on,
+                coalesce((select (value->>'orderSpinStep')::int from settings where key = 'spin'), 100000) as step`,
+      );
+      const expectSpins = wheel[0].on && wheel[0].step > 0 ? Math.floor(100000 / wheel[0].step) : 0;
+      const spins = await c.query<{ n: number }>(
+        "select coalesce(sum(spins), 0)::int as n from spin_wheel_credits where order_id = $1",
+        [placed.order_id],
+      );
+      check(`хүрдний эрх = ${expectSpins}`, spins.rows[0].n === expectSpins, spins.rows[0]);
+      // Босготой купон (0212): бусад захиалгатай ижил дүрэм — 100,000 < босго бол үгүй.
+      const { rows: cpRule } = await c.query<{ on: boolean; min: number }>(
+        `select coalesce((value->'autoGrant'->>'enabled')::boolean, false) as on,
+                coalesce((value->'autoGrant'->>'minTotal')::int, 0) as min
+           from settings where key = 'coupons'`,
+      );
+      const expectCoupon = (cpRule[0]?.on ?? false) && 100000 >= (cpRule[0]?.min ?? 0);
       const cps = await c.query("select 1 from coupons where source_order_id = $1", [placed.order_id]);
-      check("автомат купон олгоогүй", cps.rows.length === 0);
+      check(`босготой купон ${expectCoupon ? "олгосон" : "олгоогүй"}`,
+        (cps.rows.length > 0) === expectCoupon, { rule: cpRule[0], n: cps.rows.length });
 
       const rBefore = await points(c, recipient);
       const loose = k.code.replace(/-/g, " ").toLowerCase();
@@ -228,7 +268,9 @@ async function main() {
         check("худалдан авагчийн оноо нээгдсэн", rel.rows[0].released === true);
       }
 
-      const r2 = await redeem(c, buyer, null, k.token);
+      const own = await redeem(c, buyer, null, k.token);
+      check("худалдан авагч өөрөө → OWN_CARD (0210)", own.reason === "OWN_CARD", own);
+      const r2 = await redeem(c, recipient, null, k.token);
       check("давхар → ALREADY_REDEEMED", r2.reason === "ALREADY_REDEEMED", r2);
       const nf = await redeem(c, recipient, "VON-2222-2222");
       check("байхгүй код → NOT_FOUND", nf.reason === "NOT_FOUND", nf);
@@ -290,6 +332,37 @@ async function main() {
         [placed.order_id],
       );
       check("сэргээхийг хориглосон", restore?.includes("GIFT_CARD_ORDER_CANCELLED") ?? false, restore);
+    });
+
+    await scenario(c, "Hot tag зөвхөн барааны төлбөрөөр (0237)", async () => {
+      await setFlag(c, true);
+      await c.query("set local track_functions = 'all'");
+      const calls = async () =>
+        (
+          await c.query<{ n: number }>(
+            `select coalesce(sum(calls), 0)::int as n from pg_stat_xact_user_functions
+              where funcname = 'refresh_hot_tag'`,
+          )
+        ).rows[0].n;
+      const placed = await place(c, buyer, { amount: 100000 });
+      const n0 = await calls();
+      await c.query("select mark_order_paid($1, null, 'mock')", [placed.order_id]);
+      check("бэлгийн карт төлөгдөхөд дахин тооцохгүй", (await calls()) === n0, { n0 });
+      const { rows: goods } = await c.query<{ id: string; payment_status: string }>(
+        `select id, payment_status from orders
+          where order_type = 'goods' and status not in ('cancelled')
+          order by created_at desc limit 1`,
+      );
+      if (goods[0]) {
+        const n1 = await calls();
+        await c.query("update orders set payment_status = payment_status where id = $1", [goods[0].id]);
+        check("өөрчлөгдөөгүй payment_status → тооцохгүй", (await calls()) === n1);
+        const next = goods[0].payment_status === "paid" ? "unpaid" : "paid";
+        await c.query("update orders set payment_status = $2 where id = $1", [goods[0].id, next]);
+        check("барааны төлбөрийн төлөв өөрчлөгдөхөд дахин тооцно", (await calls()) === n1 + 1);
+      } else {
+        console.log("  · барааны захиалга алга — барааны шалгалт алгасав");
+      }
     });
 
     await scenario(c, "Хугацаа дуусах", async () => {

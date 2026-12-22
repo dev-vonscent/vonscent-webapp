@@ -1,6 +1,5 @@
 import { NextResponse, after } from "next/server";
 import { giftCardRedeemSchema } from "@/lib/validators/gift-card";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { callRpc } from "@/lib/supabase/rpc";
@@ -24,10 +23,8 @@ interface RedeemResult {
  * тоологдоно — жинхэнэ хүн 1–2 удаа л дарна.
  */
 export async function POST(req: Request) {
-  if (!(await isFeatureEnabled("gift_cards"))) {
-    return NextResponse.json({ error: "FEATURE_DISABLED" }, { status: 404 });
-  }
-
+  // `gift_cards` тугийг шалгахгүй (0237): туг зөвхөн шинэ худалдан авалтыг
+  // хаана — өмнө төлсөн картын кодыг үргэлж ашиглаж болно.
   const body = await req.json().catch(() => null);
   const parsed = giftCardRedeemSchema.safeParse(body);
   if (!parsed.success) {

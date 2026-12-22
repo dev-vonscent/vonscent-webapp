@@ -1,23 +1,32 @@
 import type { EmailPerk } from "@/lib/email/layout";
 import { formatPrice } from "@/lib/format";
 import { tierForSpend, tierProgress } from "@/features/tiers/lib";
-import type { PaymentView } from "@/features/payment/types";
+import type { OrderRewards, PaymentView } from "@/features/payment/types";
+import { NO_REWARDS } from "@/features/payment/no-rewards";
 
 /**
- * «Захиалга баталгаажлаа» имэйлийн «Танд нээгдсэн боломжууд» хэсэг —
- * төлбөр амжилттай болсон вэб хуудсанд (`PaidState`) харагддаг зүйлсийг
- * ижил дүрмээр: оноо, хүрдний эрх, түвшин, сэтгэгдлийн оноо, купон.
- * Мөр бүр холбогдох хуудас руу линктэй. Тоонууд `features/payment/rewards.ts`-
- * ээс — вэбтэй нэг эх.
+ * Төлбөр баталгаажсан имэйлийн урамшууллын хэсэг — бараа («Захиалга
+ * баталгаажлаа») ба бэлгийн картын худалдан авагчийн баримт хоёулаа. Вэбийн
+ * «Танд нээгдсэн урамшуулал»-тай (`RewardsPanel`) ижил эх, ижил дараалал:
+ * БОДИТООР олгосон хүрдний эрх, V point, купон (`orderRewards`), дараа нь
+ * түвшин, сэтгэгдлийн оноо. Мөр бүр холбогдох хуудас руу линктэй.
+ *
+ * Бэлгийн картын ХҮЛЭЭН АВАГЧИЙН имэйлд үүнийг хэзээ ч бүү дууд —
+ * урамшуулал худалдан авагчийнх.
  */
 export interface PaidPerksInput {
   siteUrl: string;
   /** Бүртгэлтэй хэрэглэгчийн захиалга (`orders.user_id`). */
   isMember: boolean;
-  pointsEarned: number;
+  /** Бодитоор олгосон урамшуулал. Уншиж чадаагүй бол null. */
+  rewards: OrderRewards | null;
   reviewPoints: number;
   owner: PaymentView["owner"];
-  autoCoupon: { code: string; label: string; expiry: string } | null;
+  /**
+   * Аль имэйлд — хүрдний мөрийн үг л ялгаатай. Бэлгийн картын худалдан
+   * авагчийн баримтад «нэмэгдлээ»; бараа болон вэб «нээгдлээ» хэвээр.
+   */
+  source?: "goods" | "gift_card";
 }
 
 export function paidOrderPerks(input: PaidPerksInput): {
@@ -25,42 +34,42 @@ export function paidOrderPerks(input: PaidPerksInput): {
   items: EmailPerk[];
 } | null {
   const { siteUrl, owner } = input;
+  const rewards = input.rewards ?? NO_REWARDS;
   const items: EmailPerk[] = [];
 
-  if (input.autoCoupon) {
-    const c = input.autoCoupon;
+  if (rewards.spins > 0) {
     items.push({
-      title: `Танд ${c.label} хөнгөлөлтийн купон бэлэглэлээ: ${c.code}`,
-      body: `Дараагийн захиалгадаа ашиглаарай. ${c.expiry} хүртэл хүчинтэй.`,
-      link: input.isMember
-        ? { label: "Миний купон", href: `${siteUrl}/account/coupons` }
-        : undefined,
+      title: `Азын хүрд эргүүлэх ${rewards.spins} эрх ${
+        input.source === "gift_card" ? "нэмэгдлээ" : "нээгдлээ"
+      }`,
+      body: "Хүрдээ эргүүлээд бэлэг хожоорой.",
+      link: { label: "Азын хүрд эргүүлэх", href: `${siteUrl}/lucky-wheel` },
     });
   }
 
-  if (input.pointsEarned > 0) {
+  if (rewards.points > 0) {
     const tier = owner?.tier;
     const tierLabel = tier ? tierForSpend(tier.before + tier.added).label : null;
     items.push({
-      title: `+${input.pointsEarned.toLocaleString("en-US")} V point нэмэгдлээ`,
+      title: `+${rewards.points.toLocaleString("en-US")} V point нэмэгдлээ`,
       body:
         (tierLabel ? `${tierLabel} түвшний хувиар бодогдлоо. ` : "") +
         "Оноогоо дараагийн худалдан авалтдаа ашиглаарай.",
-      link: { label: "Оноогоо харах", href: `${siteUrl}/account/loyalty` },
+      link: { label: "Дансаа харах", href: `${siteUrl}/account/loyalty` },
     });
   }
 
-  // «Нэмэгдлээ» нь ЭНЭ захиалга эрх авчирсан үед л; өмнөх эрх үлдсэн бол
-  // «байна» — вэбийнхтэй ижил (клиент, 2026-12-10).
-  const spins = owner?.spins ?? 0;
-  const spinsEarned = owner?.spinsEarned ?? 0;
-  if (spins > 0) {
+  if (rewards.coupon) {
+    const c = rewards.coupon;
+    const until = c.endsAt
+      ? `${new Date(c.endsAt).toLocaleDateString("mn-MN")} хүртэл хүчинтэй.`
+      : "Цуцлах хүртэл хүчинтэй.";
     items.push({
-      title:
-        spinsEarned > 0
-          ? `Азын хүрд эргүүлэх ${spinsEarned} эрх нэмэгдлээ`
-          : `Танд азын хүрд эргүүлэх ${spins} эрх байна`,
-      link: { label: "Хүрд эргүүлэх", href: `${siteUrl}/lucky-wheel` },
+      title: `Танд ${c.label} хөнгөлөлтийн купон бэлэглэлээ: ${c.code}`,
+      body: `Дараагийн захиалгадаа ашиглаарай. ${until}`,
+      link: input.isMember
+        ? { label: "Купон харах", href: `${siteUrl}/account/coupons` }
+        : undefined,
     });
   }
 
@@ -100,7 +109,9 @@ export function paidOrderPerks(input: PaidPerksInput): {
 
   if (!items.length) return null;
   return {
-    title: input.isMember ? "Таны урамшуулал" : "Дараагийн худалдан авалтад",
+    title: input.isMember
+      ? "Танд нээгдсэн урамшуулал"
+      : "Дараагийн худалдан авалтад",
     items,
   };
 }

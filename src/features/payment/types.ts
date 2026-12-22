@@ -1,6 +1,25 @@
 import type { SaleRow } from "@/lib/orders/price-breakdown";
 import type { QpayDeeplink } from "@/lib/payments/qpay-types";
 import type { PaymentMethod } from "@/db/types";
+import type { GiftSendStatus } from "@/features/gift-cards/send-status";
+
+/**
+ * Төлсний дараа бодитоор олгосон урамшуулал (`rewards.ts` → `orderRewards`).
+ * Вэбийн «Танд нээгдсэн урамшуулал» ба имэйл хоёулаа энийг харуулна.
+ */
+export interface OrderRewards {
+  /** Нээгдсэн V point (`loyalty_ledger`, `earn`, `released`). */
+  points: number;
+  /** Энэ захиалгын хүрдний эрх (`spin_wheel_credits`), туг хаалттай бол 0. */
+  spins: number;
+  /** Энэ захиалгаас үүссэн босготой купон (`coupons.source_order_id`). */
+  coupon: {
+    code: string;
+    /** «10%» эсвэл «10,000₮». */
+    label: string;
+    endsAt: string | null;
+  } | null;
+}
 
 export type { QpayDeeplink };
 
@@ -87,10 +106,11 @@ export interface PaymentView {
   discount: number;
   loyaltyUsed: number;
   /**
-   * Энэ захиалгаас хуримтлагдах V point. Зочны захиалгад 0 — оноо зөвхөн
-   * бүртгэлтэй хэрэглэгчид олгогдоно (`mark_order_paid`).
+   * Төлсний дараа БОДИТООР олгосон урамшуулал (`orderRewards` — V point,
+   * хүрдний эрх, купон). Захиалгын эзэн нэвтэрсэн, төлөгдсөн үед л; бусад
+   * үед null (купоны код, оноо токен барьсан хэнд ч харагдахгүй).
    */
-  pointsEarned: number;
+  rewards: OrderRewards | null;
   /**
    * Хүргэгдсэний дараа худалдаж авсан усандаа сэтгэгдэл бичвэл ус бүрт олгох
    * оноо (0117). Зочны захиалга болон урамшуулал унтарсан үед 0.
@@ -100,6 +120,13 @@ export interface PaymentView {
   paid: boolean;
   /** Захиалга цуцлагдсан (нөөцийн хугацаа дууссан эсвэл гараар). */
   cancelled: boolean;
+  /**
+   * Цуцлагдсан захиалга «Дараа захиалах»-д хадгалагдсан хэвээр
+   * (`saved_checkouts.source_order_id`). Хадгалсан мөрийг устгасан эсвэл
+   * үргэлжлүүлж захиалсан бол худал — хадгалагдаагүйг «хадгалсан» гэж
+   * харуулахгүй.
+   */
+  savedForLater: boolean;
   /**
    * Бүртгэлтэй хэрэглэгчийн, сагсны хуулбартай захиалга — «Дараа захиалах»
    * товч гарна. Бусад үед (зочин, хуучин захиалга) зөвхөн «Устгах» (0124).
@@ -121,13 +148,6 @@ export interface PaymentView {
     orderId: string;
     /** Түвшний явц (туг `user_tiers`). `added` — энэ захиалгын нэмэгдэл. */
     tier: { before: number; added: number } | null;
-    /** Ашиглаагүй хүрдний эрх (туг `lucky_wheel`, хүрд идэвхтэй үед). */
-    spins: number | null;
-    /**
-     * ЭНЭ захиалгаас олгогдсон эрх (`spin_wheel_credits`). 0 бол «эрхтэй
-     * боллоо» гэж хэлэхгүй — «N эрх байна» гэнэ (35,000₮ эрх өгөхгүй).
-     */
-    spinsEarned: number;
   } | null;
   /** "yyyy-MM-dd" (UB) — chosen at checkout. */
   deliverOn: string | null;
@@ -140,6 +160,12 @@ export interface PaymentView {
     recipientEmail: string | null;
     /** Товлосон илгээлт — ирээдүйн цаг бол «…-д илгээгдэнэ». */
     sendAt: string | null;
+    /** Имэйл илгээгдсэн цаг — байвал «илгээлээ». */
+    sentAt: string | null;
+    /** «s***@gmail.com» — амжилтын хуудсанд. «Өөрөө өгнө» бол null. */
+    recipientEmailMasked?: string | null;
+    /** Хүлээн авагчийн имэйлийн төлөв (`gift-cards/send-status.ts`). */
+    sendStatus?: GiftSendStatus;
   } | null;
   invoice: {
     invoiceId: string;

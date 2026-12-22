@@ -8,7 +8,39 @@
 export type AbandonResult =
   | { ok: true }
   | { ok: false; paid: true }
-  | { ok: false; paid?: false; message: string };
+  /**
+   * Захиалга аль хэдийн цуцлагдсан (жишээ нь «Дараа захиалах» дарсны дараа
+   * back-swipe-аар сэргэсэн хуучин хуудас). `saved` — «Дараа захиалах»-д
+   * хадгалсан мөр одоо ч бий эсэх (сервер шалгасан).
+   */
+  | { ok: false; paid?: false; cancelled: true; saved: boolean }
+  | { ok: false; paid?: false; cancelled?: false; message: string };
+
+/**
+ * Энэ табд тухайн захиалгыг «Дараа захиалах»/«Устгах»-аар орхисон гэсэн
+ * тэмдэг (sessionStorage). Safari-ийн back-swipe нь Next-ийн router cache-ээс
+ * хуучин төлбөрийн хуудсыг хуучин `view`-тэйгээр дахин mount хийдэг тул
+ * хуудас энэ тэмдгийг хараад төлбөрийн үйлдлүүдийг харуулахаас өмнө бодит
+ * төлвөө серверээс уншина. Тэмдэг нь зөвхөн «дахин шалга» гэсэн дохио —
+ * «хадгалсан» гэж харуулах эсэхийг үргэлж сервер шийднэ.
+ */
+const ABANDONED_KEY = (token: string) => `vonscent-abandoned-${token}`;
+
+export function markAbandoned(token: string) {
+  try {
+    sessionStorage.setItem(ABANDONED_KEY(token), "1");
+  } catch {
+    // Хадгалах газаргүй — хуудас серверийн хариугаар (409) л мэднэ.
+  }
+}
+
+export function wasAbandoned(token: string): boolean {
+  try {
+    return sessionStorage.getItem(ABANDONED_KEY(token)) === "1";
+  } catch {
+    return false;
+  }
+}
 
 export async function requestAbandon(
   token: string,
@@ -22,10 +54,18 @@ export async function requestAbandon(
   const data = (await res?.json().catch(() => null)) as {
     ok?: boolean;
     paid?: boolean;
+    cancelled?: boolean;
+    saved?: boolean;
     error?: string;
   } | null;
   if (data?.paid) return { ok: false, paid: true };
-  if (res?.ok && data?.ok) return { ok: true };
+  if (res?.ok && data?.ok) {
+    markAbandoned(token);
+    return { ok: true };
+  }
+  if (data?.cancelled) {
+    return { ok: false, cancelled: true, saved: Boolean(data.saved) };
+  }
   return {
     ok: false,
     message:

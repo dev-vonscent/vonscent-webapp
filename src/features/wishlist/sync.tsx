@@ -2,10 +2,14 @@
 
 import * as React from "react";
 import { createClient } from "@/lib/supabase/browser";
-import { useWishlist } from "./store";
+import { shouldDropLocalList, useWishlist } from "./store";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Бэлгийн картын загварын id нь slug (0179, `[a-z0-9-]{2,40}`). */
+const DESIGN_ID_RE = /^[a-z0-9-]{2,40}$/u;
+const isUuid = (id: string) => UUID_RE.test(id);
+const isDesignId = (id: string) => DESIGN_ID_RE.test(id);
 
 /**
  * Keeps the localStorage wishlist and the `wishlists` table in step for
@@ -32,6 +36,7 @@ const UUID_RE =
 export function WishlistSync() {
   const ids = useWishlist((s) => s.ids);
   const collectionIds = useWishlist((s) => s.collectionIds);
+  const giftCardIds = useWishlist((s) => s.giftCardIds);
   const [userId, setUserId] = React.useState<string | null>(null);
   /** Same value as `userId`, readable from callbacks without an updater. */
   const userIdRef = React.useRef<string | null>(null);
@@ -40,13 +45,19 @@ export function WishlistSync() {
     const supabase = createClient();
     if (!supabase) return;
 
-    /** Records the new auth user; clears the local list on sign-out. */
+    /** Records the new auth user; drops a list that belongs to another account. */
     function applyUser(next: string | null) {
-      if (userIdRef.current && !next) {
-        // Sign-out: the local list belongs to the account that left. This runs
-        // in an event callback, never inside a state updater, so subscribers
-        // are notified outside of render.
-        useWishlist.setState({ ids: [], collectionIds: [] });
+      // Sign-out (in this tab, or server-side via the 303 sign-out form, seen
+      // here only on the next page load) or a different account: the local
+      // list belongs to the account that left. Clearing it BEFORE `userId`
+      // changes means the merge below never unions it into the new account.
+      // This runs in an event callback, never inside a state updater, so
+      // subscribers are notified outside of render.
+      if (
+        (userIdRef.current && !next) ||
+        shouldDropLocalList(useWishlist.getState().owner, next)
+      ) {
+        useWishlist.getState().clear();
       }
       userIdRef.current = next;
       setUserId(next);
@@ -79,16 +90,27 @@ export function WishlistSync() {
     read: () => useWishlist.getState().collectionIds ?? EMPTY,
     write: (next) => useWishlist.setState({ collectionIds: next }),
   });
+  useMirror({
+    userId,
+    list: giftCardIds ?? EMPTY,
+    table: "gift_card_wishlists",
+    column: "design_id",
+    read: () => useWishlist.getState().giftCardIds ?? EMPTY,
+    write: (next) => useWishlist.setState({ giftCardIds: next }),
+    valid: isDesignId,
+  });
 
   return null;
 }
 
 const EMPTY: string[] = [];
+const NOOP = () => undefined;
 
 /** Хүснэгт бүрийн FK-ийн эх хүснэгт. */
 const PARENT = {
   wishlists: "products",
   collection_wishlists: "collections",
+  gift_card_wishlists: "gift_card_designs",
 } as const;
 
 /**
@@ -103,14 +125,17 @@ function useMirror({
   column,
   read,
   write,
+  valid = isUuid,
 }: {
   userId: string | null;
   list: string[];
-  table: "wishlists" | "collection_wishlists";
-  column: "product_id" | "collection_id";
+  table: keyof typeof PARENT;
+  column: "product_id" | "collection_id" | "design_id";
   /** Store-ын ОДООГИЙН утга — await-ын дараа хуучин snapshot биш. */
   read: () => string[];
   write: (next: string[]) => void;
+  /** DB-д бичих боломжтой id (demo slug г.м.-ийг алгасна). Анхдагч: uuid. */
+  valid?: (id: string) => boolean;
 }) {
   /** Mirroring is armed only after the merge for the CURRENT user finished. */
   const mergedFor = React.useRef<string | null>(null);
@@ -142,9 +167,9 @@ function useMirror({
       prev.current = union;
       mergedFor.current = userId;
       write(union);
-      const missing = union.filter(
-        (id) => UUID_RE.test(id) && !remote.includes(id),
-      );
+      // From now on the local list is this account's (not a guest's).
+      useWishlist.setState({ owner: userId });
+      const missing = union.filter((id) => valid(id) && !remote.includes(id));
       if (!missing.length) return;
       // Устгагдсан бараа/багцын id localStorage-д үлддэг (DB-ийн мөр нь
       // cascade-аар устсан). Түүнийг дахин upsert хийвэл FK зөрчил → 409,
@@ -175,22 +200,28 @@ function useMirror({
     if (!userId || mergedFor.current !== userId) return;
     const before = prev.current;
     prev.current = list;
-    const added = list.filter((i) => UUID_RE.test(i) && !before.includes(i));
-    const removed = before.filter((i) => UUID_RE.test(i) && !list.includes(i));
+    const added = list.filter((i) => valid(i) && !before.includes(i));
+    const removed = before.filter((i) => valid(i) && !list.includes(i));
     if (!added.length && !removed.length) return;
     const supabase = createClient();
     if (!supabase) return;
+    // supabase-js-ийн query builder нь «lazy»: `then()` дуудагдахгүй бол
+    // хүсэлт ОГТ явдаггүй. Өмнө нь `void builder` байсан тул нэвтэрсэн үеийн
+    // ❤ товшилт DB-д хүрдэггүй — нэмсэн нь дараагийн merge-ээр л, хассан нь
+    // хэзээ ч хүрэхгүй (дараагийн нэвтрэлтэд буцаж гарч ирдэг) байв.
     if (added.length) {
       void supabase
         .from(table)
-        .upsert(added.map((id) => ({ user_id: userId, [column]: id })));
+        .upsert(added.map((id) => ({ user_id: userId, [column]: id })))
+        .then(NOOP);
     }
     if (removed.length) {
       void supabase
         .from(table)
         .delete()
         .eq("user_id", userId)
-        .in(column, removed);
+        .in(column, removed)
+        .then(NOOP);
     }
-  }, [list, userId, table, column]);
+  }, [list, userId, table, column, valid]);
 }

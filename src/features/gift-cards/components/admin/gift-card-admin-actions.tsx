@@ -79,7 +79,6 @@ export function GiftCardAdminActions({
           </LoadingButton>
         </form>
       </ResponsiveDialog>
-
     </div>
   );
 }

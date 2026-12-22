@@ -347,7 +347,27 @@ export function PhoneAuthForm({ mode }: { mode: Mode }) {
   // Товчны «ажиллаж байна» төлөв: хүсэлт явж буй ч, хуудас шилжиж буй ч адил.
   const pending = loading || leaving;
 
-  const copy = COPY[mode];
+  // Бэлгийн урсгалаас ирсэн бол юуны төлөө нэвтэрч/бүртгүүлж байгаагаа
+  // дээд хэсэгт тод хэлнэ — эс бөгөөс «Төлбөр төлөх» / «Бэлгээ авах»
+  // дармагц яагаад энд шилжсэн нь ойлгомжгүй байв.
+  // - `/gift-cards/<id>`: худалдан авагч — бэлгийн карт авахад нэвтрэлт.
+  // - `/gift/<token>`: хүлээн авагч — буцаж ирээд товч дарж оноо нэмнэ
+  //   (бүртгүүлмэгц автоматаар орохгүй).
+  const giftSubtitle =
+    mode === "forgot"
+      ? null
+      : next.startsWith("/gift-cards/")
+        ? mode === "register"
+          ? "Бэлгийн карт авахын тулд бүртгүүлнэ үү"
+          : "Бэлгийн карт авахын тулд нэвтэрнэ үү"
+        : next.startsWith("/gift/")
+          ? mode === "register"
+            ? "Бүртгүүлсний дараа бэлгийн хуудас руу буцаж, V point-оо дансандаа нэмнэ"
+            : "Нэвтэрсний дараа бэлгийн хуудас руу буцаж, V point-оо дансандаа нэмнэ"
+          : null;
+  const copy = giftSubtitle
+    ? { ...COPY[mode], subtitle: giftSubtitle }
+    : COPY[mode];
   const mm = Math.floor(verify.secondsLeft / 60);
   const ss = String(verify.secondsLeft % 60).padStart(2, "0");
   // Дугаар руу илгээх код — smsUri дотроос (sms:144773?body=XXXXXX).
@@ -372,7 +392,14 @@ export function PhoneAuthForm({ mode }: { mode: Mode }) {
           <h1 className="font-serif text-3xl font-semibold tracking-tight">
             {copy.title}
           </h1>
-          <p className="text-muted-foreground mt-1.5 text-sm">
+          <p
+            className={cn(
+              "mt-1.5 text-sm",
+              giftSubtitle
+                ? "text-foreground font-medium"
+                : "text-muted-foreground",
+            )}
+          >
             {copy.subtitle}
           </p>
         </Reveal>

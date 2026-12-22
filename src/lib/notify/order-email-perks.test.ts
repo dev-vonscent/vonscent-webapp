@@ -5,10 +5,9 @@ const SITE = "https://vonscent.mn";
 const member: PaidPerksInput = {
   siteUrl: SITE,
   isMember: true,
-  pointsEarned: 430,
+  rewards: { points: 430, spins: 0, coupon: null },
   reviewPoints: 500,
-  owner: { orderId: "o1", tier: null, spins: 0, spinsEarned: 0 },
-  autoCoupon: null,
+  owner: { orderId: "o1", tier: null },
 };
 const titles = (i: PaidPerksInput) =>
   paidOrderPerks(i)?.items.map((x) => x.title) ?? [];
@@ -21,20 +20,58 @@ describe("paidOrderPerks", () => {
     ]);
   });
 
-  it("өмнөх эрх үлдсэн бол «байна», энэ захиалга авчирсан бол «нэмэгдлээ»", () => {
-    const left = { ...member, owner: { ...member.owner!, spins: 2 } };
-    expect(titles(left)).toContain("Танд азын хүрд эргүүлэх 2 эрх байна");
-    const earned = {
+  it("бодитоор олгосон урамшуулал вэбтэй ижил дараалал: хүрд → оноо → купон", () => {
+    const p = paidOrderPerks({
       ...member,
-      owner: { ...member.owner!, spins: 3, spinsEarned: 1 },
-    };
-    expect(titles(earned)).toContain("Азын хүрд эргүүлэх 1 эрх нэмэгдлээ");
+      rewards: {
+        points: 3_000,
+        spins: 3,
+        coupon: { code: "VS10", label: "10%", endsAt: null },
+      },
+    })!;
+    expect(p.title).toBe("Танд нээгдсэн урамшуулал");
+    expect(p.items.slice(0, 3)).toMatchObject([
+      {
+        title: "Азын хүрд эргүүлэх 3 эрх нээгдлээ",
+        link: { href: `${SITE}/lucky-wheel` },
+      },
+      {
+        title: "+3,000 V point нэмэгдлээ",
+        link: { label: "Дансаа харах", href: `${SITE}/account/loyalty` },
+      },
+      {
+        title: "Танд 10% хөнгөлөлтийн купон бэлэглэлээ: VS10",
+        link: { label: "Купон харах", href: `${SITE}/account/coupons` },
+      },
+    ]);
+  });
+
+  it("бэлгийн картын баримт: хүрдний эрх «нэмэгдлээ», бодит тоогоор", () => {
+    const gift = (spins: number) =>
+      paidOrderPerks({
+        ...member,
+        reviewPoints: 0,
+        rewards: { points: 0, spins, coupon: null },
+        source: "gift_card",
+      })!;
+    for (const spins of [1, 5]) {
+      const p = gift(spins);
+      expect(p.title).toBe("Танд нээгдсэн урамшуулал");
+      expect(p.items[0]).toMatchObject({
+        title: `Азын хүрд эргүүлэх ${spins} эрх нэмэгдлээ`,
+        link: { label: "Азын хүрд эргүүлэх", href: `${SITE}/lucky-wheel` },
+      });
+    }
+    // Бараа (өгөгдмөл) хэвээр «нээгдлээ».
+    expect(
+      titles({ ...member, rewards: { points: 0, spins: 5, coupon: null } }),
+    ).toContain("Азын хүрд эргүүлэх 5 эрх нээгдлээ");
   });
 
   it("түвшин: дараагийн түвшин хүртэл үлдэгдэл, эсвэл шилжсэн", () => {
     const mid = {
       ...member,
-      owner: { ...member.owner!, tier: { before: 120_000, added: 43_000 } },
+      owner: { orderId: "o1", tier: { before: 120_000, added: 43_000 } },
     };
     const perks = paidOrderPerks(mid)!;
     expect(perks.items[0]!.body).toContain("Standard түвшний хувиар");
@@ -42,27 +79,16 @@ describe("paidOrderPerks", () => {
 
     const up = {
       ...member,
-      owner: { ...member.owner!, tier: { before: 990_000, added: 43_000 } },
+      owner: { orderId: "o1", tier: { before: 990_000, added: 43_000 } },
     };
     expect(titles(up)).toContain("Баяр хүргэе! Та Gold түвшинд дэвшлээ");
-  });
-
-  it("купон эхэнд, линк нь «Миний купон»", () => {
-    const p = paidOrderPerks({
-      ...member,
-      autoCoupon: { code: "VS10", label: "10%", expiry: "2027.01.10" },
-    })!;
-    expect(p.items[0]).toMatchObject({
-      title: "Танд 10% хөнгөлөлтийн купон бэлэглэлээ: VS10",
-      link: { href: `${SITE}/account/coupons` },
-    });
   });
 
   it("зочин: оноо/сэтгэгдэлгүй, бүртгүүлэх урилга", () => {
     const p = paidOrderPerks({
       ...member,
       isMember: false,
-      pointsEarned: 0,
+      rewards: null,
       reviewPoints: 0,
       owner: null,
     })!;
@@ -72,7 +98,7 @@ describe("paidOrderPerks", () => {
 
   it("юу ч байхгүй бол null — хоосон хайрцаг гарахгүй", () => {
     expect(
-      paidOrderPerks({ ...member, pointsEarned: 0, reviewPoints: 0, owner: null }),
+      paidOrderPerks({ ...member, rewards: null, reviewPoints: 0, owner: null }),
     ).toBeNull();
   });
 });

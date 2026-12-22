@@ -17,7 +17,7 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const gate = await giftCardsAdminGate();
+  const gate = await giftCardsAdminGate({ requireFlag: false });
   if ("error" in gate) return gate.error;
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) {

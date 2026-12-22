@@ -1,8 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useFeatureFlag } from "@/components/feature-flags";
+import {
+  STORE_NAV_PRIMARY,
+  STORE_NAV_SECONDARY,
+} from "@/components/shared/store-nav";
 import { EXTRA_SECTION } from "@/features/extras/lib/sections";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +21,11 @@ interface TypeLink {
    */
   image: string;
 }
+
+/** Ганц нүдтэй үеийн тайлбар — цэсний `hint`-тэй нэг эх сурвалж. */
+const NAV_HINT = new Map(
+  [...STORE_NAV_PRIMARY, ...STORE_NAV_SECONDARY].map((i) => [i.href, i.hint]),
+);
 
 /** Tailwind статик класс шаарддаг тул нүдний тоогоор. */
 const COLS: Record<number, string> = {
@@ -32,8 +42,10 @@ const COLS: Record<number, string> = {
  * байхгүй тул «Бүтэн шил», «Нэмэлт бараа»-г хэрэглэгч эндээс олно
  * (extras-shop-plan §19.1; Baymard: үндсэн ангиллын 30–40%-ийг нүүрэнд).
  *
- * Дүрс дээр, нэр доор (ангиллын мөр). Хоёроос
- * цөөн нүдтэй (туг хаалттай) бол мөр гарахгүй.
+ * Дүрс дээр, нэр доор (ангиллын мөр). Ганц нүд үлдвэл (жишээ нь зөвхөн
+ * `gift_cards` нээлттэй) торонд ганцаардсан дүрс биш — бүтэн өргөнтэй хэвтээ
+ * мөр (`SingleTypeLink`). Эс бөгөөс тэр хуудас руу утасны нүүрнээс орох зам
+ * алга болдог. Бүх туг хаалттай бол мөр гарахгүй.
  * Намхан: «Эрэлттэй» эхний дэлгэцэд багтах ёстой (e2e home.spec.ts).
  */
 export function HomeTypeLinks() {
@@ -66,10 +78,10 @@ export function HomeTypeLinks() {
       : []),
   ];
 
-  // Туг хаалттай үед мөр бүхэлдээ нуугдана — prod өмнөхтэйгээ яг ижил
-  // (main дээр энэ мөр байгаагүй). Ганц нүд үлдээхгүй.
-  // Шинэ төрөл (бэлгийн карт г.м.) өөрийн тугтай нэмэгдэхэд нүд нэмэгдэнэ.
-  if (links.length < 2) return null;
+  // Бүх туг хаалттай үед мөр бүхэлдээ нуугдана. Шинэ төрөл өөрийн тугтай
+  // нэмэгдэхэд нүд нэмэгдэнэ.
+  if (links.length === 0) return null;
+  if (links.length === 1) return <SingleTypeLink link={links[0]} />;
 
   return (
     <ul className={cn("mt-8 grid gap-2", COLS[links.length] ?? "grid-cols-4")}>
@@ -99,5 +111,40 @@ export function HomeTypeLinks() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Ганц төрөл үлдсэн үеийн хэвтээ мөр: дүрс зүүн, нэр + тайлбар, сум баруун.
+ * Торон дахь ганц нүднээс намхан (≈64px) тул «Эрэлттэй»-г доош түлхэхгүй.
+ */
+function SingleTypeLink({ link }: { link: TypeLink }) {
+  const hint = NAV_HINT.get(link.href);
+  return (
+    <Link
+      href={link.href}
+      className="bg-card mt-6 flex items-center gap-3 rounded-2xl border px-3 py-2 transition-opacity select-none [-webkit-touch-callout:none] active:opacity-60"
+    >
+      <span className="relative size-12 shrink-0">
+        <Image
+          src={link.image}
+          alt=""
+          fill
+          sizes="48px"
+          draggable={false}
+          className="object-contain"
+        />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm/tight font-semibold">{link.title}</span>
+        {hint && (
+          <span className="text-muted-foreground truncate text-xs">{hint}</span>
+        )}
+      </span>
+      <ChevronRight
+        aria-hidden
+        className="text-muted-foreground size-4 shrink-0"
+      />
+    </Link>
   );
 }

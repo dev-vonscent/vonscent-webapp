@@ -80,3 +80,52 @@ describe("DataTable rowHref", () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Захиалгын жагсаалт эрэмбийг URL-ээр сервер дээр хийдэг. Хүснэгт хөтөч дээр
+ * ачаалагдсан мөрүүдийг дахин эрэмбэлбэл нийт жагсаалттай зөрчилдөнө.
+ */
+describe("DataTable manualSort", () => {
+  const rows: Row[] = [
+    { id: "b", name: "Бат" },
+    { id: "a", name: "Адъяа" },
+  ];
+  const cols: ColumnDef<Row, unknown>[] = [
+    { accessorKey: "name", header: "Нэр" },
+  ];
+  it("keeps the row order it was given and reports the click", async () => {
+    const user = userEvent.setup();
+    const onSortingChange = vi.fn();
+    render(
+      <DataTable
+        columns={cols}
+        data={rows}
+        pageSize={0}
+        label="Жагсаалт"
+        manualSort={{ sorting: [], onSortingChange }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Нэр/ }));
+    expect(onSortingChange).toHaveBeenCalledWith([{ id: "name", desc: false }]);
+    const cells = screen.getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toEqual(["Бат", "Адъяа"]);
+  });
+  it("shows the server's sort on the header", () => {
+    render(
+      <DataTable
+        columns={cols}
+        data={rows}
+        pageSize={0}
+        label="Жагсаалт"
+        manualSort={{
+          sorting: [{ id: "name", desc: true }],
+          onSortingChange: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByRole("columnheader", { name: /Нэр/ })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+  });
+});

@@ -5,6 +5,7 @@ import { getStaffUser } from "@/lib/auth/guard";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicUrl } from "@/lib/storage/storage";
+import { parseOverlayColors, type StoredOverlayColors } from "./layout";
 import type {
   GiftCardDesignRow,
   GiftCardRow,
@@ -12,13 +13,19 @@ import type {
 } from "@/db/types";
 
 /**
- * Админ → Бэлгийн карт (gift-cards-plan §5.1). Туг `gift_cards` хаалттай бол
- * хуудас, API хоёулаа 404 (feature-flag-admin-pages). `gift_cards`-д RLS эрх
- * байхгүй тул бүх уншилт service role-оор, ажилтны эрхийг энд шалгана.
+ * Админ → Бэлгийн карт (gift-cards-plan §5.1). `gift_cards`-д RLS эрх байхгүй
+ * тул бүх уншилт service role-оор, ажилтны эрхийг энд шалгана.
+ *
+ * Туг (0237): зөвхөн шинэ худалдан авалтыг хаадаг тул загварын тохиргоо
+ * (`requireFlag`, анхдагч) туг хаалттай бол 404. Аль хэдийн төлсөн картын
+ * жагсаалт, дэлгэрэнгүй, «Дахин илгээх» (`requireFlag: false`) туг хаалттай
+ * үед ч нээлттэй — мөнгө авсан бэлэг хүлээн авагчид хүрэх ёстой.
  */
 
-export async function giftCardsAdminGate(opts: { superAdmin?: boolean } = {}) {
-  if (!(await isFeatureEnabled("gift_cards"))) {
+export async function giftCardsAdminGate(
+  opts: { superAdmin?: boolean; requireFlag?: boolean } = {},
+) {
+  if ((opts.requireFlag ?? true) && !(await isFeatureEnabled("gift_cards"))) {
     return {
       error: NextResponse.json({ error: "Олдсонгүй." }, { status: 404 }),
     } as const;
@@ -32,7 +39,10 @@ export async function giftCardsAdminGate(opts: { superAdmin?: boolean } = {}) {
   const supabase = createAdminClient();
   if (!supabase) {
     return {
-      error: NextResponse.json({ error: "Сан тохируулаагүй." }, { status: 503 }),
+      error: NextResponse.json(
+        { error: "Сан тохируулаагүй." },
+        { status: 503 },
+      ),
     } as const;
   }
   return { staff, supabase } as const;
@@ -110,7 +120,10 @@ export async function getAdminGiftCards(filter: {
     .order("created_at", { ascending: false })
     .limit(200);
   if (filter.status) query = query.eq("status", filter.status);
-  const q = filter.q?.trim().replace(/[%,()]/gu, " ").trim();
+  const q = filter.q
+    ?.trim()
+    .replace(/[%,()]/gu, " ")
+    .trim();
   if (q) {
     const like = `%${q}%`;
     query = query.or(
@@ -131,7 +144,9 @@ export async function getAdminGiftCardStats(): Promise<{
   if (!supabase) return { counts, outstanding: 0 };
   const { data } = await supabase.from("gift_cards").select("status, amount");
   let outstanding = 0;
-  for (const r of (data as { status: GiftCardStatus; amount: number }[] | null) ?? []) {
+  for (const r of (data as
+    | { status: GiftCardStatus; amount: number }[]
+    | null) ?? []) {
     counts[r.status] += 1;
     if (r.status === "active") outstanding += r.amount;
   }
@@ -215,16 +230,20 @@ export interface AdminGiftCardDesign {
   heading: string;
   defaultMessage: string | null;
   imageUrl: string | null;
+  backImageUrl: string | null;
   bgColor: string;
   textColor: string;
   mutedColor: string;
   accentColor: string | null;
+  overlayColors: StoredOverlayColors | null;
   sortOrder: number;
   isActive: boolean;
 }
 
 /** Бүх загвар (идэвхгүйг ч) — админы «Загвар» хэсэг. */
-export async function getAdminGiftCardDesigns(): Promise<AdminGiftCardDesign[]> {
+export async function getAdminGiftCardDesigns(): Promise<
+  AdminGiftCardDesign[]
+> {
   const supabase = createAdminClient();
   if (!supabase) return [];
   const { data } = await supabase
@@ -237,10 +256,12 @@ export async function getAdminGiftCardDesigns(): Promise<AdminGiftCardDesign[]> 
     heading: r.heading,
     defaultMessage: r.default_message,
     imageUrl: r.image_path ? publicUrl(r.image_path) : null,
+    backImageUrl: r.back_image_path ? publicUrl(r.back_image_path) : null,
     bgColor: r.bg_color,
     textColor: r.text_color,
     mutedColor: r.muted_color,
     accentColor: r.accent_color,
+    overlayColors: parseOverlayColors(r.overlay_colors),
     sortOrder: r.sort_order,
     isActive: r.is_active,
   }));

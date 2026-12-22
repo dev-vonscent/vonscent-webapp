@@ -5,6 +5,7 @@ import {
   GIFT_CARD_LIMITS,
   type GiftCardAmount,
 } from "@/lib/constants";
+import { OVERLAY_COLOR_KEYS } from "@/features/gift-cards/layout";
 
 /**
  * Бэлгийн карт (0179, gift-cards-plan §2.1). Client form (zodResolver) ба
@@ -12,11 +13,14 @@ import {
  * давхарга.
  *
  * `delivery`:
- *   email     → хүлээн авагчийн имэйл рүү төлбөр орсон даруйд
+ *   email     → хүлээн авагчийн имэйл рүү төлбөр орсон даруйд (cron хүлээхгүй)
  *   scheduled → сонгосон өдрийн 09:00 (УБ)-д (төрсөн өдөр г.м.)
- *   self      → код зөвхөн худалдан авагчийн бүртгэлд (холбоос хуулах, зураг)
+ *
+ * «Өөрөө өгнө» (`self`, имэйлгүй) шинэ худалдан авалтад хаалттай (клиент,
+ * 2026-12-21) — сервер ч татгалзана. Өмнө нь ингэж авсан карт
+ * (`recipient_email` null) хэвээр ажиллана: код, холбоос, оноо болгох.
  */
-export const GIFT_CARD_DELIVERY = ["email", "scheduled", "self"] as const;
+export const GIFT_CARD_DELIVERY = ["email", "scheduled"] as const;
 
 /** Товлосон илгээлтийн цаг (УБ) ба хамгийн хол өдөр (код 1 жил хүчинтэй). */
 export const GIFT_CARD_SEND_HOUR = 9;
@@ -87,7 +91,6 @@ export const giftCardPurchaseSchema = z
         });
       }
     }
-    if (v.delivery === "self") return;
     if (!v.recipientEmail) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -134,16 +137,45 @@ const hex = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/u, "Өнгийг #RRGGBB хэлбэрээр бичнэ үү.");
 
+/** Overlay элемент бүрийн өнгө (0233) — мэдэгдэх түлхүүр л, HEX заавал. */
+const overlaySide = <K extends string>(keys: readonly K[]) =>
+  z
+    .object(
+      Object.fromEntries(keys.map((k) => [k, hex.optional()])) as Record<
+        K,
+        z.ZodOptional<typeof hex>
+      >,
+    )
+    .strict();
+
+export const giftCardOverlayColorsSchema = z
+  .object({
+    front: overlaySide(OVERLAY_COLOR_KEYS.front).optional(),
+    back: overlaySide(OVERLAY_COLOR_KEYS.back).optional(),
+  })
+  .strict();
+
 export const giftCardDesignSchema = z.object({
   title: z.string().trim().min(1, "Нэрээ бичнэ үү.").max(40),
   heading: z.string().trim().min(1, "Гарчгаа бичнэ үү.").max(60),
-  defaultMessage: z.string().trim().max(120),
+  defaultMessage: z.string().trim().max(GIFT_CARD_LIMITS.message),
   /** Storage-ийн public URL эсвэл хоосон (зураггүй — цул өнгө). */
   imageUrl: z.string().trim().url().nullable(),
-  bgColor: hex,
-  textColor: hex,
-  mutedColor: hex,
-  accentColor: hex.nullable(),
+  /**
+   * Ар талын дэвсгэр. Орхивол (хуучин client) `back_image_path` хөндөгдөхгүй;
+   * null бол хасна.
+   */
+  backImageUrl: z.string().trim().url().nullable().optional(),
+  /**
+   * Хуучин 3 өнгө — админ UI-гаас хассан (BG picker байхгүй). Орхивол
+   * (шинэ client) баганыг хөндөхгүй: зураггүй загварын fallback хэвээр.
+   */
+  bgColor: hex.optional(),
+  textColor: hex.optional(),
+  mutedColor: hex.optional(),
+  accentColor: hex.nullable().optional(),
+  /** Орхивол (хуучин client) `overlay_colors` хөндөгдөхгүй. */
+  overlayColors: giftCardOverlayColorsSchema.optional(),
   sortOrder: z.number().int().min(0).max(10000),
   isActive: z.boolean(),
 });

@@ -169,6 +169,7 @@ interface Report {
   netProfit: number;
   potentialProfit: number;
   saleOrders: number;
+  unpriced?: { name: string; qty: number; revenue: number }[];
   deliveries: {
     orders: number;
     returns: number;
@@ -420,6 +421,12 @@ async function main() {
       check("материал 0", r.materialCost === 0, r.materialCost);
       check("хүргэлтийн зардал 0", r.deliveryCost === 0, r.deliveryCost);
       check("буцаалт хүргэлтийн тоонд орохгүй", r.deliveries.returns === 0);
+      // 0231: хүргэгдээгүй захиалга хүргэлтийн тоо, дунджид орохгүй.
+      check(
+        "цуцлагдсан захиалга хүргэлтийн тоонд орохгүй",
+        r.deliveries.orders === 0 && r.deliveries.total === 0,
+        r.deliveries,
+      );
     },
   );
 
@@ -546,6 +553,116 @@ async function main() {
         Number(m.rows[0].unit_cost) ===
           Math.round(((sealCost * 100 + 2500) / 200) * 100) / 100,
       m.rows[0],
+    );
+  });
+
+  await scenario(
+    c,
+    ctx,
+    "H) Боолттой захиалгыг хүргэсний дараа буцаасан (0231)",
+    async () => {
+      const p = await makeProduct(c, ctx, "H");
+      const id = await placeOrder(c, p);
+      // Бэлгийн боолт (0226) — total-д багтана.
+      await c.query(
+        "update orders set packaging_fee = 3900, total = total + 3900 where id = $1",
+        [id],
+      );
+      await pay(c, id);
+      await setStatus(c, id, "shipping");
+      await setStatus(c, id, "delivered");
+      await refund(c, id, true);
+      await c.query("update orders set refunded_at = $2 where id = $1", [
+        id,
+        at("2031-01-15T12:00:00"),
+      ]);
+      const ev = await c.query<{ shipping: number; cash: number }>(
+        "select shipping, cash from admin_report_events($1, $2, 1) where order_id = $3 and kind = 'refund'",
+        [ubIso(JAN.from), ubIsoEnd(JAN.to), id],
+      );
+      check(
+        "буцаалтын хүргэлт 0 (боолтыг хүргэлт гэж тоолохгүй)",
+        ev.rows[0]?.shipping === 0,
+        ev.rows,
+      );
+      const r = await report(c);
+      check("борлуулалт 0 (бараа + боолт буцсан)", r.sales === 0, r.sales);
+      check(
+        "төлсөн хүргэлт хэвээр 8,000",
+        r.shippingPaid === 8000,
+        r.shippingPaid,
+      );
+    },
+  );
+
+  await scenario(
+    c,
+    ctx,
+    "I) Материалыг идэвхгүй болгосны дараа төлөв солих (0231)",
+    async () => {
+      const p = await makeProduct(c, ctx, "I");
+      const id = await placeOrder(c, p);
+      await pay(c, id);
+      await c.query("update materials set on_hand = 100 where key = 'seal'");
+      await c.query(
+        "update materials set is_active = false where key = 'seal'",
+      );
+      await setStatus(c, id, "shipping");
+      const a = await c.query<{ on_hand: number }>(
+        "select on_hand from materials where key = 'seal'",
+      );
+      check(
+        "идэвхгүй материал нөөцөд буцахгүй",
+        a.rows[0].on_hand === 100,
+        a.rows,
+      );
+      await c.query("update materials set is_active = true where key = 'seal'");
+      await setStatus(c, id, "delivered");
+      const b = await c.query<{ on_hand: number }>(
+        "select on_hand from materials where key = 'seal'",
+      );
+      check(
+        "дахин идэвхжүүлэхэд давхар хасагдахгүй",
+        b.rows[0].on_hand === 100,
+        b.rows,
+      );
+    },
+  );
+
+  await scenario(
+    c,
+    ctx,
+    "J) Туг нээгдэхээс өмнө төлөгдсөн захиалга (0231)",
+    async () => {
+      await flag(c, false);
+      const p = await makeProduct(c, ctx, "J");
+      const id = await placeOrder(c, p);
+      await pay(c, id);
+      await flag(c, true);
+      await c.query(
+        "update materials set on_hand = 100 where key = 'kraft_bag'",
+      );
+      await setStatus(c, id, "shipping");
+      const m = await c.query<{ on_hand: number }>(
+        "select on_hand from materials where key = 'kraft_bag'",
+      );
+      check(
+        "snapshot-гүй захиалгаас материал хасагдахгүй (тооллогод орсон)",
+        m.rows[0].on_hand === 100,
+        m.rows,
+      );
+    },
+  );
+
+  await scenario(c, ctx, "K) Өртөггүй зарагдсан бараа (0231)", async () => {
+    const p = await makeProduct(c, ctx, "K", { bottlePrice: 0 });
+    const id = await placeOrder(c, p);
+    await pay(c, id);
+    const r = await report(c);
+    check(
+      "өртөггүй үнэртэн анхааруулгад",
+      (r.unpriced ?? []).some((u) => u.name.includes(`FIN-${ctx.tag}-K`)),
+      r.unpriced,
     );
   });
 

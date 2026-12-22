@@ -40,6 +40,16 @@ import type { MenuPerks } from "./menu-perks";
 /** Доод төгсгөлөөс энэ px дотор бол «төгсгөлд хүрсэн» — доод цэс дахин гарна. */
 const PAGE_END_THRESHOLD = 40;
 
+/** Гар (keyboard) нээдэг input-ийн төрлүүд — checkbox, radio, товч биш. */
+const TYPING_SELECTOR =
+  "textarea,[contenteditable='true'],input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=search],input[type=url],input[type=number],input[type=password]";
+
+/** Focus нь гар нээдэг талбарт байгаа эсэх (header-ийн scroll логикт). */
+function isTyping() {
+  const el = document.activeElement;
+  return el instanceof HTMLElement && el.matches(TYPING_SELECTOR);
+}
+
 const TITLES: Record<string, string> = {
   "/catalog": "Каталог",
   "/bottles": "Бүтэн үнэртэн",
@@ -91,8 +101,17 @@ function getTitle(pathname: string): string {
  * харагдахгүй нуугдана, том гарчиг толгойн доогуур scroll хийгдэж ормогц
  * гарч ирнэ. Ийм тэмдэглэгээгүй хуудсанд толгойн гарчиг үргэлж харагдана.
  */
-function usePageTitleVisible(pathname: string): boolean {
+function usePageTitleVisible(pathname: string): {
+  visible: boolean;
+  suppressed: boolean;
+} {
   const [visible, setVisible] = React.useState(false);
+  // `[data-no-header-title]` — хуудасны тухайн төлөв өөрөө гарчиг үүрдэг тул
+  // толгойн гарчгийг огт харуулахгүй (scroll хийсэн ч). Жишээ: төлбөрийн
+  // хуудасны баталгаажсан төлөв — «Төлбөр» нь «Төлбөр баталгаажлаа»-тай
+  // давхардана, харин хүлээгдэж буй төлөвт «Төлбөр» хэвээр (route-оор биш,
+  // төлвөөр шийдэгдэх ганц ялгаа).
+  const [suppressed, setSuppressed] = React.useState(false);
   React.useEffect(() => {
     let current: Element | null = null;
     // Толгойн өндөр (h-16) — түүний ард орсон гарчгийг «харагдахгүй» гэж тооцно.
@@ -101,6 +120,7 @@ function usePageTitleVisible(pathname: string): boolean {
       { rootMargin: "-64px 0px 0px 0px" },
     );
     function attach() {
+      setSuppressed(document.querySelector("[data-no-header-title]") !== null);
       const el = document.querySelector("[data-page-title]");
       if (el === current) return;
       if (current) io.unobserve(current);
@@ -117,7 +137,7 @@ function usePageTitleVisible(pathname: string): boolean {
       io.disconnect();
     };
   }, [pathname]);
-  return visible;
+  return { visible, suppressed };
 }
 
 export function SiteHeader({
@@ -138,7 +158,9 @@ export function SiteHeader({
   const pathname = useRoutePathname();
   const router = useRouter();
   const isHome = pathname === "/";
-  const pageTitleVisible = usePageTitleVisible(pathname);
+  const { visible: pageTitleVisible, suppressed: headerTitleSuppressed } =
+    usePageTitleVisible(pathname);
+  const title = headerTitleSuppressed ? "" : getTitle(pathname);
   const hideCart = pathname === "/cart" || pathname === "/checkout";
   // Утсан дээр чат доод цэсний хажууд (`BottomNav`). Checkout/төлбөрийн
   // хуудсанд «Төлөх» зурвас доод цэсийг (чатын хамт) нуух ҮЕД л чат толгойд
@@ -177,6 +199,11 @@ export function SiteHeader({
       // get it except by scrolling up. Re-sync and leave the header alone; a
       // real flick arrives as many small deltas and still hides it.
       if (Math.abs(diff) > window.innerHeight) return;
+      // Гар нээлттэй үеийн scroll нь хүний биш, хөтчийнх: iOS үсэг бүрт
+      // курсорыг харагдуулахаар хуудсыг гүйлгэдэг. Үүнийг «доош scroll»
+      // гэж уншвал header нуугдаж, `--header-offset`-оор наалдсан бүх зүйл
+      // бичих зуур дээшээ гулсана. Бичиж байх үед төлөвийг хөдөлгөхгүй.
+      if (isTyping()) return;
       if (diff > 6) {
         setHidden(true); // scrolling down
       } else if (diff < -6) {
@@ -229,7 +256,7 @@ export function SiteHeader({
             It fades from `--background`, so it reads on every theme. Only
             when there is a title to protect (the product page has none).
           */}
-            {getTitle(pathname) && (
+            {title && (
               <span
                 aria-hidden
                 className="from-background pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-linear-to-b to-transparent"
@@ -246,7 +273,7 @@ export function SiteHeader({
               </button>
               {!hideCart && searchLeft && <MobileSearchButton />}
             </div>
-            {getTitle(pathname) && (
+            {title && (
               <span
                 aria-hidden={pageTitleVisible}
                 className={cn(
@@ -254,7 +281,7 @@ export function SiteHeader({
                   pageTitleVisible && "opacity-0",
                 )}
               >
-                {getTitle(pathname)}
+                {title}
               </span>
             )}
             {/* Сагс, төлбөрийн хуудсанд сагсны товч хэрэггүй: сагсан дээр

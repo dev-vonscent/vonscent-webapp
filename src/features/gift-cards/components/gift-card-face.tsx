@@ -1,19 +1,70 @@
-import Image from "next/image";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 import { formatGiftAmount } from "../lib";
+import { BACK_LAYOUT, FRONT_LAYOUT, type CardUnit } from "../layout";
 import type { GiftCardDesign, GiftCardFaceText } from "../types";
+import { GIFT_MESSAGE_FONT_FAMILY } from "../message-font";
+import { GiftCardFront, GiftCardMessageBack } from "./card-render";
+import { CardBackground, CardImageLoader } from "./card-image-loader";
+
+/** Canvas px → контейнерийн өргөний хувь: `u(64)` = 64px @1200. */
+const u: CardUnit = (px) => `${(px / 12).toFixed(3)}cqw`;
 
 /**
- * Бэлгийн картын нүүр (gift-cards-plan §9.1, canvas «00 · Safe zone»).
+ * 1200×756 харьцаатай `@container` (хэмжээ нь контейнерийн өргөнөөс, `cqw`),
+ * булан/сүүдэр, хүртээмжийн нэр — хоёр тал ижил хүрээтэй.
  *
- * 1200×756 (≈ банкны карт) харьцаатай, хэмжээ нь контейнерийн өргөнөөс
- * (`cqw`) — preview, жагсаалт, хүлээн авагчийн хуудас бүгд нэг бүрэлдэхүүн.
- * Байрлал нь canvas-ийн px-ийг 1200-д хуваасан нь: `u(64)` = 64px @1200.
+ * Дэвсгэр зурагтай бол зураг ирэх хүртэл skeleton (`CardImageLoader`) —
+ * загварын `bgColor` ачааллын үеэр харагдахгүй. Зураггүй загвар цул өнгөөрөө.
+ */
+function CardFrame({
+  bgColor,
+  hasImage,
+  label,
+  className,
+  children,
+}: {
+  bgColor: string;
+  hasImage: boolean;
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "@container relative aspect-1200/756 w-full overflow-hidden rounded-2xl select-none",
+        className,
+      )}
+      style={hasImage ? undefined : { backgroundColor: bgColor }}
+      role="img"
+      aria-label={label}
+    >
+      {hasImage ? <CardImageLoader>{children}</CardImageLoader> : children}
+    </div>
+  );
+}
+
+/** Сайтын лого (`.brand-mark`, CSS mask + `currentColor`). */
+function BrandMark({ height }: { height: number }) {
+  return (
+    <span
+      className="brand-mark block aspect-233/240"
+      style={{ height: u(height) }}
+    />
+  );
+}
+
+/**
+ * Бэлгийн картын нүүр (gift-cards-plan §9.1) — DOM wrapper. Загварын cover:
+ * лого, дүн, гарчиг, ерөнхий текст, чимэглэл. Хэрэглэгчийн нэр, мэндчилгээ,
+ * илгээгч ЭНД ГАРАХГҮЙ — ар тал (`GiftCardMessageBackFace`).
  *
- * Дэвсгэр зураг (дизайнерын, текстгүй) байвал бүтэн дүүргэнэ; байхгүй бол
- * загварын цул өнгө. Өнгө нь загварын өгөгдөл (DB) тул inline style — сайтын
- * theme token биш, картын «зураг»-ийн нэг хэсэг.
+ * Зураг нь `GiftCardFront` (`card-render.tsx`) — PNG route-тэй НЭГ renderer,
+ * байрлал нь `layout.ts`. Энд зөвхөн DOM-д хамаарах зүйл: хүрээ,
+ * `next/image` дэвсгэр, `.brand-mark` лого.
  *
+ * Preview, жагсаалт, хүлээн авагчийн хуудас, админ бүгд үүнийг ашиглана.
  * Код энд ХЭЗЭЭ Ч гарахгүй: карт хуваалцагдана, код нь нууц (§5.3).
  */
 export function GiftCardFace({
@@ -23,141 +74,77 @@ export function GiftCardFace({
   priority = false,
 }: {
   design: GiftCardDesign;
-  text: GiftCardFaceText;
+  /** Нүүр нь cover — зөвхөн дүн (нэр/мэндчилгээ нь `GiftCardMessageBackFace`). */
+  text: Pick<GiftCardFaceText, "amount">;
   className?: string;
   priority?: boolean;
 }) {
-  const u = (px: number) => `${(px / 12).toFixed(3)}cqw`;
-  const recipient = text.recipientName.trim();
-  const message = text.message.trim() || design.defaultMessage || "";
-  const from = text.fromName.trim();
-
   return (
-    <div
-      className={cn(
-        "@container relative aspect-1200/756 w-full overflow-hidden rounded-2xl shadow-sm select-none",
-        className,
-      )}
-      style={{ backgroundColor: design.bgColor, color: design.textColor }}
-      role="img"
-      aria-label={`Vonscent бэлгийн карт, ${formatGiftAmount(text.amount)}${recipient ? `, ${recipient}-д` : ""}`}
+    <CardFrame
+      bgColor={design.bgColor}
+      hasImage={Boolean(design.imageUrl)}
+      className={className}
+      label={`Vonscent бэлгийн карт, ${formatGiftAmount(text.amount)}, ${design.heading}`}
     >
-      {design.imageUrl ? (
-        <Image
-          src={design.imageUrl}
-          alt=""
-          fill
-          sizes="(min-width: 768px) 600px, 100vw"
-          priority={priority}
-          className="object-cover"
-        />
-      ) : (
-        // Зураггүй загварт: чимэглэлийн бүсэд нимгэн хоёр тойрог (canvas
-        // «Үндсэн»-ий хэлбэр), gradient-гүй.
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 380 440"
-          fill="none"
-          className="absolute"
-          style={{ left: u(760), top: u(180), width: u(380) }}
-        >
-          <circle
-            cx="190"
-            cy="250"
-            r="160"
-            stroke={design.accentColor ?? design.mutedColor}
-            strokeWidth="1.5"
-          />
-          <circle
-            cx="190"
-            cy="250"
-            r="184"
-            stroke={design.mutedColor}
-            strokeOpacity="0.35"
-            strokeWidth="1"
-          />
-        </svg>
-      )}
+      <GiftCardFront
+        design={design}
+        text={text}
+        u={u}
+        background={
+          design.imageUrl ? (
+            <CardBackground src={design.imageUrl} priority={priority} />
+          ) : null
+        }
+        logo={<BrandMark height={FRONT_LAYOUT.logo.height} />}
+      />
+    </CardFrame>
+  );
+}
 
-      <div aria-hidden="true" className="absolute inset-0">
-        <span
-          className="brand-mark absolute block aspect-233/240"
-          style={{ left: u(64), top: u(48), height: u(88) }}
-        />
-
-        <div
-          className="absolute text-right"
-          style={{ right: u(64), top: u(48) }}
-        >
-          <div
-            className="leading-none font-bold tabular-nums"
-            style={{ fontSize: u(60) }}
-          >
-            {formatGiftAmount(text.amount)}
-          </div>
-          <div
-            className="font-semibold tabular-nums"
-            style={{
-              marginTop: u(12),
-              fontSize: u(24),
-              color: design.mutedColor,
-            }}
-          >
-            = {text.amount.toLocaleString("en-US")} V point
-          </div>
-        </div>
-
-        <div className="absolute" style={{ left: u(64), top: u(216), width: u(640) }}>
-          <div
-            className="line-clamp-2 font-semibold tracking-tight"
-            style={{ fontSize: u(60), lineHeight: 1.05 }}
-          >
-            {design.heading}
-          </div>
-          {recipient && (
-            <div
-              className="truncate font-bold"
-              style={{ marginTop: u(32), fontSize: u(32) }}
-            >
-              {recipient} танд,
-            </div>
-          )}
-          {message && (
-            <div
-              className="line-clamp-3 wrap-break-word"
-              style={{
-                marginTop: u(12),
-                // 540: баруун талын чимэглэлээс зай авна; 24px-ээр 120
-                // тэмдэгт 3 мөрөнд багтсан хэвээр (line-clamp-3).
-                maxWidth: u(540),
-                fontSize: u(24),
-                lineHeight: 1.45,
-                color: design.mutedColor,
-              }}
-            >
-              {message}
-            </div>
-          )}
-          {from && (
-            <div
-              className="truncate"
-              style={{ marginTop: u(24), fontSize: u(24), color: design.mutedColor }}
-            >
-              Илгээгч:{" "}
-              <span className="font-bold" style={{ color: design.textColor }}>
-                {from}
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div
-          className="absolute font-medium"
-          style={{ left: u(64), bottom: u(48), fontSize: u(22), color: design.mutedColor }}
-        >
-          vonscent.mn
-        </div>
-      </div>
-    </div>
+/**
+ * Картын ар тал — мэндчилгээ (Хэнд / Хэнээс / Мэндчилгээ), PNG-ийн
+ * `?side=back`-тай НЭГ renderer. Дэвсгэр нь `design.backImageUrl`. Код, QR энд байхгүй (бүртгэлийн код+QR-тай
+ * ар тал нь `my-gift-card.tsx`-ийн `GiftCardBack`).
+ */
+export function GiftCardMessageBackFace({
+  design,
+  text,
+  className,
+}: {
+  design: GiftCardDesign;
+  text: GiftCardFaceText;
+  className?: string;
+}) {
+  const recipient = text.recipientName.trim();
+  const from = text.fromName.trim();
+  const message = text.message.trim() || design.defaultMessage || "";
+  const label = [
+    "Бэлгийн картын мэндчилгээ",
+    recipient && `Хэнд: ${recipient}`,
+    from && `Хэнээс: ${from}`,
+    message,
+  ]
+    .filter(Boolean)
+    .join(". ");
+  return (
+    <CardFrame
+      bgColor={design.bgColor}
+      hasImage={Boolean(design.backImageUrl)}
+      className={className}
+      label={label}
+    >
+      <GiftCardMessageBack
+        design={design}
+        text={text}
+        u={u}
+        background={
+          design.backImageUrl ? (
+            <CardBackground src={design.backImageUrl} />
+          ) : null
+        }
+        messageFontFamily={GIFT_MESSAGE_FONT_FAMILY}
+        logo={<BrandMark height={BACK_LAYOUT.logo.height} />}
+      />
+    </CardFrame>
   );
 }

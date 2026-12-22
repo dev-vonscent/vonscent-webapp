@@ -1,13 +1,18 @@
 import "server-only";
+import { cache } from "react";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicUrl } from "@/lib/storage/storage";
 import type { GiftCardDesignRow, GiftCardRow } from "@/db/types";
-import type {
-  GiftCardDesign,
-  GiftCardPublicView,
-  MyGiftCard,
-} from "./types";
+import type { GiftCardDesign, GiftCardPublicView, MyGiftCard } from "./types";
+import { parseOverlayColors } from "./layout";
+import { MAX_AUTO_SENDS } from "./email";
+import {
+  giftSendStatus,
+  maskEmail,
+  type GiftSendFields,
+  type GiftSendStatus,
+} from "./send-status";
 
 /**
  * Бэлгийн картын уншилт (0179). `gift_cards`-д RLS эрх байхгүй — бүгд service
@@ -15,7 +20,7 @@ import type {
  */
 
 const DESIGN_SELECT =
-  "id, title, heading, default_message, image_path, bg_color, text_color, muted_color, accent_color, sort_order, is_active";
+  "id, title, heading, default_message, image_path, back_image_path, bg_color, text_color, muted_color, accent_color, overlay_colors, sort_order, is_active";
 
 function toDesign(row: GiftCardDesignRow): GiftCardDesign {
   return {
@@ -24,24 +29,32 @@ function toDesign(row: GiftCardDesignRow): GiftCardDesign {
     heading: row.heading,
     defaultMessage: row.default_message,
     imageUrl: row.image_path ? publicUrl(row.image_path) : null,
+    backImageUrl: row.back_image_path ? publicUrl(row.back_image_path) : null,
     bgColor: row.bg_color,
     textColor: row.text_color,
     mutedColor: row.muted_color,
     accentColor: row.accent_color,
+    overlayColors: parseOverlayColors(row.overlay_colors),
   };
 }
 
 /** Идэвхтэй загварууд, эрэмбээр. */
-export async function getGiftCardDesigns(): Promise<GiftCardDesign[]> {
-  const supabase = createAdminClient();
-  if (!supabase) return [];
-  const { data } = await supabase
-    .from("gift_card_designs")
-    .select(DESIGN_SELECT)
-    .eq("is_active", true)
-    .order("sort_order");
-  return ((data as GiftCardDesignRow[] | null) ?? []).map(toDesign);
-}
+/**
+ * Идэвхтэй загварууд. `cache`: `/gift-cards/[id]`-ийн `generateMetadata` ба
+ * page нэг хүсэлтэд хоёулаа дууддаг — DB-д нэг л удаа очно.
+ */
+export const getGiftCardDesigns = cache(
+  async function getGiftCardDesigns(): Promise<GiftCardDesign[]> {
+    const supabase = createAdminClient();
+    if (!supabase) return [];
+    const { data } = await supabase
+      .from("gift_card_designs")
+      .select(DESIGN_SELECT)
+      .eq("is_active", true)
+      .order("sort_order");
+    return ((data as GiftCardDesignRow[] | null) ?? []).map(toDesign);
+  },
+);
 
 /** Идэвхгүй болсон ч хуучин карт өөрийн загвараараа зурагдана. */
 async function designsByIds(
@@ -54,7 +67,10 @@ async function designsByIds(
     .select(DESIGN_SELECT)
     .in("id", [...new Set(ids)]);
   return new Map(
-    ((data as GiftCardDesignRow[] | null) ?? []).map((r) => [r.id, toDesign(r)]),
+    ((data as GiftCardDesignRow[] | null) ?? []).map((r) => [
+      r.id,
+      toDesign(r),
+    ]),
   );
 }
 
@@ -73,10 +89,12 @@ const FALLBACK_DESIGN: GiftCardDesign = {
   heading: "Танд зориулав",
   defaultMessage: null,
   imageUrl: null,
+  backImageUrl: null,
   bgColor: "#0E1B3B",
   textColor: "#FFFFFF",
   mutedColor: "#B8C0D6",
   accentColor: "#C9A86A",
+  overlayColors: null,
 };
 
 /**
@@ -178,6 +196,11 @@ export async function getMyGiftCards(userId: string): Promise<MyGiftCard[]> {
         recipientEmail: role === "bought" ? r.recipient_email : null,
         sendAt: role === "bought" ? r.send_at : null,
         sentAt: r.sent_at,
+        // Хугацаа өнгөрсөн бол `status`-ыг дээрхээр засаж өгнө — саармаг.
+        sendStatus:
+          role === "bought"
+            ? giftSendStatus({ ...r, status }, MAX_AUTO_SENDS, Date.now())
+            : null,
         issuedAt: r.issued_at,
         expiresAt: r.expires_at,
         redeemedAt: r.redeemed_at,
@@ -192,25 +215,70 @@ export async function getMyGiftCards(userId: string): Promise<MyGiftCard[]> {
 export async function getOrderGiftCard(orderId: string): Promise<{
   recipientName: string;
   recipientEmail: string | null;
+  sentAt: string | null;
   sendAt: string | null;
+  /** «s***@gmail.com» — амжилтын хуудсанд бүтэн хаяг биш. */
+  recipientEmailMasked: string | null;
+  /** Хүлээн авагчийн имэйлийн төлөв (`send-status.ts`). */
+  sendStatus: GiftSendStatus;
 } | null> {
   const supabase = createAdminClient();
   if (!supabase) return null;
   const { data } = await supabase
     .from("gift_cards")
-    .select("recipient_name, recipient_email, send_at")
+    .select(
+      "recipient_name, recipient_email, send_at, sent_at, status, send_count, last_send_error, expires_at",
+    )
     .eq("order_id", orderId)
     .maybeSingle();
-  const row = data as {
-    recipient_name: string;
-    recipient_email: string | null;
-    send_at: string | null;
-  } | null;
+  const row = data as (GiftSendFields & { recipient_name: string }) | null;
   return row
     ? {
         recipientName: row.recipient_name,
         recipientEmail: row.recipient_email,
+        sentAt: row.sent_at,
         sendAt: row.send_at,
+        recipientEmailMasked: row.recipient_email
+          ? maskEmail(row.recipient_email)
+          : null,
+        sendStatus: giftSendStatus(row, MAX_AUTO_SENDS, Date.now()),
       }
     : null;
+}
+
+/**
+ * Профайлын мөрийн төлөв: `total` = харагдах карт (худалдан авсан, хүлээн
+ * авсан; төлөгдөөгүй/хүчингүй биш), `unsent` = худалдан авсан, идэвхтэй,
+ * хүлээн авагч руу хараахан илгээгдээгүй (товлосон) карт.
+ */
+export async function getMyGiftCardSummary(
+  userId: string,
+): Promise<{ total: number; unsent: number }> {
+  const supabase = createAdminClient();
+  if (!supabase) return { total: 0, unsent: 0 };
+  const { data } = await supabase
+    .from("gift_cards")
+    .select("buyer_id, status, recipient_email, sent_at, expires_at")
+    .or(`buyer_id.eq.${userId},redeemed_by.eq.${userId}`)
+    .not("status", "in", "(pending,void)")
+    .limit(200);
+  const rows =
+    (data as
+      | Pick<
+          GiftCardRow,
+          "buyer_id" | "status" | "recipient_email" | "sent_at" | "expires_at"
+        >[]
+      | null) ?? [];
+  const now = Date.now();
+  return {
+    total: rows.length,
+    unsent: rows.filter(
+      (r) =>
+        r.buyer_id === userId &&
+        r.status === "active" &&
+        r.recipient_email !== null &&
+        r.sent_at === null &&
+        (r.expires_at === null || new Date(r.expires_at).getTime() > now),
+    ).length,
+  };
 }

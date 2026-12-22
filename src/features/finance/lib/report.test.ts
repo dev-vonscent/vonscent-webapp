@@ -6,6 +6,7 @@ import {
   monthRange,
   productProfits,
   shiftMonth,
+  signedPrice,
   type FinanceReport,
 } from "./report";
 
@@ -144,5 +145,21 @@ describe("productProfits — слайд 12-ийн жишээ", () => {
       },
     ]);
     expect(out.map((p) => p.productId)).toEqual(["b", "a"]);
+  });
+});
+
+describe("signedPrice", () => {
+  it("сөрөг дүнд хасах тэмдэг (−), зураас биш", () => {
+    expect(signedPrice(-6502)).toBe("−6,502₮");
+  });
+  it("0 ба −0 тэмдэггүй", () => {
+    expect(signedPrice(0)).toBe("0₮");
+    expect(signedPrice(-0)).toBe("0₮");
+    expect(signedPrice(-0, true)).toBe("0₮");
+  });
+  it("plus үед эерэг нь «+»", () => {
+    expect(signedPrice(2000, true)).toBe("+2,000₮");
+    expect(signedPrice(2000)).toBe("2,000₮");
+    expect(signedPrice(-165_434, true)).toBe("−165,434₮");
   });
 });

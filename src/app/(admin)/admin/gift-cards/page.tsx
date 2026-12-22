@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { CreditCard, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +13,6 @@ import {
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChip } from "@/features/admin/components/filter-chip";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   ADMIN_GIFT_STATUSES,
@@ -40,7 +38,7 @@ export default async function AdminGiftCardsPage({
 }: {
   searchParams: Promise<{ status?: string; q?: string }>;
 }) {
-  if (!(await isFeatureEnabled("gift_cards"))) notFound();
+  // Тугаас үл хамаарна (0237): төлсөн картыг туг хаалттай үед ч удирдана.
   const { status: rawStatus, q } = await searchParams;
   const status = isStatus(rawStatus) ? rawStatus : null;
   const [cards, stats] = await Promise.all([

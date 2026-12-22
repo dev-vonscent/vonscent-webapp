@@ -413,9 +413,9 @@ export default function CartPage() {
       {showCheckoutBar && (
         <div
           data-pay-bar
-          className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 lg:hidden"
+          className="bottom-float pointer-events-none fixed inset-x-4 z-40 flex justify-center lg:hidden"
         >
-          <div className="bg-secondary/85 shadow-lift pointer-events-auto mb-3 flex w-full items-center gap-3 rounded-full py-2 pr-2 pl-4 backdrop-blur">
+          <div className="bg-secondary/85 shadow-lift pointer-events-auto flex w-full items-center gap-3 rounded-full py-2 pr-2 pl-4 backdrop-blur">
             <div className="min-w-0 flex-1">
               <p className="text-muted-foreground truncate text-[11px]">
                 {noneSelected ? "Бараа сонгоогүй байна" : "Барааны дүн"}

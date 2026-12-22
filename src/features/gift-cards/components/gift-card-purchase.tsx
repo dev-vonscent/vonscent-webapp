@@ -4,12 +4,13 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarClock, Check, Info, Mail, UserRound } from "lucide-react";
+import { AlertTriangle, CalendarClock, Gift, Send, Undo2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
 import { FieldError, fieldErrorProps } from "@/components/ui/form-field";
 import { DatePicker } from "@/features/admin/components/date-picker";
+import { WishlistButton } from "@/features/wishlist/components/wishlist-button";
 import { ubDayFromNow } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { GIFT_CARD_AMOUNTS, GIFT_CARD_LIMITS } from "@/lib/constants";
@@ -22,47 +23,156 @@ import {
   type GiftCardPurchaseInput,
 } from "@/lib/validators/gift-card";
 import { GENERIC_ERROR, ORDER_MESSAGES } from "../messages";
-import { GIFT_CARD_DRAFT_KEY, formatGiftAmount } from "../lib";
+import { GIFT_CARD_DRAFT_KEY, formatGiftAmount, giftDesignPath } from "../lib";
+import type { CardSide } from "../layout";
 import type { GiftCardDesign } from "../types";
-import { GiftCardFace } from "./gift-card-face";
+import { GiftCardMessageBackFace } from "./gift-card-face";
+import { GiftCardSides } from "./gift-card-sides";
 
-
-const DELIVERY_OPTIONS = [
+/**
+ * «Хэзээ өгөх вэ» — «Одоо» (`email`, төлбөр орсон даруйд) эсвэл «Тодорхой
+ * өдөр» (`scheduled`). «Өөрөө өгнө» (`self`) шинэ худалдан авалтад
+ * хаалттай — схем, сервер хоёулаа татгалзана (клиент, 2026-12-21).
+ */
+const WHEN_OPTIONS = [
   {
     value: "email",
-    icon: Mail,
-    title: "Имэйлээр илгээх",
-    description: "Төлбөр орсон даруйд код, заавар хүлээн авагч руу очно.",
+    icon: Send,
+    title: "Одоо",
+    description:
+      "Төлбөр орсон даруйд код, заавар хүлээн авагчийн имэйл рүү очно.",
   },
   {
     value: "scheduled",
     icon: CalendarClock,
-    title: "Тодорхой өдөр илгээх",
-    description: `Төрсөн өдөр, баярын өглөө ${GIFT_CARD_SEND_HOUR}:00 цагт хүлээн авагч руу очно.`,
-  },
-  {
-    value: "self",
-    icon: UserRound,
-    title: "Өөрөө өгнө",
-    description:
-      "Карт таны бүртгэлд хадгалагдана — холбоосоор хуваалцах эсвэл дараа нь имэйлээр илгээнэ.",
+    title: "Тодорхой өдөр",
+    description: `Сонгосон өдрийн өглөө ${GIFT_CARD_SEND_HOUR}:00 цагт хүлээн авагчийн имэйл рүү очно.`,
   },
 ] as const;
 
+/**
+ * Худалдан авагчид заавал мэдэх ёстой нөхцөл — товч, icon-той 3 багана.
+ * Купон/V point-ийн хориг энд бичихгүй: бэлгийн картын төлбөрт тэр UI огт
+ * гардаггүй. Дэлгэрэнгүйг (оноо болсны дараа хугацаагүй г.м.) имэйл, хүлээн
+ * авагчийн хуудас тайлбарлана.
+ */
 const RULES = [
-  "Кодыг төлбөр төлөгдсөнөөс хойш 1 жилийн дотор оноо болгох боломжтой. Оноо болсны дараа хугацаагүй.",
-  "Бэлгийн картыг купон, V point-оор хямдруулах боломжгүй.",
-  "Бэлгийн картыг буцаах боломжгүй.",
-  "Өөрийн худалдаж авсан картыг өөрийн бүртгэлд оноо болгох боломжгүй — зөвхөн бэлэглэнэ.",
-  "Худалдан авалтаас та түвшнийхээ хувиар V point авна — төлбөр орсон даруйд дансанд орно.",
-];
+  { icon: CalendarClock, text: "1 жилийн хугацаатай" },
+  { icon: Undo2, text: "Буцаалтгүй" },
+  // Худалдан авагч өөрийн картаа өөрийн дансанд оноо болгож чадахгүй (0210).
+  { icon: Gift, text: "Өөртөө ашиглах боломжгүй" },
+] as const;
 
 /**
- * Утсан дээр карт дээд талд наалттай тул focus авсан талбар түүний ард
- * нуугдахгүй: толгой + картын өндөр (өргөн × 756/1200, max-w-sm) + зай.
+ * Утсан дээр бичих зуур (гар нээлттэй) наалттай карт нуугдаж, талбарын яг
+ * дээр жижиг preview гарна (`TypingPreview`). iOS Safari sticky-г layout
+ * viewport-д наадаг тул гар нээгдэхэд visual viewport-оо гүйлгэж наалттай
+ * картыг дэлгэцнээс гаргадаг — sticky-д найдах аргагүй (WebKit #202120).
  */
-const STICKY_SCROLL_MARGIN =
-  "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,24rem)*0.63+1.5rem)]";
+const TYPING_FIELDS = [
+  "recipientName",
+  "recipientEmail",
+  "fromName",
+  "message",
+] as const;
+type TypingField = (typeof TYPING_FIELDS)[number];
+
+function typingField(el: EventTarget | null): TypingField | null {
+  if (!(el instanceof HTMLElement)) return null;
+  const name = el.getAttribute("name");
+  return (TYPING_FIELDS as readonly string[]).includes(name ?? "")
+    ? (name as TypingField)
+    : null;
+}
+
+/**
+ * Focus авахад толгой + preview (15rem өргөн × 756/1200 + mb-3) + label-ийн
+ * мөр талбарын дээр харагдана. Өргөн нь `TypingPreview`-ийнхтэй ижил байх.
+ */
+const PREVIEW_SCROLL_MARGIN =
+  "max-md:scroll-mt-[calc(var(--header-offset)+min(100vw-2rem,15rem)*0.63+2.75rem)]";
+
+/** Preview-гүй талбар (имэйл): толгой + label-ийн мөр. */
+const PLAIN_SCROLL_MARGIN =
+  "max-md:scroll-mt-[calc(var(--header-offset)+2rem)]";
+
+/**
+ * Radio бүлгийн сумны товч: ганц Tab зогсоол, сумаар сэлгэж сонгоно
+ * (WAI-ARIA radio pattern).
+ */
+function radioArrowKeys<T>(
+  e: React.KeyboardEvent<HTMLDivElement>,
+  values: readonly T[],
+  current: T,
+  select: (v: T) => void,
+) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
+    e.key
+  ];
+  if (!step) return;
+  e.preventDefault();
+  const i = Math.max(0, values.indexOf(current));
+  const next = (i + step + values.length) % values.length;
+  select(values[next]);
+  e.currentTarget
+    .querySelectorAll<HTMLButtonElement>('[role="radio"]')
+    [next]?.focus();
+}
+
+/**
+ * Маягтын талбарууд DOM-ийн дарааллаар — илгээхэд алдаатай эхнийх нь руу.
+ * `amount`-д id байхгүй (radio бүлэг) — `FieldError`-ийн id-аар олно.
+ */
+const FIELD_ORDER = [
+  "sendDay",
+  "recipientName",
+  "recipientEmail",
+  "fromName",
+  "message",
+  "amount",
+] as const;
+
+/**
+ * Алдаатай эхний талбар руу. Утсан дээр focus хийвэл гар нээгдэж, бичих
+ * горим (`typing`) наалттай картыг нууж дээр нь хоосон зай үлдээдэг, талбар
+ * доод цэсний ард орчихдог байв — тиймээс зөвхөн дэлгэцийн голд гүйлгэнэ,
+ * хэрэглэгч өөрөө дарж бичнэ. Хулганатай (pointer: fine) бол focus.
+ */
+function revealFirstError(errors: Partial<Record<string, unknown>>) {
+  const name = FIELD_ORDER.find((f) => errors[f]);
+  if (!name) return;
+  const el =
+    document.getElementById(name) ?? document.getElementById(`${name}-error`);
+  if (!el) return;
+  // Гар нээгдэхгүй төхөөрөмж (компьютер) ба focus авах талбар бол focus;
+  // мэдрэгчтэй дэлгэц (tablet ч) эсвэл алдааны мөр бол зөвхөн гүйлгэнэ.
+  const focusable = el.matches("input, textarea, button, select");
+  if (focusable && window.matchMedia("(pointer: fine)").matches) {
+    el.focus();
+    return;
+  }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const behavior = reduce ? "auto" : "smooth";
+  // Утсан дээр наалттай карт дэлгэцийн дээд ~40%-ийг эзэлдэг тул «голд»
+  // гүйлгэвэл богино дэлгэцэд (375×667) талбар картын ард ордог байв.
+  // Карт наалдах үеийн доод ирмэгийн доор, label-ийн мөрийг оруулж байрлуулна.
+  const sticky = document.querySelector<HTMLElement>("[data-gift-sticky]");
+  if (sticky && sticky.offsetHeight > 0) {
+    const stuckBottom =
+      (parseFloat(getComputedStyle(sticky).top) || 0) + sticky.offsetHeight;
+    const top =
+      window.scrollY +
+      el.getBoundingClientRect().top -
+      stuckBottom -
+      ERROR_LABEL_SPACE;
+    window.scrollTo({ top: Math.max(0, top), behavior });
+    return;
+  }
+  el.scrollIntoView({ block: "center", behavior });
+}
+
+/** Алдаатай талбарын дээрх label-ийн мөр + бага зэрэг завсар (px). */
+const ERROR_LABEL_SPACE = 40;
 
 function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
   return (
@@ -75,12 +185,16 @@ function StepLegend({ n, children }: { n: number; children: React.ReactNode }) {
   );
 }
 
-function readDraft(): (Partial<GiftCardPurchaseInput> & { savedId?: string }) | null {
+/** Хуучин ноорогт `delivery: "self"` байж болно — сэргээхдээ «Одоо» болгоно. */
+type Draft = Omit<Partial<GiftCardPurchaseInput>, "delivery"> & {
+  delivery?: string;
+  savedId?: string;
+};
+
+function readDraft(): Draft | null {
   try {
     const raw = sessionStorage.getItem(GIFT_CARD_DRAFT_KEY);
-    return raw
-      ? (JSON.parse(raw) as Partial<GiftCardPurchaseInput> & { savedId?: string })
-      : null;
+    return raw ? (JSON.parse(raw) as Draft) : null;
   } catch {
     return null;
   }
@@ -88,7 +202,8 @@ function readDraft(): (Partial<GiftCardPurchaseInput> & { savedId?: string }) | 
 
 function writeDraft(values: GiftCardPurchaseInput | null) {
   try {
-    if (values) sessionStorage.setItem(GIFT_CARD_DRAFT_KEY, JSON.stringify(values));
+    if (values)
+      sessionStorage.setItem(GIFT_CARD_DRAFT_KEY, JSON.stringify(values));
     else sessionStorage.removeItem(GIFT_CARD_DRAFT_KEY);
   } catch {
     // Хувийн цонх — ноорог хадгалахгүй, урсгал зогсохгүй.
@@ -96,18 +211,37 @@ function writeDraft(values: GiftCardPurchaseInput | null) {
 }
 
 /**
- * `/gift-cards` — загвар, дүн, мэндчилгээ, хүлээн авагч (gift-cards-plan §2.1).
+ * `/gift-cards/<id>` — нэг загварын маягт: хэзээ өгөх, хүлээн авагч,
+ * мэндчилгээ, дүн (gift-cards-plan §2.1). Загварыг жагсаалтаас сонгоно.
  *
  * Сагсгүй (§12-Q2): «Төлбөр төлөх» нь шууд `/pay/<token>`. Зочин бүгдийг
  * харж бөглөнө; илгээх мөчид л нэвтрэлт шаардана.
  */
-export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
+export function GiftCardPurchase({ design }: { design: GiftCardDesign }) {
   const router = useRouter();
   const { profile, loading: profileLoading } = useProfileSummary();
   const [serverError, setServerError] = React.useState<string | null>(null);
+  // Preview-ийн аль тал: дүн сонгоход нүүр, мэндчилгээ бичихэд ар тал руу
+  // өөрөө эргэнэ — бичсэн үг шууд харагдана. Сонголтоор гараар ч болно.
+  const [side, setSide] = React.useState<CardSide>("front");
+  const showBack = () => setSide("back");
+  // Утсан дээр бичиж буй талбар — тэр үед наалттай карт нуугдаж, талбарын
+  // дээр жижиг preview гарна (`TYPING_FIELDS`-ийн тайлбар).
+  const [typing, setTyping] = React.useState<TypingField | null>(null);
+  const onFormFocus = (e: React.FocusEvent<HTMLFormElement>) => {
+    const field = typingField(e.target);
+    if (field) setTyping(field);
+  };
+  const onFormBlur = (e: React.FocusEvent<HTMLFormElement>) => {
+    // Талбараас талбар руу шилжихэд (гарын «дараах») preview алга болоод
+    // дахин гарч хуудсыг үсрүүлэхгүй — дараагийн focus өөрөө солино.
+    if (typingField(e.relatedTarget)) return;
+    setTyping(null);
+  };
   // Идемпотентын түлхүүр: давхар дарахад нэг захиалга; алдааны дараа шинэ.
   const [requestId, setRequestId] = React.useState(() => crypto.randomUUID());
   const renewRequestId = () => setRequestId(crypto.randomUUID());
+  const loginHref = `/login?next=${encodeURIComponent(giftDesignPath(design.id))}`;
 
   const {
     register,
@@ -119,9 +253,11 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
     formState: { errors, isSubmitting },
   } = useForm<GiftCardPurchaseInput>({
     resolver: zodResolver(giftCardPurchaseSchema),
+    // `revealFirstError` — утсан дээр focus биш гүйлгэлт.
+    shouldFocusError: false,
     defaultValues: {
       amount: GIFT_CARD_AMOUNTS[0],
-      designId: designs[0]?.id ?? "classic",
+      designId: design.id,
       recipientName: "",
       message: "",
       fromName: "",
@@ -134,18 +270,20 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
   // «Дараа захиалах»-аас ирсэн бол захиалга үүсмэгц тэр мөрийг устгана.
   const [savedId, setSavedId] = React.useState<string | null>(null);
 
-  // Нэвтрээд буцаж ирэхэд / «Дараа захиалах»-аас ноорог сэргэнэ.
+  // Нэвтрээд буцаж ирэхэд / «Дараа захиалах»-аас ноорог сэргэнэ. Загвар нь
+  // үргэлж энэ хуудасных; хуучин «Өөрөө өгнө» ноорог → «Одоо».
   React.useEffect(() => {
     const draft = readDraft();
     if (!draft) return;
-    const { savedId: fromSaved, ...values } = draft;
+    const { savedId: fromSaved, delivery, ...values } = draft;
     setSavedId(fromSaved ?? null);
-    // Хадгалснаас хойш идэвхгүй болсон загвар — сонголтгүй үлдэхгүй.
-    if (values.designId && !designs.some((d) => d.id === values.designId)) {
-      delete values.designId;
-    }
-    reset({ ...getValues(), ...values });
-  }, [reset, getValues, designs]);
+    reset({
+      ...getValues(),
+      ...values,
+      delivery: delivery === "scheduled" ? "scheduled" : "email",
+      designId: design.id,
+    });
+  }, [reset, getValues, design.id]);
 
   // «Хэнээс» хоосон бол нэвтэрсэн хэрэглэгчийн нэрээр. «Б. Болд» → «Болд»
   // (овгийн үсгийг алгасна).
@@ -156,12 +294,11 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
     }
   }, [profile, getValues, setValue]);
 
-  const [amount, designId, recipientName, message, fromName, delivery, sendDay] =
+  const [amount, recipientName, message, fromName, delivery, sendDay] =
     useWatch({
       control,
       name: [
         "amount",
-        "designId",
         "recipientName",
         "message",
         "fromName",
@@ -169,22 +306,12 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
         "sendDay",
       ],
     });
-  const values = {
-    amount,
-    designId,
-    recipientName,
-    message,
-    fromName,
-    delivery,
-  };
-  const design =
-    designs.find((d) => d.id === values.designId) ?? designs[0] ?? null;
 
   async function onSubmit(input: GiftCardPurchaseInput) {
     setServerError(null);
     if (!profile) {
       writeDraft(input);
-      router.push(`/login?next=${encodeURIComponent("/gift-cards")}`);
+      router.push(loginHref);
       return;
     }
     try {
@@ -205,7 +332,7 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
       } | null;
       if (res.status === 401) {
         writeDraft(input);
-        router.push(`/login?next=${encodeURIComponent("/gift-cards")}`);
+        router.push(loginHref);
         return;
       }
       if (!res.ok || !data?.payToken) {
@@ -235,147 +362,212 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
     }
   }
 
-  if (!design) return null;
-  const messageLength = values.message?.length ?? 0;
+  const messageLength = message?.length ?? 0;
   const faceText = {
-    amount: values.amount,
-    recipientName: values.recipientName ?? "",
-    message: values.message ?? "",
-    fromName: values.fromName ?? "",
+    amount,
+    recipientName: recipientName ?? "",
+    message: message ?? "",
+    fromName: fromName ?? "",
   };
+  const when =
+    WHEN_OPTIONS.find((o) => o.value === delivery) ?? WHEN_OPTIONS[0];
+  const selectAmount = (a: number) => {
+    setValue("amount", a);
+    setSide("front");
+  };
+  // Талбарын дээрх жижиг preview: зөвхөн утсан дээр, тухайн талбар focus-тай
+  // үед. Ар тал (мэндчилгээ) — бичсэн үг шууд харагдана. Дэлгэц уншигчид
+  // талбар өөрөө хангалттай тул aria-hidden.
+  const typingPreview = (field: TypingField) =>
+    typing === field ? (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-3 w-[min(100%,15rem)] md:hidden"
+      >
+        <GiftCardMessageBackFace
+          design={design}
+          text={faceText}
+          className="shadow-md"
+        />
+      </div>
+    ) : null;
   const pointsNote = (
     <p className="text-muted-foreground text-center text-xs">
-      Хүлээн авагч кодоо оруулмагц{" "}
-      <strong className="text-foreground font-medium">
-        {values.amount.toLocaleString("mn-MN")} V point
+      Хүлээн авагчид{" "}
+      <strong className="text-foreground font-semibold">
+        {amount.toLocaleString("mn-MN")} V point
       </strong>{" "}
-      түүний дансанд орно (1 оноо = 1₮).
+      болж орно
     </p>
+  );
+  const title = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-muted-foreground text-[11px] tracking-[0.15em] uppercase">
+          Бэлгийн карт
+        </p>
+        <h1
+          data-page-title
+          className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl"
+        >
+          {design.title}
+        </h1>
+      </div>
+      <WishlistButton
+        giftCardId={design.id}
+        className="bg-secondary hover:bg-secondary/70 size-10 shrink-0"
+      />
+    </div>
   );
 
   return (
-    <div className="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      {/* Компьютер: баруун баганад наалттай. */}
-      <div className="hidden md:order-2 md:block">
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-12">
+      {/* Компьютер: зүүн баганад том карт, наалттай. */}
+      <div className="hidden md:block">
         <div className="space-y-3 md:sticky md:top-(--header-offset) md:transition-[top] md:duration-300 md:ease-out">
-          <GiftCardFace design={design} priority text={faceText} />
+          <GiftCardSides
+            design={design}
+            text={faceText}
+            side={side}
+            onSideChange={setSide}
+            priority
+          />
           {pointsNote}
         </div>
       </div>
 
       <form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onSubmit, revealFirstError)}
         noValidate
-        className="min-w-0 space-y-10 md:order-1"
+        onFocus={onFormFocus}
+        onBlur={onFormBlur}
+        className="min-w-0 space-y-10"
       >
-        {/* Утас: загвар, дүн, мэндчилгээ бөглөх зуур карт дээд талд наалттай
-            — бичсэн үг шууд картад гарахыг хардаг. Хүргэлтийн хэсэгт хүрэхэд
-            энэ wrapper дуусаж карт өөрөө гүйж гарна. */}
-        <div className="space-y-10">
-          <div className="bg-background sticky top-(--header-offset) z-20 -mx-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out md:hidden">
-            <GiftCardFace
+        {/* Утас: бөглөх зуур карт дээд талд наалттай — бичсэн үг, дүн шууд
+            картад гарахыг хардаг. Sticky нь fieldset-үүдтэй НЭГ wrapper-ийн
+            шууд хүүхэд байх ёстой (зөвхөн гарчигтай div дотор бол наалдах
+            зайгүй — карт шууд гүйчихдэг). Дүнгийн дараа wrapper дуусаж карт
+            гүйнэ. */}
+        <div>
+          {title}
+          {/* before: header нуугдахад (`--header-offset` 0.5rem) дээгүүр нь
+              гүйж буй маягт харагдахгүй. Тогтмол 0.5rem — offset-ийн өндрөөр
+              бол наалдаагүй үед гарчгийг дардаг; mt-4-өөс бага. */}
+          {/* Бичих зуур наалдахаа больж (`static`) урсгал дахь байрандаа
+              үлдэнэ: iOS гар нээгдэхэд visual viewport-оо гүйлгэж наалттай
+              картыг дэлгэцнээс гаргадаг (WebKit #202120). Sticky элемент
+              урсгалд зайгаа үргэлж эзэлдэг тул static болгоход хуудас
+              үсрэхгүй. Өмнө нь `invisible` байсан — гар нээлттэй үед дээш
+              гүйлгэхэд картын зай хоосон цагаан хэвээр үлддэг байв (имэйлд
+              жижиг preview ч байхгүй). Одоо дээш гүйлгэхэд карт байрандаа
+              харагдана. */}
+          <div
+            data-gift-sticky
+            className={cn(
+              "bg-background before:bg-background sticky top-(--header-offset) z-20 -mx-4 mt-4 px-4 pt-1 pb-3 transition-[top] duration-300 ease-out before:absolute before:inset-x-0 before:bottom-full before:h-2 md:hidden",
+              typing && "static before:hidden",
+            )}
+          >
+            <GiftCardSides
               design={design}
-              priority
               text={faceText}
-              className="mx-auto max-w-sm shadow-md"
+              side={side}
+              onSideChange={setSide}
+              priority
+              className="mx-auto max-w-sm"
+              cardClassName="shadow-md"
             />
           </div>
 
-          <fieldset className="min-w-0 space-y-3">
-            <StepLegend n={1}>Загвар сонгох</StepLegend>
-            <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-1 md:scroll-px-0 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
-              {designs.map((d) => {
-                const selected = d.id === values.designId;
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={(e) => {
-                      setValue("designId", d.id);
-                      // Утсан дээрх хэвтээ эгнээнд хагас харагдаж байсан бол.
-                      e.currentTarget.scrollIntoView({
-                        behavior: "smooth",
-                        block: "nearest",
-                        inline: "nearest",
-                      });
-                    }}
-                    className="group w-28 shrink-0 snap-start text-left outline-none md:w-auto"
-                  >
-                    <span className="relative block">
-                      <GiftCardFace
-                        design={d}
-                        className="rounded-lg shadow-none group-focus-visible:ring-2 group-focus-visible:ring-ring"
-                        text={{
-                          amount: values.amount,
-                          recipientName: "",
-                          message: " ",
-                          fromName: "",
-                        }}
-                      />
-                      {/* Хүрээ биш: карт бүр өөр өнгөтэй тул хүрээ нь
-                          зарим дээр уусаж, заримд хэт хүнд харагддаг.
-                          Баруун доод булан нь картын хоосон бүс. */}
-                      {selected && (
-                        <span className="absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full bg-black text-white shadow-md ring-2 ring-white md:size-6">
-                          <Check className="size-3 md:size-3.5" strokeWidth={3} aria-hidden="true" />
-                        </span>
-                      )}
-                    </span>
-                    <span
+          <div className="mt-10 space-y-10">
+            <fieldset className="space-y-4">
+              <StepLegend n={1}>Хэзээ өгөх вэ</StepLegend>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label="Хэзээ өгөх вэ"
+                aria-describedby="delivery-hint"
+                onKeyDown={(e) =>
+                  radioArrowKeys(
+                    e,
+                    WHEN_OPTIONS.map((o) => o.value),
+                    when.value,
+                    (v) => setValue("delivery", v),
+                  )
+                }
+              >
+                {WHEN_OPTIONS.map((o) => {
+                  const selected = delivery === o.value;
+                  const Icon = o.icon;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      // Radio pattern: бүлэгт ганц Tab зогсоол, сумаар сэлгэнэ.
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => setValue("delivery", o.value)}
                       className={cn(
-                        "mt-1.5 block px-0.5 text-xs",
+                        "focus-visible:ring-ring flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold outline-none focus-visible:ring-2",
                         selected
-                          ? "text-foreground font-semibold"
-                          : "text-muted-foreground font-medium",
+                          ? "bg-cta text-cta-foreground"
+                          : "bg-secondary hover:bg-secondary/70",
                       )}
                     >
-                      <span className="truncate">{d.title}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+                      <Icon className="size-4" aria-hidden="true" />
+                      {o.title}
+                    </button>
+                  );
+                })}
+              </div>
+              <p
+                id="delivery-hint"
+                className="text-muted-foreground -mt-2 text-xs"
+              >
+                {when.description}
+              </p>
+              {delivery === "scheduled" && (
+                <div className="space-y-1.5 pt-1">
+                  <Label htmlFor="sendDay">Илгээх өдөр</Label>
+                  <DatePicker
+                    id="sendDay"
+                    value={sendDay ?? ""}
+                    onChange={(v) =>
+                      setValue("sendDay", v, {
+                        shouldValidate: Boolean(errors.sendDay),
+                      })
+                    }
+                    min={ubDayFromNow(1)}
+                    max={ubDayFromNow(GIFT_CARD_MAX_SCHEDULE_DAYS)}
+                    placeholder="Өдөр сонгох"
+                    clearable={false}
+                    aria-invalid={Boolean(errors.sendDay)}
+                    aria-describedby={
+                      errors.sendDay ? "sendDay-error" : undefined
+                    }
+                  />
+                  <FieldError id="sendDay" message={errors.sendDay?.message} />
+                </div>
+              )}
+            </fieldset>
 
-          <fieldset className="space-y-3">
-            <StepLegend n={2}>Дүн</StepLegend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {GIFT_CARD_AMOUNTS.map((amount) => {
-                const selected = amount === values.amount;
-                return (
-                  <button
-                    key={amount}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setValue("amount", amount)}
-                    className={cn(
-                      "h-12 rounded-xl text-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      selected
-                        ? "bg-cta text-cta-foreground"
-                        : "bg-secondary hover:bg-secondary/70",
-                    )}
-                  >
-                    {formatGiftAmount(amount)}
-                  </button>
-                );
-              })}
-            </div>
-            <FieldError id="amount" message={errors.amount?.message} />
-          </fieldset>
-
-          <fieldset className="space-y-4">
-            <StepLegend n={3}>Мэндчилгээ</StepLegend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <fieldset className="space-y-4">
+              <StepLegend n={2}>Хүлээн авагч</StepLegend>
               <div className="space-y-1.5">
-                <Label htmlFor="recipientName">Хэнд</Label>
+                {typingPreview("recipientName")}
+                <Label htmlFor="recipientName">Хүлээн авагчийн нэр</Label>
                 <Input
                   placeholder="Жишээ нь: Сараа"
                   autoComplete="off"
                   maxLength={GIFT_CARD_LIMITS.recipientName}
-                  className={STICKY_SCROLL_MARGIN}
-                  {...fieldErrorProps("recipientName", errors.recipientName?.message)}
+                  className={PREVIEW_SCROLL_MARGIN}
+                  {...fieldErrorProps(
+                    "recipientName",
+                    errors.recipientName?.message,
+                  )}
                   {...register("recipientName")}
+                  onFocus={showBack}
                 />
                 <FieldError
                   id="recipientName"
@@ -383,137 +575,115 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="fromName">Хэнээс</Label>
+                <Label htmlFor="recipientEmail">Хүлээн авагчийн имэйл</Label>
+                <Input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="off"
+                  placeholder="saraa@gmail.com"
+                  className={PLAIN_SCROLL_MARGIN}
+                  {...fieldErrorProps(
+                    "recipientEmail",
+                    errors.recipientEmail?.message,
+                  )}
+                  {...register("recipientEmail")}
+                />
+                <FieldError
+                  id="recipientEmail"
+                  message={errors.recipientEmail?.message}
+                />
+                <p className="text-muted-foreground flex gap-2 text-xs">
+                  <AlertTriangle
+                    className="text-warning mt-px size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  Имэйл хаягаа дахин шалгана уу. Буруу хаяг бичвэл карт өөр хүнд
+                  очих эрсдэлтэй.
+                </p>
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <StepLegend n={3}>Мэндчилгээ</StepLegend>
+              <div className="space-y-1.5">
+                {typingPreview("fromName")}
+                <Label htmlFor="fromName">Илгээгчийн нэр</Label>
                 <Input
                   placeholder="Таны нэр"
                   autoComplete="given-name"
                   maxLength={GIFT_CARD_LIMITS.fromName}
-                  className={STICKY_SCROLL_MARGIN}
+                  className={PREVIEW_SCROLL_MARGIN}
                   {...fieldErrorProps("fromName", errors.fromName?.message)}
                   {...register("fromName")}
+                  onFocus={showBack}
                 />
                 <FieldError id="fromName" message={errors.fromName?.message} />
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between">
-                <Label htmlFor="message">Мэндчилгээ</Label>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {messageLength}/{GIFT_CARD_LIMITS.message}
-                </span>
+              <div className="space-y-1.5">
+                {typingPreview("message")}
+                <div className="flex items-baseline justify-between">
+                  <Label htmlFor="message">Мэндчилгээ</Label>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {messageLength}/{GIFT_CARD_LIMITS.message}
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={GIFT_CARD_LIMITS.message}
+                  placeholder={
+                    design.defaultMessage ??
+                    "Хэдэн үгээр сэтгэлээ илэрхийлээрэй"
+                  }
+                  className={cn(
+                    "bg-secondary field-edge flex w-full resize-none rounded-md px-3 py-2 text-base md:text-sm",
+                    PREVIEW_SCROLL_MARGIN,
+                  )}
+                  {...fieldErrorProps("message", errors.message?.message)}
+                  {...register("message")}
+                  onFocus={showBack}
+                />
+                <FieldError id="message" message={errors.message?.message} />
               </div>
-              <textarea
-                rows={3}
-                maxLength={GIFT_CARD_LIMITS.message}
-                placeholder={design.defaultMessage ?? "Хэдэн үгээр сэтгэлээ илэрхийлээрэй"}
-                className={cn(
-                  "bg-secondary field-edge flex w-full resize-none rounded-md px-3 py-2 text-base md:text-sm",
-                  STICKY_SCROLL_MARGIN,
-                )}
-                {...fieldErrorProps("message", errors.message?.message)}
-                {...register("message")}
-              />
-              <FieldError id="message" message={errors.message?.message} />
-              {!values.message && design.defaultMessage && (
-                <p className="text-muted-foreground text-xs">
-                  Хоосон үлдээвэл картад санал болгосон мэндчилгээ гарна.
-                </p>
-              )}
-            </div>
-          </fieldset>
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <StepLegend n={4}>Дүн</StepLegend>
+              <div
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                role="radiogroup"
+                aria-label="Дүн"
+                onKeyDown={(e) =>
+                  radioArrowKeys(e, GIFT_CARD_AMOUNTS, amount, selectAmount)
+                }
+              >
+                {GIFT_CARD_AMOUNTS.map((a) => {
+                  const selected = a === amount;
+                  return (
+                    <button
+                      key={a}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => selectAmount(a)}
+                      className={cn(
+                        "focus-visible:ring-ring h-12 rounded-xl text-sm font-semibold tabular-nums outline-none focus-visible:ring-2",
+                        selected
+                          ? "bg-cta text-cta-foreground"
+                          : "bg-secondary hover:bg-secondary/70",
+                      )}
+                    >
+                      {formatGiftAmount(a)}
+                    </button>
+                  );
+                })}
+              </div>
+              <FieldError id="amount" message={errors.amount?.message} />
+            </fieldset>
+          </div>
         </div>
 
-        <fieldset className="space-y-3">
-          <StepLegend n={4}>Хэрхэн өгөх вэ</StepLegend>
-          <div className="space-y-2" role="radiogroup" aria-label="Хэрхэн өгөх вэ">
-            {DELIVERY_OPTIONS.map((o) => {
-              const selected = values.delivery === o.value;
-              const Icon = o.icon;
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setValue("delivery", o.value)}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected
-                      ? "bg-secondary ring-cta ring-2"
-                      : "bg-secondary/60 hover:bg-secondary",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-full",
-                      selected ? "bg-cta text-cta-foreground" : "bg-background",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{o.title}</span>
-                    <span className="text-muted-foreground mt-0.5 block text-xs">
-                      {o.description}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {delivery === "scheduled" && (
-            <div className="space-y-1.5 pt-1">
-              <Label htmlFor="sendDay">Илгээх өдөр</Label>
-              <DatePicker
-                id="sendDay"
-                value={sendDay ?? ""}
-                onChange={(v) =>
-                  setValue("sendDay", v, { shouldValidate: Boolean(errors.sendDay) })
-                }
-                min={ubDayFromNow(1)}
-                max={ubDayFromNow(GIFT_CARD_MAX_SCHEDULE_DAYS)}
-                placeholder="Өдөр сонгох"
-                clearable={false}
-                aria-invalid={Boolean(errors.sendDay)}
-                aria-describedby={errors.sendDay ? "sendDay-error" : undefined}
-              />
-              <FieldError id="sendDay" message={errors.sendDay?.message} />
-            </div>
-          )}
-          {values.delivery !== "self" && (
-            <div className="space-y-1.5 pt-1">
-              <Label htmlFor="recipientEmail">Хүлээн авагчийн имэйл</Label>
-              <Input
-                type="email"
-                inputMode="email"
-                autoComplete="off"
-                placeholder="saraa@gmail.com"
-                {...fieldErrorProps(
-                  "recipientEmail",
-                  errors.recipientEmail?.message,
-                )}
-                {...register("recipientEmail")}
-              />
-              <FieldError
-                id="recipientEmail"
-                message={errors.recipientEmail?.message}
-              />
-            </div>
-          )}
-        </fieldset>
-
         <div className="space-y-4">
-          <div className="bg-secondary/60 rounded-xl p-4">
-            <ul className="text-muted-foreground space-y-2 text-xs">
-              {RULES.map((rule) => (
-                <li key={rule} className="flex gap-2">
-                  <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
           {serverError && (
             <p role="alert" className="text-destructive text-sm">
               {serverError}
@@ -525,17 +695,36 @@ export function GiftCardPurchase({ designs }: { designs: GiftCardDesign[] }) {
               type="submit"
               loading={isSubmitting}
               disabled={profileLoading}
-              className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base"
+              className="bg-cta text-cta-foreground hover:bg-cta/90 h-12 w-full rounded-xl text-base font-semibold"
             >
-              {formatGiftAmount(values.amount)} — Төлбөр төлөх
+              {formatGiftAmount(amount)} — Төлбөр төлөх
             </LoadingButton>
             {!profileLoading && !profile && (
               <p className="text-muted-foreground text-center text-xs">
-                Төлбөр төлөхийн өмнө утасны дугаараараа нэвтэрнэ. Бөглөсөн зүйл тань хадгалагдана.
+                <strong className="text-foreground font-medium">
+                  Бэлгийн карт авахын тулд нэвтэрнэ үү.
+                </strong>{" "}
+                Бөглөсөн мэдээлэл тань хадгалагдаж, нэвтэрсний дараа энэ
+                хуудсанд буцна.
               </p>
             )}
             <div className="md:hidden">{pointsNote}</div>
           </div>
+
+          <ul className="grid grid-cols-3 gap-2">
+            {RULES.map(({ icon: Icon, text }) => (
+              <li
+                key={text}
+                className="bg-secondary/60 text-muted-foreground flex flex-col items-center gap-1.5 rounded-lg px-2 py-3 text-center text-xs/snug"
+              >
+                <Icon
+                  className="text-foreground/70 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </form>
     </div>

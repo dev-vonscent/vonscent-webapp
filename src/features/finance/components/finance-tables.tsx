@@ -3,15 +3,11 @@ import { cn } from "@/lib/utils";
 import {
   POINT_REASON_LABEL,
   financeReportLines,
+  signedPrice,
   type FinanceReport,
   type ProductProfit,
+  type UnpricedLine,
 } from "@/features/finance/lib/report";
-
-function signed(amount: number, total = false) {
-  return amount < 0 && !total
-    ? `−${formatPrice(-amount)}`
-    : formatPrice(amount);
-}
 
 /** Борлуулалт → Боломжит ашиг (слайд 10–14). */
 export function FinanceLinesTable({
@@ -50,9 +46,9 @@ export function FinanceLinesTable({
                 line.note && "text-muted-foreground text-xs",
               )}
             >
-              {line.note
-                ? `+${formatPrice(line.amount)}`
-                : signed(line.amount, line.total)}
+              {/* Задаргааны мөр нэмэх/хасахаа тэмдгээр заана (хэрэглэгчийн
+                  төлсөн хүргэлт courier-ийнхаас их бол «+»). */}
+              {signedPrice(line.amount, !line.total)}
             </td>
           </tr>
         ))}
@@ -80,7 +76,7 @@ function CostGroup({
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-medium">{title}</h3>
-        <span className="font-semibold tabular-nums">{formatPrice(total)}</span>
+        <span className="font-semibold tabular-nums">{signedPrice(total)}</span>
       </div>
       <ul className="space-y-1 text-sm">
         {rows.map((r) => (
@@ -89,7 +85,9 @@ function CostGroup({
               {r.label}
               {r.detail && <span className="block text-xs">{r.detail}</span>}
             </span>
-            <span className="shrink-0 tabular-nums">{signed(r.amount)}</span>
+            <span className="shrink-0 tabular-nums">
+              {signedPrice(r.amount)}
+            </span>
           </li>
         ))}
       </ul>
@@ -100,7 +98,7 @@ function CostGroup({
 /** Хувьсах ба тогтмол зардал (нягтлан бодох бүртгэлийн утгаар). */
 export function CostStructure({ report: r }: { report: FinanceReport }) {
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
       <CostGroup
         title="Хувьсах зардал"
         total={r.variableCost}
@@ -155,29 +153,29 @@ export function MarketingBreakdown({ report: r }: { report: FinanceReport }) {
             V point (олгосон − зарцуулсан)
           </span>
           <span className="tabular-nums">
-            {signed(m.pointsGranted - m.pointsSpent)}
+            {signedPrice(m.pointsGranted - m.pointsSpent)}
           </span>
         </li>
         <li className="flex justify-between gap-3">
           <span className="text-muted-foreground">
             Купоны хямдрал (энэ сард ашигласан)
           </span>
-          <span className="tabular-nums">{signed(m.coupon)}</span>
+          <span className="tabular-nums">{signedPrice(m.coupon)}</span>
         </li>
         <li className="flex justify-between gap-3">
           <span className="text-muted-foreground">
             Шагналын барааны өртөг (гранд шагнал)
           </span>
-          <span className="tabular-nums">{signed(m.prizeCost)}</span>
+          <span className="tabular-nums">{signedPrice(m.prizeCost)}</span>
         </li>
         <li className="border-border flex justify-between gap-3 border-t pt-1 font-medium">
           <span>Нийт</span>
-          <span className="tabular-nums">{signed(m.total)}</span>
+          <span className="tabular-nums">{signedPrice(m.total)}</span>
         </li>
       </ul>
       {m.points.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-80 text-xs">
+        <div className="relative overflow-x-auto">
+          <table className="w-full text-xs">
             <caption className="text-muted-foreground mb-1 text-left">
               V point-ийн урсгал шалтгаанаар
             </caption>
@@ -186,10 +184,10 @@ export function MarketingBreakdown({ report: r }: { report: FinanceReport }) {
                 <th scope="col" className="py-1 font-medium">
                   Шалтгаан
                 </th>
-                <th scope="col" className="py-1 text-right font-medium">
+                <th scope="col" className="py-1 pl-2 text-right font-medium">
                   Олгосон
                 </th>
-                <th scope="col" className="py-1 text-right font-medium">
+                <th scope="col" className="py-1 pl-2 text-right font-medium">
                   Зарцуулсан
                 </th>
               </tr>
@@ -200,10 +198,10 @@ export function MarketingBreakdown({ report: r }: { report: FinanceReport }) {
                   <th scope="row" className="py-1 text-left font-normal">
                     {POINT_REASON_LABEL[p.reason] ?? p.reason}
                   </th>
-                  <td className="py-1 text-right tabular-nums">
+                  <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">
                     {formatPrice(p.granted)}
                   </td>
-                  <td className="py-1 text-right tabular-nums">
+                  <td className="py-1 pl-2 text-right whitespace-nowrap tabular-nums">
                     {formatPrice(p.spent)}
                   </td>
                 </tr>
@@ -229,7 +227,7 @@ export function DeliveryStats({ report: r }: { report: FinanceReport }) {
     ...(d.redeliveries
       ? ([["  — дахин хүргэлт", `${d.redeliveries}`]] as [string, string][])
       : []),
-    ["Courier-т төлсөн", formatPrice(r.deliveryCost)],
+    ["Courier-т төлсөн", signedPrice(r.deliveryCost)],
     ["Нэг хүргэлтийн дундаж", formatPrice(avg)],
     ["Хэрэглэгчийн төлсөн хүргэлт", formatPrice(r.shippingPaid)],
   ];
@@ -270,12 +268,16 @@ export function ProductProfitTable({
   const pctText = (v: number | null) =>
     v === null ? "—" : v < 0 ? `−${-v}%` : `${v}%`;
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-180 text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="text-muted-foreground text-left text-xs">
           <tr>
-            <th scope="col" className="pb-2 font-medium">
+            {/* Утсан дээр хүснэгт хажуу тийш гүйнэ — нэр наалттай үлдэнэ. */}
+            <th
+              scope="col"
+              className="bg-card sticky left-0 z-10 pb-2 font-medium md:static"
+            >
               Бараа
             </th>
             <th scope="col" className="pb-2 font-medium">
@@ -318,12 +320,27 @@ export function ProductProfitTable({
         <tbody>
           {products.map((p) => (
             <tr key={p.productId} className="even:bg-muted/40 align-top">
-              <th scope="row" className="py-2 pr-3 text-left font-normal">
+              <th
+                scope="row"
+                className="bg-card sticky left-0 z-10 py-2 pr-3 text-left font-normal max-md:max-w-36 md:static md:bg-transparent"
+              >
                 <span className="font-medium">{p.brand}</span> — {p.name}
               </th>
               <td className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap">
-                {p.sizes.map((s) => `${s.ml}ml×${s.qty}`).join(" · ")}
-                <span className="block">{p.ml}ml</span>
+                {/* Өмнөх сарын захиалгын буцаалт тоог хасах руу оруулна;
+                    нөөцөд буцаагаагүй буцаалт зөвхөн өртгөөр үлдэнэ. */}
+                {p.sizes.length > 0
+                  ? p.sizes
+                      .map(
+                        (s) => `${s.ml}ml×${s.qty < 0 ? `−${-s.qty}` : s.qty}`,
+                      )
+                      .join(" · ")
+                  : "Буцаалт"}
+                <span className="block">
+                  {p.sizes.length > 0
+                    ? `${p.ml < 0 ? `−${-p.ml}` : p.ml}ml`
+                    : "нөөцөд буцаагаагүй"}
+                </span>
               </td>
               <td className="py-2 pl-3 text-right whitespace-nowrap tabular-nums">
                 {formatPrice(p.revenue)}
@@ -337,7 +354,7 @@ export function ProductProfitTable({
                   p.profit < 0 && "text-destructive",
                 )}
               >
-                {signed(p.profit)}
+                {signedPrice(p.profit)}
               </td>
               <td className="py-2 pl-3 text-right whitespace-nowrap tabular-nums">
                 {pctText(p.markupPct)}
@@ -349,6 +366,42 @@ export function ProductProfitTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * Өртөггүй зарагдсан бараа (0231) — өртгийг нь «Өртөг, материал»-д
+ * оруулаагүй бол барааны зардал 0 болж ашиг хэт өндөр гарна.
+ */
+export function UnpricedNotice({ items }: { items: UnpricedLine[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div
+      role="status"
+      className="border-warning/40 bg-warning/10 space-y-2 rounded-2xl border p-4 text-sm"
+    >
+      <p className="font-medium">
+        Өртөггүй зарагдсан бараа ({items.length}) — барааны зардал дутуу, ашиг
+        хэт өндөр гарсан байж болно
+      </p>
+      <ul className="text-muted-foreground space-y-0.5">
+        {items.slice(0, 8).map((u) => (
+          <li key={u.name} className="flex justify-between gap-3">
+            <span className="min-w-0">
+              {u.name} × {u.qty}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {formatPrice(u.revenue)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {items.length > 8 && (
+        <p className="text-muted-foreground text-xs">
+          … бас {items.length - 8}
+        </p>
+      )}
     </div>
   );
 }

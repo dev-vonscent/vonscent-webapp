@@ -49,12 +49,22 @@ export function DateRangeFilter({
    * Тиймээс нэрийг нь дамжуулж, массивыг энд сонгоно.
    */
   presetSet = "orders",
+  className,
+  tone = "strong",
 }: {
   from?: string;
   to?: string;
   params: Record<string, string | undefined>;
   basePath?: string;
   presetSet?: "orders" | "reports";
+  className?: string;
+  /**
+   * `soft`: сонгосон chip нь `bg-secondary`, идэвхгүй нь дэвсгэргүй. Төлвийн
+   * сегмент аль хэдийн `bg-cta`-тай хуудсанд хоёр цагаан chip зэрэгцэж, аль нь
+   * үндсэн шүүлт нь бүдгэрэхээс сэргийлнэ. Анхдагч `strong` — тайлан зэрэг
+   * бусад хуудас хэвээр.
+   */
+  tone?: "strong" | "soft";
 }) {
   const presets = presetSet === "reports" ? REPORT_DATE_PRESETS : DATE_PRESETS;
   // Тайлангийн анхдагч нь «Энэ сар» (огноогүй URL → redirect), тиймээс
@@ -125,7 +135,7 @@ export function DateRangeFilter({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-1.5"
+      className={cn("flex flex-wrap items-center gap-1.5", className)}
       aria-busy={pending !== null}
     >
       {presets.map((p) => (
@@ -150,7 +160,7 @@ export function DateRangeFilter({
             )
           }
           className={cn(
-            "min-h-11 rounded-full px-3.5 text-xs font-medium disabled:opacity-50 md:min-h-9",
+            "min-h-11 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap disabled:opacity-50 md:min-h-9",
             // `transition-colors` санаатай БАЙХГҮЙ: background-color-ийн
             // transition main thread дээр явдаг тул шинэ тайланг render хийх
             // үе давхцвал хуучин chip хагас цагаанаар гацаж «анивчдаг» байв
@@ -158,9 +168,7 @@ export function DateRangeFilter({
             // `cta`, `primary` биш: хар theme-д primary (#262626) нь secondary
             // (#1c1c1c)-оос бараг ялгагдахгүй тул сонгосон chip харагддаггүй
             // байв. cta нь хар дээр цагаан, бусад theme-д primary-тэй ижил.
-            current === p.id
-              ? "bg-cta text-cta-foreground"
-              : "bg-secondary text-muted-foreground hover:text-foreground",
+            chipTone(tone, current === p.id),
           )}
         >
           {p.label}
@@ -172,10 +180,8 @@ export function DateRangeFilter({
         aria-pressed={current === "custom"}
         onClick={() => setOpen(true)}
         className={cn(
-          "flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium md:min-h-9",
-          current === "custom"
-            ? "bg-cta text-cta-foreground"
-            : "bg-secondary text-muted-foreground hover:text-foreground",
+          "flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap md:min-h-9",
+          chipTone(tone, current === "custom"),
         )}
       >
         <CalendarDays className="size-3.5" />
@@ -200,6 +206,17 @@ export function DateRangeFilter({
       )}
     </div>
   );
+}
+
+function chipTone(tone: "strong" | "soft", on: boolean): string {
+  if (tone === "soft") {
+    return on
+      ? "bg-secondary text-foreground"
+      : "text-muted-foreground hover:text-foreground";
+  }
+  return on
+    ? "bg-cta text-cta-foreground"
+    : "bg-secondary text-muted-foreground hover:text-foreground";
 }
 
 /** URL-ийн хугацааг харьцуулах түлхүүр (`from|to|preset`). */

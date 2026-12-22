@@ -5,6 +5,7 @@ import {
   SegmentedTabs,
   type SegmentedTab,
 } from "@/components/shared/segmented-tabs";
+import { useSavedCheckouts } from "@/features/checkout/saved-checkouts";
 
 export type OrderTabKey =
   | "all"
@@ -24,6 +25,29 @@ export type OrderTabKey =
  * Таб нь URL-д (`?tab=`) хэвээр — `replaceState` нь серверт хүсэлт явуулахгүй,
  * харин refresh, буцах, хуваалцсан холбоос тухайн табаа нээнэ.
  */
+/**
+ * «Дараа захиалах»-ын бодит тоо. Сервер хуудсыг зурах үеийн тоо
+ * (`fallback`) нь устгасны дараа хуучирдаг байв («Дараа 2» хэвээр, жагсаалтад
+ * ганц үлдсэн). Жагсаалттай ижил query-ээс уншина: устгал нь optimistic
+ * хасна, бүтэлгүйтвэл буцааж сэргээнэ — тоо ба жагсаалт үргэлж нэг өгөгдөл.
+ */
+function useSavedCount(fallback: number): number {
+  const { data } = useSavedCheckouts();
+  return data?.length ?? fallback;
+}
+
+/** Толгойн «N захиалга» (desktop) — хадгалсны тоо нь табтай нэг эх сурвалж. */
+export function OrderTotalCount({
+  orders,
+  savedFallback,
+}: {
+  orders: number;
+  savedFallback: number;
+}) {
+  const saved = useSavedCount(savedFallback);
+  return <>{orders + saved} захиалга</>;
+}
+
 export function OrderTabs({
   tabs,
   initialTab,
@@ -43,6 +67,11 @@ export function OrderTabs({
   empty: Record<OrderTabKey, React.ReactNode>;
 }) {
   const [tab, setTab] = React.useState(initialTab);
+  const serverSaved = tabs.find((t) => t.value === "saved")?.count ?? 0;
+  const savedCount = useSavedCount(serverSaved);
+  const liveTabs = tabs.map((t) =>
+    t.value === "saved" ? { ...t, count: savedCount } : t,
+  );
 
   function select(next: OrderTabKey) {
     setTab(next);
@@ -57,7 +86,7 @@ export function OrderTabs({
     <>
       <SegmentedTabs
         label="Захиалгын ангилал"
-        tabs={tabs}
+        tabs={liveTabs}
         value={tab}
         onChange={select}
       />

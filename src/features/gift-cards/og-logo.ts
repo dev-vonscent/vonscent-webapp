@@ -62,5 +62,5 @@ export function brandMarkDataUrl(
   return p;
 }
 
-/** von-mark.png-ийн харьцаа (233×240). */
-export const BRAND_MARK_RATIO = 233 / 240;
+/** von-mark.png-ийн харьцаа (233×240) — нэг эх сурвалж `layout.ts`. */
+export { BRAND_MARK_RATIO } from "./layout";

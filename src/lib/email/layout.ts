@@ -51,6 +51,11 @@ export type EmailDoc = {
     width: number;
     height: number;
     href?: string;
+    /**
+     * Доор нь ижил хэмжээтэй хоёр дахь зураг (бэлгийн картын мэндчилгээний
+     * ар тал). Хажуу тийш биш доошоо — утсанд ч бүтэн өргөнөөрөө уншигдана.
+     */
+    secondary?: { src: string; alt: string };
   };
   /** CTA-ийн доорх том, хуулахад хялбар код (бэлгийн код). */
   code?: { label: string; value: string };
@@ -176,16 +181,23 @@ function renderHtml(doc: EmailDoc): string {
 
   const hero = doc.hero
     ? (() => {
-        const img =
-          `<img src="${safeHref(doc.hero.src)}" alt="${escapeHtml(doc.hero.alt)}" ` +
-          `width="${doc.hero.width}" height="${doc.hero.height}" ` +
-          `style="display:block;width:100%;max-width:${doc.hero.width}px;height:auto;` +
-          `border:0;border-radius:10px">`;
+        const h = doc.hero;
+        const image = (src: string, alt: string) => {
+          const img =
+            `<img src="${safeHref(src)}" alt="${escapeHtml(alt)}" ` +
+            `width="${h.width}" height="${h.height}" ` +
+            `style="display:block;width:100%;max-width:${h.width}px;height:auto;` +
+            `border:0;border-radius:10px">`;
+          return h.href
+            ? `<a href="${safeHref(h.href)}" style="text-decoration:none">${img}</a>`
+            : img;
+        };
         return (
           `<div style="margin:0 0 22px">` +
-          (doc.hero.href
-            ? `<a href="${safeHref(doc.hero.href)}" style="text-decoration:none">${img}</a>`
-            : img) +
+          image(h.src, h.alt) +
+          (h.secondary
+            ? `<div style="margin-top:10px">${image(h.secondary.src, h.secondary.alt)}</div>`
+            : "") +
           `</div>`
         );
       })()
@@ -299,10 +311,14 @@ function renderHtml(doc: EmailDoc): string {
     steps +
     qr +
     `</td></tr>` +
-    `<tr><td style="padding:20px 28px 26px">` +
-    `<div style="height:1px;background:${C.rule};margin-bottom:16px"></div>` +
-    footerLines.join("") +
-    `</td></tr></table>` +
+    // Footer хоосон бол зураас, зайгүй — хоосон блок үлдээхгүй.
+    (footerLines.length
+      ? `<tr><td style="padding:20px 28px 26px">` +
+        `<div style="height:1px;background:${C.rule};margin-bottom:16px"></div>` +
+        footerLines.join("") +
+        `</td></tr>`
+      : `<tr><td style="height:20px;line-height:20px;font-size:0">&nbsp;</td></tr>`) +
+    `</table>` +
     `</td></tr></table></body></html>`
   );
 }
@@ -341,11 +357,11 @@ function renderText(doc: EmailDoc): string {
     parts.push("");
   }
 
-  parts.push("—");
-  parts.push(...(doc.footerNotes ?? []));
+  const footer = [...(doc.footerNotes ?? [])];
   if (doc.unsubscribeUrl) {
-    parts.push(`Мэдэгдэл авахаа болих: ${doc.unsubscribeUrl}`);
+    footer.push(`Мэдэгдэл авахаа болих: ${doc.unsubscribeUrl}`);
   }
+  if (footer.length) parts.push("—", ...footer);
 
   return parts
     .join("\n")

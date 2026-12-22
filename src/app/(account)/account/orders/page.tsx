@@ -28,10 +28,15 @@ import {
   type ReviewStatus,
 } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import type { GiftCardStatus } from "@/db/types";
+import { GIFT_STATUS_LABEL, GIFT_STATUS_TONE } from "@/features/gift-cards/lib";
 import type { OrderRow } from "@/db/types";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AccountPageHeader } from "@/features/account/components/account-page-header";
-import { OrderTabs } from "@/features/account/components/order-tabs";
+import {
+  OrderTabs,
+  OrderTotalCount,
+} from "@/features/account/components/order-tabs";
 import { SavedCheckouts } from "@/features/checkout/components/saved-checkouts";
 import { reviewPointsOf } from "@/lib/loyalty";
 import { settleExpiredOrders } from "@/features/account/settle-expired";
@@ -181,6 +186,10 @@ export default async function OrdersPage({
   let reviewStatuses: Map<string, ReviewStatus> | null = null;
   let reviewRewards = new Map<string, number>();
   let userId: string | null = null;
+  // Бэлгийн картын захиалга → картын төлөв. Захиалга төлөгдмөгц `delivered`
+  // болж үүрд тогтдог тул жагсаалт «Бэлгийн карт» хуудастай ижил картын
+  // төлвийг (Ашиглаагүй / Оноо болсон / Хугацаа дууссан) харуулна.
+  let giftStatusByOrder = new Map<string, GiftCardStatus>();
 
   if (supabase) {
     const {
@@ -204,6 +213,27 @@ export default async function OrdersPage({
         .or("status.neq.cancelled,payment_status.neq.unpaid")
         .order("created_at", { ascending: false });
       orders = (data as OrderWithItems[] | null) ?? [];
+      const giftOrderIds = orders
+        .filter(
+          (o) => o.order_type === "gift_card" && o.payment_status === "paid",
+        )
+        .map((o) => o.id);
+      // `gift_cards`-ийг authenticated уншиж чадахгүй (0179 RLS) — server
+      // талд, худалдан авагчаар нь шүүж уншина.
+      const giftAdmin = giftOrderIds.length > 0 ? createAdminClient() : null;
+      if (giftAdmin) {
+        const { data: cards } = await giftAdmin
+          .from("gift_cards")
+          .select("order_id, status")
+          .eq("buyer_id", user.id)
+          .in("order_id", giftOrderIds);
+        giftStatusByOrder = new Map(
+          (
+            (cards as { order_id: string; status: GiftCardStatus }[] | null) ??
+            []
+          ).map((c) => [c.order_id, c.status]),
+        );
+      }
       const [{ data: loyalty }, { count }] = await Promise.all([
         supabase
           .from("settings")
@@ -352,7 +382,10 @@ export default async function OrdersPage({
         className="hidden md:flex"
         aside={
           <span className="text-muted-foreground hidden text-sm md:inline">
-            {orders.length + savedCount} захиалга
+            <OrderTotalCount
+              orders={orders.length}
+              savedFallback={savedCount}
+            />
           </span>
         }
       />
@@ -373,6 +406,7 @@ export default async function OrdersPage({
               o={o}
               imageById={imageById}
               reviewPoints={reviewPoints}
+              giftStatus={giftStatusByOrder.get(o.id)}
               reviewState={
                 reviewStatuses && o.status === "delivered"
                   ? orderReviewState(o, reviewStatuses, reviewRewards)
@@ -426,10 +460,13 @@ function OrderCard({
   imageById,
   reviewPoints,
   reviewState,
+  giftStatus,
 }: {
   o: OrderWithItems;
   imageById: Map<string, string | null>;
   reviewPoints: number;
+  /** Бэлгийн картын захиалгад — картын өөрийнх нь төлөв. */
+  giftStatus?: GiftCardStatus;
   /** null — сэтгэгдэл бичих бараагүй; undefined — хуучин урилга (туг хаалттай). */
   reviewState?: OrderReviewState | null;
 }) {
@@ -439,14 +476,20 @@ function OrderCard({
   // Төлөгдөөгүй карт «Бэлгийн карт»-д харагддаггүй — захиалга руугаа.
   const href =
     isGiftCard && o.payment_status === "paid"
-      ? "/account/gift-cards"
+      ? `/account/gift-cards#order-${o.id}`
       : `/account/orders/${o.id}`;
   const StatusIcon =
     isGiftCard && o.status === "delivered" ? Gift : STATUS_ICON[o.status];
-  const statusLabel =
-    isGiftCard && o.status === "delivered"
-      ? "Идэвхжсэн"
-      : ORDER_STATUS_LABEL[o.status];
+  // Төлөгдсөн картад захиалгын «Хүргэгдсэн» биш, картын төлөв — «Бэлгийн
+  // карт» хуудасны шошготой ижил үг, ижил өнгө.
+  const cardStatus =
+    isGiftCard && o.status === "delivered" ? giftStatus : undefined;
+  const statusLabel = cardStatus
+    ? GIFT_STATUS_LABEL[cardStatus]
+    : ORDER_STATUS_LABEL[o.status];
+  const statusTone = cardStatus
+    ? GIFT_STATUS_TONE[cardStatus]
+    : ORDER_STATUS_STYLE[o.status];
   const items = o.order_items ?? [];
   const itemCount = items.reduce((n, i) => n + (i.qty ?? 0), 0);
   const thumbs = items.slice(0, 4);
@@ -490,7 +533,7 @@ function OrderCard({
               </p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <Badge className={cn("gap-1", ORDER_STATUS_STYLE[o.status])}>
+              <Badge className={cn("gap-1", statusTone)}>
                 <StatusIcon className="size-3.5" />
                 {statusLabel}
               </Badge>
@@ -524,7 +567,24 @@ function OrderCard({
                     key={idx}
                     className="border-border bg-secondary relative size-11 shrink-0 overflow-hidden rounded-lg border sm:size-14"
                   >
-                    {url ? (
+                    {url && i.line_kind === "gift_card" ? (
+                      // Бэлгийн картын thumbnail нь route (`/api/gift-cards/
+                      // designs/<id>/thumb`) — ачаалагдахгүй бол alt текст
+                      // хайрцгаас халин эвдэрсэн зураг харагдаж байв. Нэр нь
+                      // хажууд бичигдсэн тул alt хоосон, доор нь бэлгийн дүрс.
+                      <>
+                        <span className="absolute inset-0 flex items-center justify-center">
+                          <Gift className="text-muted-foreground size-5" />
+                        </span>
+                        <Image
+                          src={url}
+                          alt=""
+                          fill
+                          sizes="56px"
+                          className={thumbFitClass(url)}
+                        />
+                      </>
+                    ) : url ? (
                       <Image
                         src={url}
                         alt={i.product_name}

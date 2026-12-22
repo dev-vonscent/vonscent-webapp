@@ -417,9 +417,13 @@ export const PREPARABLE_ORDER_STATUSES = [
   "shipping",
 ] as const satisfies readonly OrderStatus[];
 
-/** Хүргэлтийн шошго хэвлэж болох төлөв (0202, `label_print`) — клиент 2026-11. */
+/**
+ * Хүргэлтийн шошго хэвлэж болох төлөв (0202, `label_print`). `shipping` нь
+ * 11:00-ийн `auto_dispatch_orders`-ийн дараа хоцорч хэвлэх боломж (2026-12).
+ */
 export const LABEL_PRINTABLE_ORDER_STATUSES = [
   "confirmed",
+  "shipping",
 ] as const satisfies readonly OrderStatus[];
 
 /** Нэг удаад хэвлэх шошгоны дээд тоо — жагсаалтын нэг хуудас (50). */
@@ -1204,11 +1208,8 @@ export type GiftCardAmount = (typeof GIFT_CARD_AMOUNTS)[number];
 export const GIFT_CARD_LIMITS = {
   recipientName: 40,
   fromName: 40,
-  message: 120,
+  message: 150,
 } as const;
-
-/** Худалдан авагчийн оноо карт ашиглагдаагүй бол хэдэн хоногийн дараа нээгдэх (0179). */
-export const GIFT_CARD_BUYER_POINTS_LOCK_DAYS = 7;
 
 /**
  * Meta Graph API-ийн хувилбар (Conversions API). v26.0 нь 2026-07-29-нд

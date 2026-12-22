@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Mail } from "lucide-react";
+import { Mail, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingButton } from "@/components/shared/loading-button";
@@ -16,35 +17,60 @@ import { formatSendAt } from "../email-docs";
 
 /**
  * Картаа имэйлээр илгээх / дахин илгээх / буруу хаягаа засах
- * (gift-cards-plan §2.2). Ашиглагдаагүй картад л харагдана.
+ * (gift-cards-plan §2.2). Ашиглагдаагүй картад л харагдана. «Илгээх» нь яг
+ * одоо илгээнэ (cron хүлээхгүй); товлосон картад цонх нь «Илгээлтийн
+ * тохиргоо»: «Зөвхөн хаягаа засах» нь товлосон өдрийг хэвээр үлдээнэ,
+ * «Одоо илгээх» нь яг одоо илгээнэ. Цонх нээхэд юу ч илгээгдэхгүй; товлосон
+ * үед Enter нь хаяг засахыг (илгээхгүй) сонгоно.
  */
 export function GiftCardSendButton({
   cardId,
   currentEmail,
   sent,
+  scheduledFor: sendAt = null,
   size,
+  className,
+  label,
+  variant = "secondary",
+  icon: Icon = Mail,
 }: {
   cardId: string;
   currentEmail: string | null;
   sent: boolean;
+  /** Хараахан илгээгээгүй, ирээдүйд товлосон бол тэр мөч (ISO). */
+  scheduledFor?: string | null;
   /** Жагсаалтын товчнуудын мөрөнд `sm`. */
   size?: "sm";
+  className?: string;
+  /** Товчны бичиг — өгөөгүй бол «Дахин илгээх» / «Имэйлээр илгээх». */
+  label?: string;
+  variant?: "secondary" | "ghost" | "default";
+  icon?: LucideIcon;
 }) {
+  const inputId = React.useId();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
+  // Товлосон цаг өнгөрсөн эсэхийг цонх НЭЭХ мөчид шийднэ (render-д
+  // `Date.now()` бүү дууд — react-hooks/purity).
+  const [scheduledFor, setScheduledFor] = React.useState<string | null>(null);
+  const openDialog = () => {
+    setScheduledFor(
+      sendAt && new Date(sendAt).getTime() > Date.now() ? sendAt : null,
+    );
+    setOpen(true);
+  };
   const [email, setEmail] = React.useState(currentEmail ?? "");
-  const [pending, setPending] = React.useState(false);
+  const [pending, setPending] = React.useState<"now" | "keep" | null>(null);
   const [error, setError] = React.useState<string | undefined>();
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setPending(true);
+  async function submit(keepSchedule: boolean) {
+    setPending(keepSchedule ? "keep" : "now");
     setError(undefined);
     try {
       const res = await fetch(`/api/gift-cards/cards/${cardId}/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, keepSchedule }),
       });
       const limited = await rateLimitMessage(res);
       if (limited) {
@@ -74,31 +100,44 @@ export function GiftCardSendButton({
     } catch {
       setError(GENERIC_ERROR);
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
+
+  // Товлосон үед Enter нь «Зөвхөн хаягаа засах» — санамсаргүй шууд илгээхгүй.
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void submit(Boolean(scheduledFor));
+  }
+
+  const defaultLabel = sent ? "Дахин илгээх" : "Имэйлээр илгээх";
 
   return (
     <>
       <Button
         type="button"
-        variant="secondary"
+        variant={variant}
         size={size}
-        className={size ? undefined : "w-full"}
-        onClick={() => setOpen(true)}
+        className={cn(!size && "w-full", className)}
+        onClick={openDialog}
+        aria-haspopup="dialog"
       >
-        <Mail className="size-4" aria-hidden="true" />
-        {sent ? "Дахин илгээх" : "Имэйлээр илгээх"}
+        <Icon className="size-4" aria-hidden="true" />
+        {label ?? defaultLabel}
       </Button>
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
-        title={sent ? "Дахин илгээх" : "Имэйлээр илгээх"}
-        description="Код, заавар, QR бүхий имэйл хүлээн авагч руу очно."
+        title={scheduledFor ? "Илгээлтийн тохиргоо" : defaultLabel}
+        description={
+          scheduledFor
+            ? `${formatSendAt(scheduledFor)}-д илгээхээр товлосон.`
+            : "Код, заавар, QR бүхий имэйл хүлээн авагч руу яг одоо очно."
+        }
       >
         <form onSubmit={onSubmit} noValidate className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="gift-send-email">Хүлээн авагчийн имэйл</Label>
+            <Label htmlFor={inputId}>Хүлээн авагчийн имэйл</Label>
             <Input
               type="email"
               inputMode="email"
@@ -106,13 +145,51 @@ export function GiftCardSendButton({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="saraa@gmail.com"
-              {...fieldErrorProps("gift-send-email", error)}
+              {...fieldErrorProps(inputId, error)}
             />
-            <FieldError id="gift-send-email" message={error} />
+            <FieldError id={inputId} message={error} />
           </div>
-          <LoadingButton type="submit" loading={pending} className="w-full">
-            Илгээх
-          </LoadingButton>
+          {scheduledFor ? (
+            <>
+              <div className="space-y-1">
+                <LoadingButton
+                  type="submit"
+                  variant="secondary"
+                  loading={pending === "keep"}
+                  disabled={pending !== null}
+                  className="w-full"
+                >
+                  Зөвхөн хаягаа засах
+                </LoadingButton>
+                <p className="text-muted-foreground text-xs">
+                  Имэйл товлосон цагтаа илгээгдэнэ.
+                </p>
+              </div>
+              <div className="space-y-1">
+                <LoadingButton
+                  type="button"
+                  loading={pending === "now"}
+                  disabled={pending !== null}
+                  className="w-full"
+                  onClick={() => void submit(false)}
+                >
+                  Одоо илгээх
+                </LoadingButton>
+                <p className="text-muted-foreground text-xs">
+                  Товлосон цагийг хүлээлгүй яг одоо илгээнэ.
+                </p>
+              </div>
+            </>
+          ) : (
+            <LoadingButton
+              type="submit"
+              loading={pending === "now"}
+              disabled={pending !== null}
+              className="w-full"
+            >
+              Илгээх
+            </LoadingButton>
+          )}
         </form>
       </ResponsiveDialog>
     </>

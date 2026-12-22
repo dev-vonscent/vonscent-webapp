@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { BackLink } from "@/features/admin/components/back-link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Gift, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { getOrderDetail } from "@/features/admin/api";
@@ -123,9 +125,11 @@ export default async function AdminOrderDetail({
       </BackLink>
 
       <div className="space-y-3">
-        {/* Дугаар ба төлөв нэг мөрөнд — мобайлд ч төлөв дугаарын хажууд
-            харагдана, тусдаа мөр эзлэхгүй. */}
-        <div className="flex items-center justify-between gap-3">
+        {/* Дугаар, захиалгын төлөв, төлбөрийн төлөв нэг мөрөнд: «төлсөн үү»
+            гэдэг нь хамгийн түрүүнд асуух зүйл бөгөөд өмнө нь зөвхөн «Дүн»
+            хэсгийн доод буланд жижиг badge байв. Утсан дээр багтахгүй бол
+            badge-үүд дараагийн мөрөнд шилжинэ. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="font-serif text-2xl font-semibold md:text-3xl">
             {order.order_no}
           </h1>
@@ -138,6 +142,21 @@ export default async function AdminOrderDetail({
             <span className="size-1.5 rounded-full bg-current" />
             {ORDER_STATUS_LABEL[order.status]}
           </Badge>
+          <Badge
+            variant={order.payment_status === "paid" ? "new" : "secondary"}
+            className="shrink-0 px-3 py-1 text-sm"
+          >
+            {PAYMENT_STATUS_LABEL[order.payment_status]}
+          </Badge>
+          {/* Слайд 15: буцаалтын хүсэлтийн түр тэмдэглэгээ — «Санхүү» хэсэг
+              доод талд тул толгойд ч харагдана. */}
+          {financeOn &&
+            order.return_requested_at &&
+            order.payment_status === "paid" && (
+              <Badge variant="sale" className="shrink-0 px-3 py-1 text-sm">
+                Буцаалтын хүсэлт
+              </Badge>
+            )}
         </div>
         {/* Хоёр огноо шошготой, зэрэгцээ — нэг урт мөрөнд « · »-ээр
             нийлж мобайлд тасарч байсныг засав. */}
@@ -155,9 +174,29 @@ export default async function AdminOrderDetail({
         </dl>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
-          <Card>
+      {/* Цуцлагдсан ч мөнгө нь буцаагдаагүй: админ гараар шилжүүлэх ёстой.
+          Өмнө нь энэ нь зөвхөн баруун талын «Буцаалт» картад (утсан дээр
+          хуудасны голд) байсан тул мартагдах боломжтой байв. */}
+      {awaitingRefund && (
+        <div
+          role="status"
+          className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-3 text-sm"
+        >
+          <p className="font-medium">
+            Мөнгө буцаах шаардлагатай: {formatPrice(refund.amount)}
+          </p>
+          <a href="#refund" className="underline underline-offset-4">
+            Данс руу очих
+          </a>
+        </div>
+      )}
+
+      {/* Утсан дээр дараалал: бараа → хаяг → үйлдэл → дүн → түүх. Хоёр баганыг
+          `contents` болгож, карт бүрийг `order`-оор зөөнө (≥lg дээр хоёр
+          багана хэвээр). Өмнө нь «Үйлдэл» хуудасны 2/3-аас доор байв. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_320px]">
+        <div className="max-lg:contents lg:space-y-6">
+          <Card className="max-lg:order-1">
             <CardContent className="[&>div:nth-child(even)]:bg-secondary/60 overflow-hidden rounded-[inherit] p-0">
               {/* Дараалал: дан (ml ↑) → нэмэлт → багц (ml ↑) → бэлэг
                   (`buildOrderLines`, хэрэглэгчийн хуудастай ижил). Бэлэн
@@ -237,7 +276,10 @@ export default async function AdminOrderDetail({
                 // Бараа биш — захиалгын боолт: зөвхөн нэр, үнэ (захиалгын үеийн
                 // snapshot). Өртөг, нөөцийн төлөв санхүү/боолтын хуудсанд.
                 <div className="flex justify-between gap-3 p-4 text-sm">
-                  <span className="min-w-0">🎁 {packaging.name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Gift className="size-4 shrink-0" aria-hidden />
+                    {packaging.name}
+                  </span>
                   <span className="shrink-0 font-medium">
                     {formatPrice(packaging.price)}
                   </span>
@@ -266,16 +308,27 @@ export default async function AdminOrderDetail({
             </CardContent>
           </Card>
 
-          <OrderContactCard order={order} customerId={customer?.id ?? null} />
+          <div className="max-lg:order-2">
+            <OrderContactCard order={order} customerId={customer?.id ?? null} />
+          </div>
 
           {history.length > 0 && (
-            <Card>
+            <Card className="max-lg:order-6">
               <CardContent className="p-5">
                 <h2 className="mb-3 font-medium">Төлвийн түүх</h2>
                 <ol className="space-y-3">
-                  {history.map((h) => (
+                  {history.map((h, i) => (
                     <li key={h.id} className="flex gap-3 text-sm">
-                      <span className="bg-primary mt-1.5 size-2 shrink-0 rounded-full" />
+                      {/* `bg-primary` нь хар theme-д #262626 тул цэг харагдахгүй
+                          байв. Сүүлийн (одоогийн) төлөв тод, өмнөхүүд бүдэг. */}
+                      <span
+                        className={cn(
+                          "mt-1.5 size-2 shrink-0 rounded-full",
+                          i === history.length - 1
+                            ? "bg-foreground"
+                            : "bg-muted-foreground/50",
+                        )}
+                      />
                       <div>
                         <p className="font-medium">
                           {ORDER_STATUS_LABEL[h.status]}
@@ -295,8 +348,8 @@ export default async function AdminOrderDetail({
           )}
         </div>
 
-        <div className="space-y-6">
-          <Card>
+        <div className="max-lg:contents lg:space-y-6">
+          <Card className="max-lg:order-4">
             <CardContent className="space-y-3 p-5 text-sm">
               <h2 className="font-medium">Дүн</h2>
               {/* Дараалал нь мөнгө хөдөлсний дараалал: барааны дүн → хасагдах
@@ -310,11 +363,6 @@ export default async function AdminOrderDetail({
                 <span>Нийт төлөх дүн</span>
                 <span className="tabular-nums">{formatPrice(order.total)}</span>
               </div>
-              <Badge
-                variant={order.payment_status === "paid" ? "new" : "secondary"}
-              >
-                {PAYMENT_STATUS_LABEL[order.payment_status]}
-              </Badge>
 
               {/* QPay-ийн гүйлгээ (0089). Буцаалт нь гараар хийгддэг —
                   QPay-ийн refund API зөвхөн картын гүйлгээнд ажилладаг —
@@ -341,59 +389,77 @@ export default async function AdminOrderDetail({
           </Card>
 
           {(awaitingRefund || deliveredRefund) && (
-            <Card>
+            <Card id="refund" className="scroll-mt-6 max-lg:order-5">
               <CardContent className="space-y-2 p-5 text-sm">
-                <h2 className="font-medium">Буцаалт</h2>
-                <CopyRow
-                  label="Шилжүүлэх дүн"
-                  value={String(refund.amount)}
-                  copy
-                  mono
-                />
-                {deliveredRefund ? (
-                  <p className="text-muted-foreground text-xs">
-                    Барааны төлсөн дүн.
-                    {refund.shipping > 0 &&
-                      ` Хүргэлтийн төлбөр ${formatPrice(refund.shipping)} буцаагдахгүй — хүргэлт хийгдсэн.`}
-                    {order.loyalty_used > 0 &&
-                      ` V point-оор төлсөн ${formatPrice(order.loyalty_used)} мөнгөөр биш, оноо болж буцна.`}
-                    {order.discount > 0 &&
-                      " Ашигласан купон нь хэрэглэгчид буцна."}
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground text-xs">
-                    {formatPrice(order.total)} − банкны шимтгэл{" "}
-                    {formatPrice(refund.fee)} = {formatPrice(refund.amount)}
-                  </p>
-                )}
-                {refundAccount ? (
-                  <>
-                    <Separator />
-                    <CopyRow label="Банк" value={refundAccount.bank} />
-                    <CopyRow
-                      label="Данс"
-                      value={refundAccount.account_number}
-                      copy
-                      mono
-                    />
-                    <CopyRow
-                      label="Эзэмшигч"
-                      value={refundAccount.holder_name}
-                      copy
-                    />
-                  </>
-                ) : (
-                  // Админ цуцалсан, эсвэл данс хадгалагдахаас өмнөх захиалга.
-                  <p className="text-muted-foreground">
-                    Хэрэглэгч буцаалтын данс бичээгүй байна —{" "}
-                    {order.contact_phone} дугаараар холбогдоно уу.
-                  </p>
-                )}
+                {/* Хүргэгдсэн захиалга бүрд (энгийн нөхцөлд) нээлттэй байх шаардлагагүй:
+                    буцаалт ховор, харин данс/дүн нь хэрэгтэй үед нэг дарахад гарна.
+                    Цуцлагдсан захиалгад үргэлж нээлттэй — энэ нь хийх ажил. */}
+                <details open={awaitingRefund} className="group space-y-2">
+                  <summary
+                    className={cn(
+                      "cursor-pointer list-none font-medium",
+                      awaitingRefund && "pointer-events-none",
+                    )}
+                  >
+                    Буцаалт
+                    {deliveredRefund && (
+                      <span className="text-muted-foreground ml-2 text-xs font-normal group-open:hidden">
+                        данс, дүн харах
+                      </span>
+                    )}
+                  </summary>
+                  <CopyRow
+                    label="Шилжүүлэх дүн"
+                    value={String(refund.amount)}
+                    display={formatPrice(refund.amount)}
+                    copy
+                    mono
+                  />
+                  {deliveredRefund ? (
+                    <p className="text-muted-foreground text-xs">
+                      Барааны төлсөн дүн.
+                      {refund.shipping > 0 &&
+                        ` Хүргэлтийн төлбөр ${formatPrice(refund.shipping)} буцаагдахгүй — хүргэлт хийгдсэн.`}
+                      {order.loyalty_used > 0 &&
+                        ` V point-оор төлсөн ${formatPrice(order.loyalty_used)} мөнгөөр биш, оноо болж буцна.`}
+                      {order.discount > 0 &&
+                        " Ашигласан купон нь хэрэглэгчид буцна."}
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground text-xs">
+                      {formatPrice(order.total)} − банкны шимтгэл{" "}
+                      {formatPrice(refund.fee)} = {formatPrice(refund.amount)}
+                    </p>
+                  )}
+                  {refundAccount ? (
+                    <>
+                      <Separator />
+                      <CopyRow label="Банк" value={refundAccount.bank} />
+                      <CopyRow
+                        label="Данс"
+                        value={refundAccount.account_number}
+                        copy
+                        mono
+                      />
+                      <CopyRow
+                        label="Эзэмшигч"
+                        value={refundAccount.holder_name}
+                        copy
+                      />
+                    </>
+                  ) : (
+                    // Админ цуцалсан, эсвэл данс хадгалагдахаас өмнөх захиалга.
+                    <p className="text-muted-foreground">
+                      Хэрэглэгч буцаалтын данс бичээгүй байна —{" "}
+                      {order.contact_phone} дугаараар холбогдоно уу.
+                    </p>
+                  )}
+                </details>
               </CardContent>
             </Card>
           )}
 
-          <Card>
+          <Card className="max-lg:order-3">
             <CardContent className="space-y-3 p-5">
               <h2 className="font-medium">Үйлдэл</h2>
               <OrderPreparedButton
@@ -412,11 +478,20 @@ export default async function AdminOrderDetail({
               {restockLines.length > 0 && (
                 <ExtraRestockPanel orderId={order.id} lines={restockLines} />
               )}
+              {/* Нэхэмжлэхийн хуудас (`/invoice`, хэвлэх товчтой) байсан ч
+                  энд холбоос байхгүй тул зөвхөн URL гараар бичсэн хүн л олдог
+                  байв. */}
+              <Button variant="ghost" className="h-11 w-full md:h-10" asChild>
+                <Link href={`/admin/orders/${order.id}/invoice`}>
+                  <Printer className="size-4" aria-hidden />
+                  Нэхэмжлэх хэвлэх
+                </Link>
+              </Button>
             </CardContent>
           </Card>
 
           {labelPrint && (
-            <Card>
+            <Card className="max-lg:order-7">
               <CardContent className="p-5">
                 <OrderLabelPanel order={order} />
               </CardContent>
@@ -427,7 +502,7 @@ export default async function AdminOrderDetail({
           {financeOn &&
             order.order_type === "goods" &&
             order.payment_status !== "unpaid" && (
-              <Card>
+              <Card className="max-lg:order-8">
                 <CardContent className="p-5">
                   <OrderFinancePanel
                     orderId={order.id}

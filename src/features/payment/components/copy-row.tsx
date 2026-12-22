@@ -9,11 +9,15 @@ export function CopyRow({
   value,
   copy,
   mono,
+  display,
 }: {
   label: string;
+  /** Хуулагдах утга (дансны дугаар, шилжүүлэх дүнгийн цэвэр тоо). */
   value: string;
   copy?: boolean;
   mono?: boolean;
+  /** Дэлгэц дээр харуулах хэлбэр, жишээ нь «70,900₮». Өгөөгүй бол `value`. */
+  display?: string;
 }) {
   const [copied, setCopied] = React.useState(false);
 
@@ -41,7 +45,7 @@ export function CopyRow({
               : "truncate text-sm font-medium"
           }
         >
-          {value}
+          {display ?? value}
         </span>
         {/* Хүрэх талбарыг `before`-оор тэлнэ — дүрс нь 14px хэвээр, дарагдах
             талбар нь 44px. Энэ бол дансны дугаар, гүйлгээний утгыг хуулдаг

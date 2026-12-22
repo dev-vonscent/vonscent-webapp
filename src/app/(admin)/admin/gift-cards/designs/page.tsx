@@ -35,13 +35,13 @@ export default async function AdminGiftCardDesignsPage() {
           <li key={d.id} className="bg-card space-y-3 rounded-xl p-3">
             <GiftCardFace
               design={d}
-              text={{ amount: 100000, recipientName: "Сараа", message: "", fromName: "Болд" }}
+              text={{ amount: 100000 }}
             />
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate font-medium">{d.title}</p>
                 <p className="text-muted-foreground text-xs">
-                  {d.isActive ? "Харагдана" : "Нуусан"} · {d.imageUrl ? "Зурагтай" : "Зураггүй (цул өнгө)"}
+                  {d.isActive ? "Харагдана" : "Нуусан"} · Нүүр: {d.imageUrl ? "зурагтай" : "цул өнгө"} · Ар: {d.backImageUrl ? "зурагтай" : "цул өнгө"}
                 </p>
               </div>
               <GiftCardDesignEditor design={d} />

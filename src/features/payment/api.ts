@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProductsByIds } from "@/features/products/api";
 import { ensureInvoice } from "@/lib/payments/invoice";
 import { isQpayMockMode } from "@/lib/payments/qpay";
-import { loyaltyFor, ownerRewards } from "./rewards";
+import { orderRewards, ownerRewards, reviewPointsFor } from "./rewards";
 import { getOrderGiftCard } from "@/features/gift-cards/server";
 import type { PaymentEntry, PaymentLine, PaymentView } from "./types";
 import { loadBundleInfo } from "@/lib/orders/bundle-info";
@@ -108,19 +108,25 @@ async function sessionUserId(): Promise<string | null> {
 }
 
 /**
- * Төлсний дараах дэлгэцийн хувийн хэсэг: түвшний явц, хүрдний эрх.
+ * Төлсний дараах дэлгэцийн хувийн хэсэг: түвшний явц ба бодитоор олгосон
+ * урамшуулал (V point, хүрдний эрх, купон) — бараа ч, бэлгийн карт ч.
  * Захиалгын эзэн өөрөө нэвтэрсэн үед л — төлбөрийн линк бусдад дамжиж
- * болох тул нийт худалдан авалт, хүрдний эрхийг токен барьсан хэнд ч өгөхгүй.
- * Тооцоо нь имэйлтэй нэг (`rewards.ts`).
+ * болох тул купоны код, оноо, нийт худалдан авалтыг токен барьсан хэнд ч
+ * өгөхгүй. Тооцоо нь имэйлтэй нэг (`rewards.ts`).
  */
 async function ownerExtras(
   supabase: NonNullable<ReturnType<typeof createAdminClient>>,
   order: OrderRow,
   paid: boolean,
-): Promise<PaymentView["owner"]> {
-  if (!order.user_id || order.order_type !== "goods") return null;
-  if ((await sessionUserId().catch(() => null)) !== order.user_id) return null;
-  return ownerRewards(supabase, order, paid);
+): Promise<Pick<PaymentView, "owner" | "rewards">> {
+  const none = { owner: null, rewards: null };
+  if (!order.user_id) return none;
+  if ((await sessionUserId().catch(() => null)) !== order.user_id) return none;
+  const [owner, rewards] = await Promise.all([
+    ownerRewards(supabase, order, paid),
+    paid ? orderRewards(supabase, order.id).catch(() => null) : null,
+  ]);
+  return { owner, rewards };
 }
 
 export async function getPaymentByToken(
@@ -150,12 +156,15 @@ export async function getPaymentByToken(
         ]),
       )
     : new Map<string, string>();
-  const [{ pointsEarned, reviewPoints }, owner] = await Promise.all([
-    loyaltyFor(supabase, order),
+  const [reviewPoints, { owner, rewards }] = await Promise.all([
+    reviewPointsFor(supabase, order).catch(() => 0),
     ownerExtras(supabase, order, paid),
   ]);
   const giftCard =
     order.order_type === "gift_card" ? await getOrderGiftCard(order.id) : null;
+  const savedForLater = cancelled
+    ? await isOrderSavedForLater(order.id)
+    : false;
 
   // An invoice is only worth having while the order can still be paid. Asking
   // QPay for one on a cancelled or already-paid order would create a live
@@ -194,11 +203,12 @@ export async function getPaymentByToken(
     packagingName: order.packaging_name ?? null,
     discount: order.discount,
     loyaltyUsed: order.loyalty_used,
-    pointsEarned,
+    rewards,
     reviewPoints,
     paymentMethod: order.payment_method,
     paid,
     cancelled,
+    savedForLater,
     // Хуулбаргүй бол хадгалах юм байхгүй — товч гарвал захиалга цуцлагдаад
     // юу ч үлдэхгүй (VS-1086/1087, 2026-10-12).
     canSaveForLater: order.user_id !== null && order.checkout_snapshot !== null,
@@ -217,6 +227,8 @@ export async function orderIdForToken(token: string): Promise<{
   orderNo: string;
   total: number;
   paid: boolean;
+  /** `status = 'cancelled'` — «Дараа захиалах» ч, хугацаа дууссан ч. */
+  cancelled: boolean;
   /**
    * "yyyy-MM-dd" (UB). Төлбөр төлөгдөх мөчид `mark_order_paid` (0069) үүнийг
    * ахиулж болох тул төлсний дараа дахин унших нь шинэ өдрийг л буцаана.
@@ -228,7 +240,7 @@ export async function orderIdForToken(token: string): Promise<{
   if (!supabase) return null;
   const { data } = await supabase
     .from("orders")
-    .select("id, order_no, total, payment_status, deliver_on")
+    .select("id, order_no, total, payment_status, status, deliver_on")
     .eq("pay_token", token)
     .maybeSingle();
   const row = data as {
@@ -236,6 +248,7 @@ export async function orderIdForToken(token: string): Promise<{
     order_no: string;
     total: number;
     payment_status: string;
+    status: string;
     deliver_on: string | null;
   } | null;
   if (!row) return null;
@@ -244,6 +257,25 @@ export async function orderIdForToken(token: string): Promise<{
     orderNo: row.order_no,
     total: row.total,
     paid: row.payment_status === "paid",
+    cancelled: row.status === "cancelled",
     deliverOn: row.deliver_on,
   };
+}
+
+/**
+ * Цуцлагдсан захиалгаас «Дараа захиалах»-д хадгалсан мөр одоо ч байгаа эсэх
+ * (`save_order_for_later`, 0124/0179). Төлбөрийн хуудас back/forward, reload
+ * үед «хадгалсан» төлвөө үүгээр мэднэ — хэрэглэгч тэр мөрийг устгасан, эсвэл
+ * үргэлжлүүлж захиалсан бол худал.
+ */
+export async function isOrderSavedForLater(orderId: string): Promise<boolean> {
+  const supabase = createAdminClient();
+  if (!supabase) return false;
+  const { data } = await supabase
+    .from("saved_checkouts")
+    .select("id")
+    .eq("source_order_id", orderId)
+    .limit(1)
+    .maybeSingle();
+  return data != null;
 }

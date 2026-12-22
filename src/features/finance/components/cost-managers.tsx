@@ -60,99 +60,79 @@ export function MaterialsManager({
 
   return (
     <>
-      <div className="relative overflow-x-auto">
-        <table className="w-full text-sm">
-          <caption className="sr-only">Материалын нөөц ба өртөг</caption>
-          <thead className="text-muted-foreground text-left text-xs">
-            <tr>
-              <th scope="col" className="pb-2 font-medium">
-                Материал
-              </th>
-              <th scope="col" className="pb-2 text-right font-medium">
-                Нэгж өртөг
-              </th>
-              <th scope="col" className="pb-2 text-right font-medium">
-                Үлдэгдэл
-              </th>
-              {canEdit && (
-                <th scope="col" className="sr-only">
-                  Үйлдэл
-                </th>
+      {/* Жагсаалт (хүснэгт биш) — утсан дээр гурван товч нэрийг шахаж,
+          засах товч таслагдаж байв. */}
+      <ul className="divide-border divide-y text-sm">
+        {rows.map((m) => {
+          const low = m.onHand !== null && m.onHand <= m.lowThreshold;
+          return (
+            <li
+              key={m.key}
+              className={cn(
+                "flex items-center gap-3 py-2",
+                !m.isActive && "opacity-60",
               )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((m) => {
-              const low = m.onHand !== null && m.onHand <= m.lowThreshold;
-              return (
-                <tr
-                  key={m.key}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{m.name}</p>
+                <p className="text-muted-foreground text-xs">
+                  {PER_LABEL[m.per]}
+                  {!m.isActive && " · идэвхгүй"}
+                </p>
+              </div>
+              <div className="shrink-0 text-right tabular-nums">
+                <p>
+                  {formatPrice(m.unitCost)}
+                  <span className="sr-only"> нэгж өртөг</span>
+                </p>
+                <p
                   className={cn(
-                    "even:bg-muted/40",
-                    !m.isActive && "opacity-60",
+                    "text-xs",
+                    low
+                      ? "text-destructive font-medium"
+                      : "text-muted-foreground",
                   )}
                 >
-                  <th scope="row" className="py-2 pr-3 text-left font-normal">
-                    <span className="font-medium">{m.name}</span>
-                    <span className="text-muted-foreground block text-xs">
-                      {PER_LABEL[m.per]}
-                      {!m.isActive && " · идэвхгүй"}
-                    </span>
-                  </th>
-                  <td className="py-2 pl-2 text-right whitespace-nowrap tabular-nums">
-                    {formatPrice(m.unitCost)}
-                  </td>
-                  <td
-                    className={cn(
-                      "py-2 text-right tabular-nums",
-                      low && "text-destructive font-medium",
-                    )}
+                  {m.onHand === null
+                    ? "тоолоогүй"
+                    : `үлдэгдэл ${formatNumber(m.onHand)}`}
+                </p>
+              </div>
+              {canEdit && (
+                <div className="flex shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-9"
+                    aria-label={`${m.name} — худалдан авалт`}
+                    onClick={() => setAction({ kind: "purchase", row: m })}
                   >
-                    {m.onHand === null ? (
-                      <span className="text-muted-foreground text-xs">
-                        тоолоогүй
-                      </span>
-                    ) : (
-                      formatNumber(m.onHand)
-                    )}
-                  </td>
-                  {canEdit && (
-                    <td className="py-1 pl-2 text-right whitespace-nowrap">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9"
-                        aria-label={`${m.name} — худалдан авалт`}
-                        onClick={() => setAction({ kind: "purchase", row: m })}
-                      >
-                        <ShoppingCart />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9"
-                        aria-label={`${m.name} — тооллого`}
-                        onClick={() => setAction({ kind: "count", row: m })}
-                      >
-                        <ClipboardCheck />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9"
-                        aria-label={`${m.name} — засах`}
-                        onClick={() => setAction({ kind: "edit", row: m })}
-                      >
-                        <Pencil />
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                    <ShoppingCart />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-9"
+                    aria-label={`${m.name} — тооллого`}
+                    onClick={() => setAction({ kind: "count", row: m })}
+                  >
+                    <ClipboardCheck />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-9"
+                    aria-label={`${m.name} — засах`}
+                    onClick={() => setAction({ kind: "edit", row: m })}
+                  >
+                    <Pencil />
+                  </Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
       <ResponsiveDialog
         open={action !== null}
@@ -467,7 +447,14 @@ export function UnitCostList({
             key={`${r.target}-${r.id}`}
             className="flex items-center gap-3 py-1.5"
           >
-            <span className="min-w-0 flex-1 truncate">{r.label}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{r.label}</span>
+              {r.category && (
+                <span className="text-muted-foreground block text-xs">
+                  {r.category}
+                </span>
+              )}
+            </span>
             <span
               className={cn(
                 "shrink-0 tabular-nums",
@@ -651,10 +638,9 @@ function ProductCostForm({
   row: ProductCostRow;
   onDone: () => void;
 }) {
+  const initialCost = String(Math.round(row.costMl * 100) / 100);
   const [onHand, setOnHand] = React.useState(String(row.onHandMl));
-  const [costMl, setCostMl] = React.useState(
-    String(Math.round(row.costMl * 100) / 100),
-  );
+  const [costMl, setCostMl] = React.useState(initialCost);
   const [total, setTotal] = React.useState("");
   const [error, setError] = React.useState<string>();
   const [busy, setBusy] = React.useState(false);
@@ -668,7 +654,7 @@ function ProductCostForm({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (onHand === "" || costMl === "") {
+    if (onHand === "" || (costMl === "" && total === "")) {
       setError("Үлдэгдэл ба өртгөө оруулна уу.");
       return;
     }
@@ -678,16 +664,30 @@ function ProductCostForm({
       );
       return;
     }
+    if (total !== "" && ml <= 0) {
+      setError("Нийт өртгөөр оруулахад үлдэгдэл 0-ээс их байна.");
+      return;
+    }
+    // Нийт өртгөөр оруулсан бол хадгалах мөчийн үлдэгдлээр хуваана (дараа нь
+    // үлдэгдлийг зассан ч нийт нь таарна). Өртгийг хөндөөгүй бол илгээхгүй —
+    // дундажийг 2 оронд тайрч, эх савны үнээр «хөлдөөхгүй».
+    const nextCost =
+      total !== ""
+        ? Math.round((Number(total) / ml) * 10_000) / 10_000
+        : costMl !== initialCost
+          ? Number(costMl)
+          : null;
+    const nextOnHand = ml === row.onHandMl ? null : ml;
+    if (nextCost === null && nextOnHand === null) {
+      onDone();
+      return;
+    }
     setError(undefined);
     setBusy(true);
     const ok = await mutateJson(
       "/api/admin/finance/product-cost",
       "POST",
-      {
-        productId: row.productId,
-        onHandMl: ml === row.onHandMl ? null : ml,
-        costMl: Number(costMl),
-      },
+      { productId: row.productId, onHandMl: nextOnHand, costMl: nextCost },
       "Хадгалж чадсангүй",
     );
     setBusy(false);

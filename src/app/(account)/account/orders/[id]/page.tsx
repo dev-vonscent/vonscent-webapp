@@ -88,7 +88,7 @@ export default async function OrderDetailPage({
   // Бэлгийн карт (0179): хүргэлт, сэтгэгдэлгүй — төлөгдсөн бол карт нь
   // өөрийн хуудсанд (код, хуваалцах). Төлөгдөөгүй нь доорх төлбөрийн урсгал.
   if (order.order_type === "gift_card" && order.payment_status === "paid") {
-    redirect("/account/gift-cards");
+    redirect(`/account/gift-cards#order-${order.id}`);
   }
   // Төлөгдөөгүй цуцлалт захиалга болж үлдэхгүй (0124, клиент 2026-10).
   // «Дараа захиалах» руу шилжсэн бол хуучин линкээр ирсэн хүнд «Цуцлагдсан»
@@ -351,7 +351,10 @@ export default async function OrderDetailPage({
 
   // Төлсөн захиалгыг хэрэглэгч цуцлахгүй (клиент, 2026-10-26) — зөвхөн
   // төлөөгүй, хүргэх өдөр нь эхлээгүй захиалга.
+  // Бэлгийн картын захиалгыг хэрэглэгч цуцлахгүй (клиент, 2026-12-21).
+  const isGiftCard = order.order_type === "gift_card";
   const cancellable =
+    !isGiftCard &&
     order.payment_status !== "paid" &&
     (order.status === "pending" || order.status === "confirmed") &&
     isOrderEditable(order);
@@ -489,6 +492,7 @@ export default async function OrderDetailPage({
               cancellable={cancellable}
               payToken={awaitingPayment ? order.pay_token : null}
               canSaveForLater={order.checkout_snapshot !== null}
+              removable={!isGiftCard}
             />
           )}
         </div>

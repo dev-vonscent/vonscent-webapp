@@ -1,4 +1,7 @@
+"use client";
+
 import type * as React from "react";
+import { forgetAccountWishlist } from "@/features/wishlist/store";
 
 /** Гарах хүсэлт хүлээж авдаг цорын ганц цэг. */
 export const SIGN_OUT_ACTION = "/api/auth/sign-out";
@@ -39,6 +42,10 @@ export function SignOutForm({
       action={SIGN_OUT_ACTION}
       className={className}
       hidden={!children}
+      // Бүртгэлийн хүслийн жагсаалт (localStorage) хуудас солигдохоос өмнө
+      // арилна — гарсны дараах нүүр хуудсанд, дараагийн бүртгэлд түр ч
+      // харагдахгүй. DB-ийн жагсаалт хэвээр, дахин нэвтрэхэд буцаж ирнэ.
+      onSubmit={forgetAccountWishlist}
     >
       {next && <input type="hidden" name="next" value={next} />}
       {children}

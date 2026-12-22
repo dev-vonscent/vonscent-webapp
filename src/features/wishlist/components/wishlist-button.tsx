@@ -5,28 +5,48 @@ import { Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWishlist } from "@/features/wishlist/store";
 
+const EMPTY: string[] = [];
+
 /**
- * ❤ товч — ус (`productId`) эсвэл бэлэн багц (`collectionId`, 0107).
- * Хоёр нь store-д тусдаа жагсаалт (`ids` / `collectionIds`).
+ * ❤ товч — ус (`productId`), бэлэн багц (`collectionId`, 0107) эсвэл
+ * бэлгийн картын загвар (`giftCardId`, 0234). Store-д тус бүр тусдаа
+ * жагсаалт (`ids` / `collectionIds` / `giftCardIds`).
  */
 export function WishlistButton({
   productId,
   collectionId,
+  giftCardId,
   className,
 }: {
   className?: string;
 } & (
-  | { productId: string; collectionId?: never }
-  | { collectionId: string; productId?: never }
+  | { productId: string; collectionId?: never; giftCardId?: never }
+  | { collectionId: string; productId?: never; giftCardId?: never }
+  | { giftCardId: string; productId?: never; collectionId?: never }
 )) {
-  const isCollection = collectionId != null;
-  const id = (collectionId ?? productId) as string;
+  const kind =
+    giftCardId != null
+      ? "gift"
+      : collectionId != null
+        ? "collection"
+        : "product";
+  const id = (giftCardId ?? collectionId ?? productId) as string;
   const list = useWishlist((s) =>
-    isCollection ? (s.collectionIds ?? []) : s.ids,
+    kind === "gift"
+      ? (s.giftCardIds ?? EMPTY)
+      : kind === "collection"
+        ? (s.collectionIds ?? EMPTY)
+        : s.ids,
   );
   const toggleProduct = useWishlist((s) => s.toggle);
   const toggleCollection = useWishlist((s) => s.toggleCollection);
-  const toggle = isCollection ? toggleCollection : toggleProduct;
+  const toggleGiftCard = useWishlist((s) => s.toggleGiftCard);
+  const toggle =
+    kind === "gift"
+      ? toggleGiftCard
+      : kind === "collection"
+        ? toggleCollection
+        : toggleProduct;
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 

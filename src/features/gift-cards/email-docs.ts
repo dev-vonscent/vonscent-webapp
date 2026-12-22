@@ -29,7 +29,13 @@ export function formatSendAt(iso: string): string {
 export function recipientEmail(
   card: Pick<
     GiftCardRow,
-    "token" | "amount" | "from_name" | "recipient_name" | "message" | "code" | "expires_at"
+    | "token"
+    | "amount"
+    | "from_name"
+    | "recipient_name"
+    | "message"
+    | "code"
+    | "expires_at"
   >,
   siteUrl: string,
 ): { subject: string; doc: EmailDoc } {
@@ -40,16 +46,25 @@ export function recipientEmail(
     doc: {
       preheader: `${amount}-ийн үнэрийн бэлэг таныг хүлээж байна`,
       hero: {
+        // Нүүр = анхдагч `/image` (OG-той нэг URL — CDN кэш давхардахгүй).
         src: emailAssetUrl(siteUrl, `/api/gift-cards/${card.token}/image`),
         alt: `Vonscent бэлгийн карт — ${amount}`,
         width: 504,
         height: 318,
         href: link,
+        // Мэндчилгээний ар тал (код, QR-гүй — код доор тусдаа HTML-ээр).
+        secondary: {
+          src: emailAssetUrl(
+            siteUrl,
+            `/api/gift-cards/${card.token}/image?side=back`,
+          ),
+          alt: `${card.from_name}-ийн мэндчилгээ: ${card.message || "бэлгийн карт"}`,
+        },
       },
       heading: `${card.recipient_name}, танд бэлэг ирлээ`,
       paragraphs: [
-        `${card.from_name} танд Vonscent-ээс ${amount}-ийн бэлгийн карт илгээлээ. ` +
-          "Картын дүн V point болж таны дансанд орох бөгөөд хүссэн үнэртнээ өөрөө сонгоно.",
+        `${card.from_name} танд Vonscent-ийн ${amount}-ийн бэлгийн карт илгээлээ. ` +
+          "Картаа V point болгож дансандаа нэмээд хүссэн үнэртнээ өөрөө сонгоорой.",
       ],
       note: card.message ? `«${card.message}» — ${card.from_name}` : undefined,
       cta: { label: "Бэлгээ авах", href: link },
@@ -65,12 +80,10 @@ export function recipientEmail(
         card.expires_at
           ? `Кодыг ${formatDate(card.expires_at)} хүртэл оноо болгох боломжтой. Оноо болсны дараа хугацаагүй.`
           : "Кодыг 1 жилийн дотор оноо болгох боломжтой. Оноо болсны дараа хугацаагүй.",
-        "Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая.",
       ],
     },
   };
 }
-
 
 export type GiftReminderKind = "unused" | "expiry_30" | "expiry_7";
 
@@ -105,15 +118,14 @@ export function reminderEmail(
           ? `${amount}-ийн бэлгийн карт таныг хүлээж байна`
           : `${until ?? ""} хүртэл оноо болгоорой`,
       heading:
-        kind === "unused" ? "Таны бэлэг хүлээж байна" : "Бэлгийн картын хугацаа дуусах гэж байна",
+        kind === "unused"
+          ? "Таны бэлэг хүлээж байна"
+          : "Бэлгийн картын хугацаа дуусах гэж байна",
       paragraphs: [lead],
       cta: { label: "Бэлгээ авах", href: link },
       code: { label: "Эсвэл кодоо гараар оруулна", value: card.code },
       steps: { title: "Хэрхэн ашиглах вэ", items: STEPS },
-      footerNotes: [
-        "Оноо болсны дараа хугацаагүй — хүссэн үедээ зарцуулна.",
-        "Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая.",
-      ],
+      footerNotes: ["Оноо болсны дараа хугацаагүй — хүссэн үедээ зарцуулна."],
     },
   };
 }
@@ -138,13 +150,12 @@ export function buyerRedeemedEmail(
         width: 504,
         height: 318,
       },
-      heading: "Бэлэг тань хүлээн авагдлаа",
+      heading: "Хүлээн авагч бэлгийн картаа ашиглалаа",
       paragraphs: [
         `${card.recipient_name} таны илгээсэн ${amount}-ийн бэлгийн картыг ашиглаж, ` +
           "картын дүн V point болж түүний дансанд орлоо. Бэлэглэсэнд баярлалаа!",
       ],
       cta: { label: "Миний бэлгийн карт", href: `${base}/account/gift-cards` },
-      footerNotes: ["Асуулт байвал энэ имэйлд хариу бичээрэй — бид туслая."],
     },
   };
 }
@@ -157,7 +168,10 @@ export type BuyerExpiryKind = "expiry_30" | "expiry_7";
  * худалдан авагч л кодоо дамжуулж чадна.
  */
 export function buyerExpiryEmail(
-  card: Pick<GiftCardRow, "token" | "amount" | "recipient_name" | "code" | "expires_at">,
+  card: Pick<
+    GiftCardRow,
+    "token" | "amount" | "recipient_name" | "code" | "expires_at"
+  >,
   kind: BuyerExpiryKind,
   siteUrl: string,
 ): { subject: string; doc: EmailDoc } {

@@ -109,6 +109,15 @@ describe("POST /api/orders/[id]/cancel", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("refuses a gift card order — paid or not — touching nothing", async () => {
+    order = { ...order, order_type: "gift_card", status: "pending" };
+    const res = await cancel();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "GIFT_CARD_NOT_CANCELLABLE" });
+    expect(callRpc).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
   it("still refuses someone else's order", async () => {
     user = { id: "u2" };
     const res = await cancel();

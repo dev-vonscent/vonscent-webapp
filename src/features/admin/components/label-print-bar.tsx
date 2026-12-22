@@ -17,16 +17,21 @@ import type { OrderRow } from "@/db/types";
  * Захиалгын жагсаалтын дээрх шошго хэвлэх мөр (0202, `label_print`):
  * хэвлэгч холбох, сонгосон захиалгуудын «Хаяг хэвлэх» (45×60, логотой) ба
  * «Усны шошго» (40×15 хос цаас). Хоёр өөр цаас тул тусдаа товч. Хаягийн
- * шошго бүгд хэвлэгдвэл сонголт цэвэрлэгдэнэ.
+ * шошго бүгд хэвлэгдвэл сонголт цэвэрлэгдэнэ. «Бүгдийг сонгох» нь зөвхөн
+ * хаягийн шошго нь хэвлэгдээгүй захиалгыг сонгоно (`selectAllCount`).
  */
 export function LabelPrintBar({
   orders,
-  printableCount,
+  selectAllCount,
+  allSelected,
   onSelectAll,
   onClear,
 }: {
   orders: OrderRow[];
-  printableCount: number;
+  /** «Бүгдийг сонгох»-д орох (хаягийн шошго хэвлэгдээгүй) захиалгын тоо. */
+  selectAllCount: number;
+  /** Тэдгээр бүгд сонгогдсон эсэх. */
+  allSelected: boolean;
   onSelectAll: () => void;
   onClear: () => void;
 }) {
@@ -38,49 +43,83 @@ export function LabelPrintBar({
 
   if (!p.supported) {
     return (
-      <div className="bg-card rounded-lg p-3">
+      <div className="bg-card rounded-2xl px-3 py-2.5 md:px-4">
         <PrinterUnsupported />
       </div>
     );
   }
 
-  const allSelected = orders.length === printableCount;
+  const selectedCount = orders.length;
   return (
-    <div className="bg-card space-y-2 rounded-lg p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="bg-card space-y-2 rounded-2xl px-3 py-2.5 md:px-4">
+      {/* Нэг мөр: хэвлэгч · сонголтын төлөв · хэвлэх товчнууд. Өмнө нь
+          «Баталгаажсан бүгдийг сонгох (1)» нь гарчиг шиг харагдаж, хоёр
+          хэвлэх товч хоосон «(0)»-тэй, цаасны тайлбар ба гараар хэвлэх
+          холбоос өөр өөр буланд байв. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <PrinterConnectButton p={p} />
-
-        {printableCount > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={allSelected ? onClear : onSelectAll}
-            disabled={p.busy !== null}
-          >
-            {allSelected
-              ? "Сонголт цуцлах"
-              : `Баталгаажсан бүгдийг сонгох (${printableCount})`}
-          </Button>
-        )}
-
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 text-sm">
+          {selectedCount > 0 ? (
+            <>
+              <span className="font-medium tabular-nums">
+                {selectedCount} захиалга сонгосон
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground hover:text-foreground h-8 px-2 underline underline-offset-4"
+                onClick={
+                  allSelected || selectAllCount === 0 ? onClear : onSelectAll
+                }
+                disabled={p.busy !== null}
+              >
+                {allSelected || selectAllCount === 0
+                  ? "Сонголт цуцлах"
+                  : `Бүгдийг сонгох (${selectAllCount})`}
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="text-muted-foreground">
+                Шошго хэвлэх захиалгаа сонгоно уу
+              </span>
+              {selectAllCount > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-foreground h-8 px-2 underline underline-offset-4"
+                  onClick={onSelectAll}
+                  disabled={p.busy !== null}
+                >
+                  Бүгдийг сонгох ({selectAllCount})
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+        <div className="flex gap-2">
           {(["perfume", "address"] as const).map((kind) => (
             <LabelPrintButton
               key={kind}
               p={p}
               kind={kind}
-              count={orders.length}
-              disabled={orders.length === 0}
+              count={selectedCount > 0 ? selectedCount : undefined}
+              disabled={selectedCount === 0}
               onPrint={() => void p.print(kind, orders)}
             />
           ))}
         </div>
       </div>
       <PrintResumeNotice p={p} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
         <LabelPaperNote />
         {/* Вэбээс бус (FB, IG, утас) захиалгын шошго — гараар оруулна. */}
-        <Button asChild variant="link" size="sm" className="h-auto p-0">
+        <Button
+          asChild
+          variant="link"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground h-auto p-0 text-xs"
+        >
           <Link href="/admin/orders/labels">
             <PencilLine className="size-3.5" aria-hidden />
             Гараар шошго хэвлэх

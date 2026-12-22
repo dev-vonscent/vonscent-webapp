@@ -115,6 +115,11 @@ const nextConfig: NextConfig = {
       "./public/desktop.webp",
       "./public/mobile.png",
     ],
+    // Бэлгийн картын мэндчилгээний фонт (satori, og-font.ts). `[token]` нь
+    // picomatch-д тэмдэгтийн анги болох тул `*`.
+    "/api/gift-cards/*/image": [
+      "./src/features/gift-cards/fonts/Caveat-Regular.ttf",
+    ],
     ...Object.fromEntries(
       [
         "/api/upload",
