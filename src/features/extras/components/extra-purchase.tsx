@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Info, Minus, Plus } from "lucide-react";
+import { Check, Info, Minus, Plus, TicketSlash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   MobileBuyBar,
@@ -165,9 +165,12 @@ export function ExtraPurchase({
         {noCoupon && (
           // Бүтэн сав купонд хамрагдахгүй (0238) — сагсанд орсны дараа
           // гайхуулахгүйн тулд үнийн дор урьдчилж хэлнэ.
-          <p className="text-muted-foreground basis-full text-sm">
-            Энэ бараанд купон үйлчлэхгүй
-          </p>
+          <div className="basis-full">
+            <span className="bg-warning-surface text-warning inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium">
+              <TicketSlash aria-hidden className="size-4" />
+              <span>Купон ашиглах боломжгүй</span>
+            </span>
+          </div>
         )}
       </div>
 

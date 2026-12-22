@@ -112,7 +112,7 @@ describe("ExtraPurchase — дууссан хувилбар (нэг станда
 
 // 0238: бүтэн (лацтай) үнэртэнд купон үйлчлэхгүй — барааны хуудсанд хэлнэ.
 describe("ExtraPurchase — купоны тэмдэглэгээ", () => {
-  const NOTE = "Энэ бараанд купон үйлчлэхгүй";
+  const NOTE = "Купон ашиглах боломжгүй";
   function bottled(mode: ShopExtraDetail["card"]["mode"]) {
     const e = extra(mode, [variant({ id: "a", price: 300000 })]);
     return { ...e, card: { ...e.card, categorySlug: "bottled" } };
@@ -122,14 +122,8 @@ describe("ExtraPurchase — купоны тэмдэглэгээ", () => {
     { flag = true, couponNote = true } = {},
   ) {
     return render(
-      <FeatureFlagsProvider
-        enabled={flag ? ["coupon_sealed_exclusion"] : []}
-      >
-        <ExtraPurchase
-          buyBar={false}
-          couponNote={couponNote}
-          extra={detail}
-        />
+      <FeatureFlagsProvider enabled={flag ? ["coupon_sealed_exclusion"] : []}>
+        <ExtraPurchase buyBar={false} couponNote={couponNote} extra={detail} />
       </FeatureFlagsProvider>,
     );
   }
