@@ -34,7 +34,7 @@ export function useScrolledPast<T extends Element>(
  *
  * Доод цэсийн байрыг эзэлнэ (`useClaimBottomBar`), тиймээс түүний хэлбэрийг
  * авна: Glass Trio (/85 + blur + lift) бүхий хөвөгч капсул. Үргэлж mount
- * хийгдсэн байж гулсаж орж гарна — нөхцөлөөр mount хийвэл цэс доошоо гулсаж
+ * хийгдсэн байж бүдгэрч орж гарна — нөхцөлөөр mount хийвэл цэс доошоо гулсаж
  * байх зуур зурвас нэг дор гарч ирээд хоёр капсул давхцдаг байв. `delay-150`
  * нь цэс гарах зайг өгнө.
  */
@@ -58,8 +58,13 @@ export function MobileBuyBar({
   return (
     <div
       className={cn(
-        "bottom-float pointer-events-none fixed inset-x-4 z-40 flex justify-center transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none md:hidden",
-        show ? "delay-150" : "invisible translate-y-[140%]",
+        "bottom-float pointer-events-none fixed inset-x-4 z-40 flex origin-bottom justify-center transition-[opacity,scale,visibility] duration-300 ease-out motion-reduce:transition-none md:hidden",
+        // Доороос гулсуулахгүй, байрандаа бүдгэрч гарна. Бараг бүтэн өргөнтэй
+        // зурвас доод ирмэгийг дайрч гулсахад iOS 26 WebKit (Safari, Arc) түүнийг
+        // доод toolbar гэж таниад доор нь хуудсыг зурахаа больж, цул өнгөөр
+        // дүүргэдэг — зурвас байрандаа очсон ч арилдаггүй байв. Checkout-ийн
+        // хөдөлгөөнгүй зурвас (ирмэгээс 12px) асуудалгүй.
+        show ? "delay-150" : "invisible scale-95 opacity-0",
       )}
       inert={!show}
     >
