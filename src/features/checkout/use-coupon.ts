@@ -9,6 +9,7 @@ import {
   type CartItem,
 } from "@/features/cart/store";
 import type { AvailableCoupon } from "@/app/api/coupons/available/route";
+import { useFeatureFlag } from "@/components/feature-flags";
 
 const DEMO_MESSAGE = "Демо режимд купон ажиллахгүй.";
 /**
@@ -403,10 +404,32 @@ export function useCoupon(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, appliedCode, subtotal, cartKey, setCoupon]);
 
+  /**
+   * Checkout-ийн бүх мөр купонд хамрагдахгүй (зөвхөн бүтэн сав, 0238) —
+   * «Шууд захиалах»-аар бүтэн сав авах үед г.м. Купоны хэсгийг нууж,
+   * купоныг захиалгад явуулахгүй. Мөрийн `sealed` шинжийг зөвхөн туг
+   * асаалттай үед итгэнэ; серверийн жагсаалт (санал, хадгалсан купон) нь
+   * туг хаалттай үед үргэлж хоосон.
+   */
+  const sealedOn = useFeatureFlag("coupon_sealed_exclusion");
+  const noEligibleLines =
+    cart.items.length === 0 &&
+    cart.collections.length === 0 &&
+    extras.length > 0 &&
+    extras.every(
+      (e) =>
+        (sealedOn && e.sealed === true) ||
+        offersExcluded.includes(e.extraVariantId) ||
+        (coupon?.excluded ?? []).includes(e.extraVariantId),
+    );
+
   /** Купонд хамрагдах дүн — бүтэн савны мөрүүдгүй (0238). */
-  const eligibleSubtotal = couponBase(subtotal, extras, coupon?.excluded);
+  const eligibleSubtotal = noEligibleLines
+    ? 0
+    : couponBase(subtotal, extras, coupon?.excluded);
   /** Хөнгөлөлт нь хамрагдах дүнгээс хэтрэхгүй (сервер ч мөн адил). */
-  const discount = coupon ? couponDiscount(coupon, eligibleSubtotal) : 0;
+  const discount =
+    coupon && !noEligibleLines ? couponDiscount(coupon, eligibleSubtotal) : 0;
 
   return {
     coupon,
@@ -414,6 +437,8 @@ export function useCoupon(
     eligibleSubtotal,
     offers,
     offersLoading,
+    /** Купонд хамрагдах мөр алга — checkout купоны хэсгийг нууна (0238). */
+    noEligibleLines,
     /** Одоогийн купоныг хэрэглэгч биш, hook өөрөө сонгосон эсэх. */
     autoApplied: autoCode !== null && autoCode === appliedCode,
     code,

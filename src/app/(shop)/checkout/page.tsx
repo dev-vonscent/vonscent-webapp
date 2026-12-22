@@ -535,6 +535,7 @@ export default function CheckoutPage() {
     apply: applyCoupon,
     applying,
     offersLoading,
+    noEligibleLines: couponHidden,
     message: couponMsg,
     pick: pickCoupon,
     clear: clearCoupon,
@@ -1470,7 +1471,8 @@ export default function CheckoutPage() {
       shipKhoroo: khoroo,
       shipDetail: composeDetail(khoroo, remoteAddress ? "" : values.shipDetail),
       note: note || undefined,
-      couponCode: authed ? coupon?.code : undefined,
+      // Зөвхөн бүтэн сав (0238) — купон огт явуулахгүй.
+      couponCode: authed && !couponHidden ? coupon?.code : undefined,
       deliverOn: values.deliverOn,
       loyaltyUsed: loyaltyApplied,
       // Нэвтэрсэн хэрэглэгчийн шинэ хаяг автоматаар хаягийн дэвтэрт орно
@@ -2334,20 +2336,24 @@ export default function CheckoutPage() {
               <div className="space-y-2.5">
                 {/* Купон — зөвхөн нэвтэрсэн хэрэглэгчид (0104). Зочинд
                     яг энэ байрлалд нэвтрэх нэг мөр. */}
+                {/* Зөвхөн бүтэн сав (0238): купон үйлчлэхгүй тул хэсэг нь
+                    огт харагдахгүй — «Шууд захиалах» ч, сагс ч адил. */}
                 {mounted && authed ? (
-                  <CouponField
-                    applied={coupon}
-                    autoApplied={couponAutoApplied}
-                    offers={offers}
-                    code={code}
-                    onCodeChange={setCode}
-                    onApply={applyCoupon}
-                    applying={applying}
-                    loading={offersLoading}
-                    message={couponMsg}
-                    onPick={pickCoupon}
-                    onRemove={clearCoupon}
-                  />
+                  couponHidden ? null : (
+                    <CouponField
+                      applied={coupon}
+                      autoApplied={couponAutoApplied}
+                      offers={offers}
+                      code={code}
+                      onCodeChange={setCode}
+                      onApply={applyCoupon}
+                      applying={applying}
+                      loading={offersLoading}
+                      message={couponMsg}
+                      onPick={pickCoupon}
+                      onRemove={clearCoupon}
+                    />
+                  )
                 ) : (
                   mounted &&
                   authChecked && (
@@ -2385,8 +2391,8 @@ export default function CheckoutPage() {
                     grossSubtotal,
                     saleBreakdown,
                     discount,
-                    couponCode: coupon?.code ?? null,
-                    couponPct: coupon?.pct ?? null,
+                    couponCode: couponHidden ? null : (coupon?.code ?? null),
+                    couponPct: couponHidden ? null : (coupon?.pct ?? null),
                     loyaltyUsed: loyaltyApplied,
                     shippingFee,
                     packagingFee,

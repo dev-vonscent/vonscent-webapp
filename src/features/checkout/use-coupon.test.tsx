@@ -1,10 +1,12 @@
+import type * as React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ isSupabaseConfigured: true }));
 
 import { bestOffer, couponBase, useCoupon } from "./use-coupon";
-import { useCart, type CartExtra } from "@/features/cart/store";
+import { useCart, type CartExtra, type CartItem } from "@/features/cart/store";
+import { FeatureFlagsProvider } from "@/components/feature-flags";
 
 /** Хариулт бүрийг URL-аар нь салгаж буцаадаг fetch mock. */
 function mockFetch(
@@ -330,6 +332,24 @@ function extra(id: string, unitPrice: number, qty = 1): CartExtra {
 
 /** Зөвхөн нэмэлт бараатай сагс. */
 const lines = (extras: CartExtra[]) => ({ items: [], collections: [], extras });
+/** 50,000₮ декант + өгсөн нэмэлт бараа — купонд хамрагдах мөртэй сагс. */
+const DECANT: CartItem = {
+  key: "v10",
+  productId: "p1",
+  slug: "p1",
+  name: "Декант",
+  brand: "B",
+  variantId: "v10",
+  ml: 10,
+  unitPrice: 50000,
+  image: null,
+  qty: 1,
+};
+const mixed = (extras: CartExtra[]) => ({
+  items: [DECANT],
+  collections: [],
+  extras,
+});
 
 // 0238: бүтэн (лацтай) үнэртэн купонд хамрагдахгүй.
 describe("couponBase", () => {
@@ -389,7 +409,7 @@ describe("useCoupon · full bottles (0238)", () => {
 
     // 300,000₮ бүтэн сав + 50,000₮ декант.
     const { result } = renderHook(() =>
-      useCoupon(350000, { cart: lines([sealed]) }),
+      useCoupon(350000, { cart: mixed([sealed]) }),
     );
     await act(() => result.current.apply("ten"));
 
@@ -400,7 +420,7 @@ describe("useCoupon · full bottles (0238)", () => {
       code: "ten",
       subtotal: 350000,
       cart: {
-        items: [],
+        items: [{ productId: "p1", variantId: "v10", ml: 10, qty: 1 }],
         collections: [],
         extras: [{ extraVariantId: "sealed", qty: 1 }],
       },
@@ -439,7 +459,7 @@ describe("useCoupon · full bottles (0238)", () => {
     const { result, rerender } = renderHook(
       ({ qty }) =>
         useCoupon(50000 + 300000 * qty, {
-          cart: lines([extra("sealed", 300000, qty)]),
+          cart: mixed([extra("sealed", 300000, qty)]),
         }),
       { initialProps: { qty: 1 } },
     );
@@ -448,9 +468,7 @@ describe("useCoupon · full bottles (0238)", () => {
     // Бүтэн савыг 2 болгоход — шууд бодолт ч, дахин шалгалт ч 5,000₮.
     rerender({ qty: 2 });
     expect(result.current.discount).toBe(5000);
-    await waitFor(() =>
-      expect(useCart.getState().coupon?.base).toBe(50000),
-    );
+    await waitFor(() => expect(useCart.getState().coupon?.base).toBe(50000));
     expect(result.current.discount).toBe(5000);
   });
 
@@ -477,7 +495,7 @@ describe("useCoupon · full bottles (0238)", () => {
         excluded: ["sealed"],
       },
     });
-    const sealed = lines([extra("sealed", 300000)]);
+    const sealed = mixed([extra("sealed", 300000)]);
     const { result, rerender } = renderHook(
       ({ sum }) => useCoupon(sum, { cart: sealed }),
       { initialProps: { sum: 350000 } },
@@ -510,7 +528,7 @@ describe("useCoupon · full bottles (0238)", () => {
     );
     const { result } = renderHook(() =>
       useCoupon(350000, {
-        cart: lines([extra("sealed", 300000), extra("box", 50000)]),
+        cart: mixed([extra("sealed", 300000), extra("box", 50000)]),
       }),
     );
     await act(() => result.current.apply("ten"));
@@ -543,7 +561,7 @@ describe("useCoupon · full bottles (0238)", () => {
         : { coupons: [], excludedVariantIds: ["sealed"] },
     );
     const { result } = renderHook(() =>
-      useCoupon(308000, { cart: lines([extra("sealed", 300000)]) }),
+      useCoupon(308000, { cart: mixed([extra("sealed", 300000)]) }),
     );
     expect(result.current.discount).toBe(8000);
   });
@@ -570,7 +588,7 @@ describe("useCoupon · full bottles (0238)", () => {
     });
 
     const { result } = renderHook(() =>
-      useCoupon(300000, { cart: lines([extra("sealed", 300000)]) }),
+      useCoupon(300000, { cart: mixed([extra("sealed", 300000)]) }),
     );
     // Шууд бодолт ч бүтэн савнаас хасахгүй.
     expect(result.current.discount).toBe(0);
@@ -578,5 +596,81 @@ describe("useCoupon · full bottles (0238)", () => {
     expect(result.current.message).toBe(
       "Энэ купон сагсан дахь бараанд үйлчлэхгүй.",
     );
+  });
+});
+
+describe("useCoupon · checkout with only full bottles (0238)", () => {
+  const STORED = { code: "TEN", discount: 30000, pct: 10, base: 300000 };
+  const flagOn = ({ children }: { children: React.ReactNode }) => (
+    <FeatureFlagsProvider enabled={["coupon_sealed_exclusion"]}>
+      {children}
+    </FeatureFlagsProvider>
+  );
+
+  beforeEach(() => {
+    useCart.setState({
+      items: [],
+      collections: [],
+      extras: [],
+      excludedItems: [],
+      excludedCollections: [],
+      excludedExtras: [],
+      coupon: STORED,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("hides the coupon at once for a buy-now full bottle while the flag is on", () => {
+    mockFetch(() => new Promise(() => {}));
+    const sealed = { ...extra("sealed", 300000), sealed: true };
+    const { result } = renderHook(
+      () => useCoupon(300000, { cart: lines([sealed]) }),
+      { wrapper: flagOn },
+    );
+    expect(result.current.noEligibleLines).toBe(true);
+    expect(result.current.discount).toBe(0);
+    expect(result.current.eligibleSubtotal).toBe(0);
+  });
+
+  it("ignores the line's own mark while the flag is off", () => {
+    mockFetch(() => new Promise(() => {}));
+    const sealed = { ...extra("sealed", 300000), sealed: true };
+    const { result } = renderHook(() =>
+      useCoupon(300000, { cart: lines([sealed]) }),
+    );
+    expect(result.current.noEligibleLines).toBe(false);
+    expect(result.current.discount).toBe(30000);
+  });
+
+  it("hides it for an old cart line once the server names it excluded", async () => {
+    mockFetch((url) =>
+      url.includes("available")
+        ? { coupons: [], excludedVariantIds: ["sealed"] }
+        : {
+            valid: false,
+            discount: 0,
+            reason: "NO_ELIGIBLE_ITEMS",
+            excludedVariantIds: ["sealed"],
+          },
+    );
+    const { result } = renderHook(() =>
+      useCoupon(300000, { cart: lines([extra("sealed", 300000)]) }),
+    );
+    await waitFor(() => expect(result.current.noEligibleLines).toBe(true));
+    expect(result.current.discount).toBe(0);
+  });
+
+  it("keeps the coupon when anything else the coupon covers is in the checkout", () => {
+    mockFetch(() => new Promise(() => {}));
+    const sealed = { ...extra("sealed", 300000), sealed: true };
+    const box = extra("box", 8000);
+    const { result } = renderHook(
+      () => useCoupon(308000, { cart: lines([sealed, box]) }),
+      { wrapper: flagOn },
+    );
+    expect(result.current.noEligibleLines).toBe(false);
   });
 });

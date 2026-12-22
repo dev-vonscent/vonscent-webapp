@@ -118,6 +118,7 @@ export function ExtraPurchase({
       // Хувилбарын зурагтай бол (5ml шприц, жижиг хайрцаг) сагсанд тэр.
       image: selected.imageUrl ?? card.image,
       requiresConsent: card.requiresConsent,
+      sealed: bottleKind(card.categorySlug, card.mode) === "sealed",
     };
   }
 
