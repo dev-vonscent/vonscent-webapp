@@ -18,6 +18,8 @@ import { useShowVariantImage } from "./variant-image";
 import { extrasTab } from "../lib/sections";
 import { NoticeText, type NoticeContacts } from "./notice-text";
 import { AddToCartLabel } from "@/features/products/components/add-to-cart-label";
+import { useFeatureFlag } from "@/components/feature-flags";
+import { bottleKind } from "../lib/bottle-kind";
 
 /** Нэг мөрийн дээд тоо — захиалгын validator-тэй ижил (qty ≤ 99). */
 const QTY_MAX = 99;
@@ -35,8 +37,14 @@ export function ExtraPurchase({
   extra,
   buyBar = true,
   contacts,
+  couponNote = false,
 }: {
   extra: ShopExtraDetail;
+  /**
+   * Бүтэн үнэртэнд «купон үйлчлэхгүй» (0238) — зөвхөн барааны хуудсанд.
+   * Бусад төрлийн шилэнд (үлдэгдэлтэй, хоосон) гарахгүй.
+   */
+  couponNote?: boolean;
   /** Анхааруулга дахь Facebook, Instagram, утсыг холбоос болгох хаяг. */
   contacts?: NoticeContacts;
   /** Картын «Сагсанд нэмэх» цонхонд наалдсан зурвасгүй. */
@@ -44,6 +52,11 @@ export function ExtraPurchase({
 }) {
   const router = useRouter();
   const { card, variants } = extra;
+  const couponExclusionOn = useFeatureFlag("coupon_sealed_exclusion");
+  const noCoupon =
+    couponNote &&
+    couponExclusionOn &&
+    bottleKind(card.categorySlug, card.mode) === "sealed";
   const single = card.mode === "leftover_liquid";
   const vialPicker = card.mode === "shared_vial" && variants.length > 1;
   const sellable = (v: ShopExtraVariant) =>
@@ -147,6 +160,13 @@ export function ExtraPurchase({
           <span className="text-muted-foreground pb-1 text-sm">
             / {selected.label}
           </span>
+        )}
+        {noCoupon && (
+          // Бүтэн сав купонд хамрагдахгүй (0238) — сагсанд орсны дараа
+          // гайхуулахгүйн тулд үнийн дор урьдчилж хэлнэ.
+          <p className="text-muted-foreground basis-full text-sm">
+            Энэ бараанд купон үйлчлэхгүй
+          </p>
         )}
       </div>
 

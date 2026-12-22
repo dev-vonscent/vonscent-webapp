@@ -6,10 +6,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { callRpc } from "@/lib/supabase/rpc";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { formatPrice } from "@/lib/format";
+import {
+  CART_REQUIRED,
+  CART_REQUIRED_MESSAGE,
+  couponCartSchema,
+  couponCartTotals,
+} from "../cart-lines";
 
 const schema = z.object({
   code: z.string().trim().min(1).max(40),
   subtotal: z.number().int().nonnegative(),
+  /**
+   * Сагсны мөрүүд (0238). Туг асаалттай үед сервер үнийг өөрөө бодож
+   * `subtotal`-ийг үл тооно; бүтэн сав купонд хамрагдахгүй.
+   */
+  cart: couponCartSchema,
 });
 
 interface CouponResult {
@@ -20,6 +31,8 @@ interface CouponResult {
   minSubtotal?: number;
   type?: "percent" | "fixed";
   value?: number;
+  /** Хөнгөлөлт бодсон хамрагдах дүн (0238). */
+  base?: number;
 }
 
 const REASON_MN: Record<string, string> = {
@@ -32,6 +45,7 @@ const REASON_MN: Record<string, string> = {
   MAX_USES_USER: "Та энэ купоныг аль хэдийн ашигласан байна.",
   LOGIN_REQUIRED: "Купон ашиглахын тулд нэвтэрнэ үү.",
   MIN_SUBTOTAL: "Захиалгын дүн хүрэхгүй байна.",
+  NO_ELIGIBLE_ITEMS: "Энэ купон сагсан дахь бараанд үйлчлэхгүй.",
 };
 
 export async function POST(req: Request) {
@@ -74,12 +88,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ valid: false, discount: 0 }, { status: 500 });
   }
 
+  // Бүтэн сав купонд хамрагдахгүй (0238) — дүнг серверийн үнээр бодно,
+  // place_order-той ижил дүрэм.
+  const totals = await couponCartTotals(
+    supabase,
+    parsed.data.subtotal,
+    parsed.data.cart,
+  );
+  if (!totals) {
+    return NextResponse.json({ valid: false, discount: 0 }, { status: 500 });
+  }
+  if (totals === CART_REQUIRED) {
+    // 200: хуучин клиент `valid: false`-ийг уншиж купоноо цэвэрлээд
+    // мессежийг харуулна (500 бол хуучин хөнгөлөлтөө хадгална).
+    return NextResponse.json({
+      valid: false,
+      discount: 0,
+      reason: CART_REQUIRED,
+      message: CART_REQUIRED_MESSAGE,
+    });
+  }
   const { data, error } = await callRpc<CouponResult>(
     supabase,
-    "validate_coupon",
+    "validate_coupon_cart",
     {
       p_code: parsed.data.code,
-      p_subtotal: parsed.data.subtotal,
+      p_subtotal: totals.subtotal,
+      p_excluded: totals.excluded,
       p_user: user.id,
     },
   );
@@ -95,6 +130,10 @@ export async function POST(req: Request) {
     pct: data.valid && data.type === "percent" ? (data.value ?? null) : null,
     reason: data.valid ? undefined : data.reason,
     minSubtotal: data.minSubtotal,
+    // Купонд хамрагдах дүн ба хамрагдахгүй хувилбарууд — клиент сагс
+    // өөрчлөгдөхөд хөнгөлөлтийг шууд бодно (use-coupon `couponBase`).
+    base: data.base ?? totals.subtotal,
+    excludedVariantIds: totals.variantIds,
     message: data.valid
       ? undefined
       : data.reason === "MIN_SUBTOTAL" && data.minSubtotal

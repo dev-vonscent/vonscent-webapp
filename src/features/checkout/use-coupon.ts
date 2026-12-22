@@ -2,7 +2,12 @@
 
 import * as React from "react";
 import { isSupabaseConfigured } from "@/lib/env";
-import { useCart } from "@/features/cart/store";
+import {
+  useCart,
+  type CartCollection,
+  type CartExtra,
+  type CartItem,
+} from "@/features/cart/store";
 import type { AvailableCoupon } from "@/app/api/coupons/available/route";
 
 const DEMO_MESSAGE = "Демо режимд купон ажиллахгүй.";
@@ -69,6 +74,61 @@ export function couponDiscount(
   return Math.min(value, subtotal);
 }
 
+/**
+ * Купонд хамрагдах дүн (0238): бүтэн (лацтай) үнэртэн купонд хамрагдахгүй.
+ * Аль хувилбар хамрагдахгүйг сервер хэлнэ (`excluded`); тоо ширхэг
+ * өөрчлөгдөхөд дахин шалгалт ирэхийг хүлээлгүй шууд бодно. Эцсийн дүнг
+ * `place_order` ижил дүрмээр сангийн үнээр дахин бодно.
+ */
+export function couponBase(
+  subtotal: number,
+  extras: Pick<CartExtra, "extraVariantId" | "unitPrice" | "qty">[],
+  excluded: readonly string[] | undefined,
+): number {
+  if (!excluded || excluded.length === 0) return subtotal;
+  const out = extras.reduce(
+    (sum, e) =>
+      excluded.includes(e.extraVariantId) ? sum + e.unitPrice * e.qty : sum,
+    0,
+  );
+  return Math.max(subtotal - out, 0);
+}
+
+/** Купон бодоход орох сагсны мөрүүд — checkout-д явах мөрүүдтэй ижил. */
+export interface CouponCartLines {
+  items: CartItem[];
+  collections: CartCollection[];
+  extras: CartExtra[];
+}
+
+/**
+ * Серверт илгээх сагс (0238) — `/api/orders`-ийн мөртэй ижил хэлбэр, үнэгүй.
+ * Туг асаалттай үед сервер дүнг үүгээр өөрөө бодно.
+ */
+export function couponCartPayload(lines: CouponCartLines) {
+  return {
+    items: lines.items.map((i) => ({
+      productId: i.productId,
+      variantId: i.variantId,
+      ml: i.ml,
+      qty: i.qty,
+    })),
+    collections: lines.collections.map((c) => ({
+      collectionId: c.collectionId,
+      type: c.type,
+      ml: c.ml,
+      qty: c.qty,
+      memberVariantIds: c.members.map((m) => m.variantId),
+    })),
+    extras: lines.extras.map((e) => ({
+      extraVariantId: e.extraVariantId,
+      qty: e.qty,
+    })),
+  };
+}
+
+const NO_LINES: CouponCartLines = { items: [], collections: [], extras: [] };
+
 const NETWORK_MESSAGE = "Алдаа гарлаа. Дахин оролдоно уу.";
 
 /**
@@ -94,9 +154,23 @@ export function useCoupon(
   {
     enabled = true,
     autoPickBest = false,
-  }: { enabled?: boolean; autoPickBest?: boolean } = {},
+    cart = NO_LINES,
+  }: {
+    enabled?: boolean;
+    autoPickBest?: boolean;
+    /**
+     * Захиалгад орох мөрүүд (0238): сервер дүнг үүгээр бодно, бүтэн сав
+     * купонд хамрагдахгүй.
+     */
+    cart?: CouponCartLines;
+  } = {},
 ) {
+  const extras = cart.extras;
   const coupon = useCart((s) => s.coupon);
+  // Мөрүүдийн массив render бүрт шинэ байж болох тул агуулгаар нь түлхүүрлэнэ.
+  const cartKey = JSON.stringify(couponCartPayload(cart));
+  /** Санал (`/available`)-ын хамт ирсэн хамрагдахгүй хувилбарууд. */
+  const [offersExcluded, setOffersExcluded] = React.useState<string[]>([]);
   const setCoupon = useCart((s) => s.setCoupon);
   const [code, setCode] = React.useState("");
   const [message, setMessage] = React.useState<string | null>(null);
@@ -140,7 +214,11 @@ export function useCoupon(
         const res = await fetch("/api/coupons/validate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: value, subtotal }),
+          body: JSON.stringify({
+            code: value,
+            subtotal,
+            cart: couponCartPayload(cart),
+          }),
         });
         const data = await res.json();
         if (data.valid) {
@@ -148,7 +226,10 @@ export function useCoupon(
             code: data.code ?? value.toUpperCase(),
             discount: data.discount,
             pct: data.pct ?? null,
-            base: subtotal,
+            // Клиентийн хамрагдах дүн: серверийн үнэ зөрвөл `couponDiscount`
+            // серверийн хасалтыг хадгална (дахин бодохгүй).
+            base: couponBase(subtotal, extras, data.excludedVariantIds),
+            excluded: data.excludedVariantIds ?? [],
           });
           setCode("");
           writeDismissed(false);
@@ -162,7 +243,7 @@ export function useCoupon(
         setApplying(false);
       }
     },
-    [code, subtotal, setCoupon],
+    [code, subtotal, cart, extras, setCoupon],
   );
 
   /** Санал болгосон купоныг сонгох — дүн нь серверээс шалгагдсан. */
@@ -172,12 +253,13 @@ export function useCoupon(
         code: offer.code,
         discount: offer.discount,
         pct: offer.type === "percent" ? offer.value : null,
-        base: subtotal,
+        base: couponBase(subtotal, extras, offersExcluded),
+        excluded: offersExcluded,
       });
       setMessage(null);
       writeDismissed(false);
     },
-    [setCoupon, subtotal],
+    [setCoupon, subtotal, extras, offersExcluded],
   );
 
   const clear = React.useCallback(() => {
@@ -192,6 +274,7 @@ export function useCoupon(
   React.useEffect(() => {
     if (!enabled || subtotal <= 0 || !isSupabaseConfigured) {
       setOffers([]);
+      setOffersExcluded([]);
       setOffersLoading(false);
       return;
     }
@@ -200,11 +283,13 @@ export function useCoupon(
     fetch("/api/coupons/available", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subtotal }),
+      body: JSON.stringify({ subtotal, cart: JSON.parse(cartKey) }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!cancelled) setOffers(data?.coupons ?? []);
+        if (cancelled) return;
+        setOffers(data?.coupons ?? []);
+        setOffersExcluded(data?.excludedVariantIds ?? []);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -215,7 +300,7 @@ export function useCoupon(
     return () => {
       cancelled = true;
     };
-  }, [enabled, subtotal]);
+  }, [enabled, subtotal, cartKey]);
 
   // Хамгийн их хэмнэлттэйг нэг удаа өөрөө тавина.
   React.useEffect(() => {
@@ -230,7 +315,8 @@ export function useCoupon(
       code: best.code,
       discount: best.discount,
       pct: best.type === "percent" ? best.value : null,
-      base: subtotal,
+      base: couponBase(subtotal, extras, offersExcluded),
+      excluded: offersExcluded,
     });
     setAutoCode(best.code);
     autoCodeRef.current = best.code;
@@ -240,6 +326,8 @@ export function useCoupon(
     offersReady,
     offersLoading,
     offers,
+    offersExcluded,
+    extras,
     rearm,
     setCoupon,
     subtotal,
@@ -255,7 +343,11 @@ export function useCoupon(
     fetch("/api/coupons/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: appliedCode, subtotal }),
+      body: JSON.stringify({
+        code: appliedCode,
+        subtotal,
+        cart: JSON.parse(cartKey),
+      }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -265,17 +357,22 @@ export function useCoupon(
         if (current?.code !== appliedCode) return;
         if (data.valid) {
           const pct: number | null = data.pct ?? null;
+          const excluded: string[] = data.excludedVariantIds ?? [];
+          // Клиентийн хамрагдах дүн — дээрх apply-тай ижил шалтгаан.
+          const base = couponBase(subtotal, extras, excluded);
           // Хуучин (pct-гүй) хадгалсан купон ч «Купон (10%)» болно.
           if (
             data.discount !== current.discount ||
             pct !== (current.pct ?? null) ||
-            current.base !== subtotal
+            current.base !== base ||
+            (current.excluded ?? []).join() !== excluded.join()
           ) {
             setCoupon({
               ...current,
               discount: data.discount,
               pct,
-              base: subtotal,
+              base,
+              excluded,
             });
           }
           setMessage(null);
@@ -302,14 +399,19 @@ export function useCoupon(
     return () => {
       cancelled = true;
     };
-  }, [enabled, appliedCode, subtotal, setCoupon]);
+    // `extras`-ийг cartKey төлөөлнө — массивын шинэ хаягаар дахин асуухгүй.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, appliedCode, subtotal, cartKey, setCoupon]);
 
-  /** Хөнгөлөлт нь дэд дүнгээс хэтрэхгүй (сервер ч мөн адил). */
-  const discount = coupon ? couponDiscount(coupon, subtotal) : 0;
+  /** Купонд хамрагдах дүн — бүтэн савны мөрүүдгүй (0238). */
+  const eligibleSubtotal = couponBase(subtotal, extras, coupon?.excluded);
+  /** Хөнгөлөлт нь хамрагдах дүнгээс хэтрэхгүй (сервер ч мөн адил). */
+  const discount = coupon ? couponDiscount(coupon, eligibleSubtotal) : 0;
 
   return {
     coupon,
     discount,
+    eligibleSubtotal,
     offers,
     offersLoading,
     /** Одоогийн купоныг хэрэглэгч биш, hook өөрөө сонгосон эсэх. */

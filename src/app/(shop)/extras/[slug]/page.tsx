@@ -307,7 +307,7 @@ export default async function ExtraPage({
                 )}
               </div>
 
-              <ExtraPurchase extra={extra} contacts={contacts} />
+              <ExtraPurchase extra={extra} contacts={contacts} couponNote />
 
               {/* «Бусад сонголт» — нэг үнэрийг өөр хэлбэрээр: грамаар
                   (декант) эсвэл өөр шил (бүтэн, үлдэгдэлтэй, хоосон). */}

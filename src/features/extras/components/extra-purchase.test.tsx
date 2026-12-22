@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/toast", () => ({ toast: vi.fn() }));
 
 import { ExtraPurchase } from "./extra-purchase";
+import { FeatureFlagsProvider } from "@/components/feature-flags";
 
 function variant(over: Partial<ShopExtraVariant>): ShopExtraVariant {
   return {
@@ -106,5 +107,48 @@ describe("ExtraPurchase — дууссан хувилбар (нэг станда
     expect(silver.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("2,500₮")).toBeTruthy();
     expect((buyButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+// 0238: бүтэн (лацтай) үнэртэнд купон үйлчлэхгүй — барааны хуудсанд хэлнэ.
+describe("ExtraPurchase — купоны тэмдэглэгээ", () => {
+  const NOTE = "Энэ бараанд купон үйлчлэхгүй";
+  function bottled(mode: ShopExtraDetail["card"]["mode"]) {
+    const e = extra(mode, [variant({ id: "a", price: 300000 })]);
+    return { ...e, card: { ...e.card, categorySlug: "bottled" } };
+  }
+  function renderWith(
+    detail: ShopExtraDetail,
+    { flag = true, couponNote = true } = {},
+  ) {
+    return render(
+      <FeatureFlagsProvider
+        enabled={flag ? ["coupon_sealed_exclusion"] : []}
+      >
+        <ExtraPurchase
+          buyBar={false}
+          couponNote={couponNote}
+          extra={detail}
+        />
+      </FeatureFlagsProvider>,
+    );
+  }
+
+  it("бүтэн үнэртний хуудсанд үнийн дор гарна", () => {
+    renderWith(bottled("local_quantity"));
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it("үлдэгдэлтэй шил, бусад бараанд гарахгүй", () => {
+    renderWith(bottled("leftover_liquid"));
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it("туг хаалттай эсвэл хуудас биш (сагслах цонх) үед гарахгүй", () => {
+    const { unmount } = renderWith(bottled("local_quantity"), { flag: false });
+    expect(screen.queryByText(NOTE)).toBeNull();
+    unmount();
+    renderWith(bottled("local_quantity"), { couponNote: false });
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 });
