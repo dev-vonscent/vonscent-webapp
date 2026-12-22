@@ -280,6 +280,16 @@ export function OrdersTable({
     () => data.filter((o) => canPrintLabel(o.status)),
     [data],
   );
+  // «Бүгдийг сонгох» нь хаягийн шошго нь хэвлэгдээгүйг л сонгоно — 11:00-ийн
+  // дараа «Хүргэлтэд гарсан» хэвлэсэн захиалгууд давхар хэвлэгдэхгүй. Дахин
+  // хэвлэх бол нэг бүрчлэн сонгоно.
+  const selectAllTargets = React.useMemo(
+    () => printable.filter((o) => !o.label_printed_at),
+    [printable],
+  );
+  const allTargetsSelected =
+    selectAllTargets.length > 0 &&
+    selectAllTargets.every((o) => selected.has(o.id));
   const toggle = React.useCallback((id: string, on: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -291,22 +301,24 @@ export function OrdersTable({
 
   const tableColumns = React.useMemo<ColumnDef<OrderRow, unknown>[]>(() => {
     if (!labelPrint) return columns;
-    const allOn =
-      printable.length > 0 && printable.every((o) => selected.has(o.id));
     const someOn = printable.some((o) => selected.has(o.id));
     const select: ColumnDef<OrderRow, unknown> = {
       id: "select",
       enableSorting: false,
       header: () => (
         <Checkbox
-          checked={allOn ? true : someOn ? "indeterminate" : false}
-          disabled={printable.length === 0}
+          checked={
+            allTargetsSelected ? true : someOn ? "indeterminate" : false
+          }
+          disabled={selectAllTargets.length === 0 && !someOn}
           onCheckedChange={(v) =>
             setSelected(
-              v === true ? new Set(printable.map((o) => o.id)) : new Set(),
+              v === true && selectAllTargets.length > 0
+                ? new Set(selectAllTargets.map((o) => o.id))
+                : new Set(),
             )
           }
-          aria-label="Баталгаажсан бүх захиалгыг шошгонд сонгох"
+          aria-label="Шошго нь хэвлэгдээгүй бүх захиалгыг сонгох"
         />
       ),
       cell: ({ row }) =>
@@ -319,7 +331,14 @@ export function OrdersTable({
         ) : null,
     };
     return [select, ...columns, labelColumn];
-  }, [labelPrint, printable, selected, toggle]);
+  }, [
+    labelPrint,
+    printable,
+    selectAllTargets,
+    allTargetsSelected,
+    selected,
+    toggle,
+  ]);
 
   const selectedOrders = React.useMemo(
     () => printable.filter((o) => selected.has(o.id)),
@@ -336,8 +355,11 @@ export function OrdersTable({
         <div className={selected.size === 0 ? "max-md:hidden" : undefined}>
           <LabelPrintBar
             orders={selectedOrders}
-            printableCount={printable.length}
-            onSelectAll={() => setSelected(new Set(printable.map((o) => o.id)))}
+            selectAllCount={selectAllTargets.length}
+            allSelected={allTargetsSelected}
+            onSelectAll={() =>
+              setSelected(new Set(selectAllTargets.map((o) => o.id)))
+            }
             onClear={() => setSelected(new Set())}
           />
         </div>
