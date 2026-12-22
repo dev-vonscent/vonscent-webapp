@@ -104,6 +104,11 @@ export interface AppliedCoupon {
    * ирэхийг хүлээлгүй шууд бодоход хэрэглэнэ (`couponDiscount`).
    */
   base?: number;
+  /**
+   * Купонд хамрагдахгүй нэмэлт барааны хувилбарууд (бүтэн сав, 0238) —
+   * сервер хэлнэ. Тоо ширхэг өөрчлөгдөхөд хамрагдах дүнг шууд бодоход.
+   */
+  excluded?: string[];
 }
 
 /** One member line inside a bundle sitting in the cart. */

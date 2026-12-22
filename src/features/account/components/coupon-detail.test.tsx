@@ -13,12 +13,21 @@ vi.mock("../use-coupons", () => ({ useWalletCoupon: () => wallet() }));
 const setCoupon = vi.fn();
 const clearBuyNow = vi.fn();
 let subtotal = 150000;
+let cartExtras: { extraVariantId: string; qty: number; unitPrice: number }[] =
+  [];
 vi.mock("@/features/cart/store", () => ({
   selectSubtotal: (s: unknown) => s,
+  // Купоны шалгалтад сагсны нэмэлт бараа явна (0238, бүтэн сав).
+  selectedItems: () => [],
+  selectedCollections: () => [],
+  selectedExtras: () => cartExtras,
   // The component reads the subtotal through a selector and the setter
   // directly; both are faked so the test can drive an empty or full cart.
-  useCart: (selector: (s: unknown) => unknown) =>
-    selector === undefined ? undefined : pick(selector),
+  useCart: Object.assign(
+    (selector: (s: unknown) => unknown) =>
+      selector === undefined ? undefined : pick(selector),
+    { getState: () => ({}) },
+  ),
 }));
 function pick(selector: (s: unknown) => unknown) {
   const state = { setCoupon, clearBuyNow };
@@ -46,6 +55,7 @@ function coupon(over: Partial<WalletCoupon> = {}): WalletCoupon {
 
 beforeEach(() => {
   subtotal = 150000;
+  cartExtras = [];
   wallet.mockReturnValue({ data: coupon(), isPending: false });
   vi.stubGlobal("fetch", vi.fn());
 });
@@ -127,8 +137,46 @@ describe("coupon detail", () => {
     expect(setCoupon).toHaveBeenCalledWith({
       code: "VW-3QAQYS",
       discount: 15000,
+      pct: null,
+      base: 150000,
+      excluded: [],
     });
     expect(push).toHaveBeenCalledWith("/checkout");
+  });
+
+  it("sends the cart lines so a full bottle is left out of the coupon", async () => {
+    cartExtras = [{ extraVariantId: "sealed-1", qty: 2, unitPrice: 50000 }];
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      json: async () => ({
+        valid: true,
+        code: "VW-3QAQYS",
+        discount: 5000,
+        pct: 10,
+        base: 50000,
+        excludedVariantIds: ["sealed-1"],
+      }),
+    });
+    render(<CouponDetail code="VW-3QAQYS" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Ашиглах" }));
+
+    const [, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(JSON.parse(init.body)).toEqual({
+      code: "VW-3QAQYS",
+      subtotal: 150000,
+      cart: {
+        items: [],
+        collections: [],
+        extras: [{ extraVariantId: "sealed-1", qty: 2 }],
+      },
+    });
+    expect(setCoupon).toHaveBeenCalledWith({
+      code: "VW-3QAQYS",
+      discount: 5000,
+      pct: 10,
+      base: 50000,
+      excluded: ["sealed-1"],
+    });
   });
 
   it("surfaces a rejection instead of applying it", async () => {

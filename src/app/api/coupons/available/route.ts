@@ -6,6 +6,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { callRpc } from "@/lib/supabase/rpc";
 import type { CouponRow } from "@/db/types";
 import { sortOffers, type AvailableCoupon } from "./sort";
+import {
+  CART_REQUIRED,
+  couponCartSchema,
+  couponCartTotals,
+} from "../cart-lines";
 
 export type { AvailableCoupon } from "./sort";
 
@@ -25,6 +30,11 @@ export type { AvailableCoupon } from "./sort";
  */
 const schema = z.object({
   subtotal: z.number().int().nonnegative(),
+  /**
+   * Сагсны мөрүүд (0238): туг асаалттай үед дүнг сервер бодно, бүтэн сав
+   * купонд, доод босгод тооцогдохгүй.
+   */
+  cart: couponCartSchema,
 });
 
 export async function POST(req: Request) {
@@ -53,15 +63,33 @@ export async function POST(req: Request) {
     .limit(50);
   const rows = (data as CouponRow[] | null) ?? [];
 
+  const totals = await couponCartTotals(
+    supabase,
+    parsed.data.subtotal,
+    parsed.data.cart,
+  );
+  if (!totals) return NextResponse.json({ coupons: [] }, { status: 500 });
+  // Туг асаалттай ч `cart`-гүй хуучин клиент — бүтэн сав орсон дүнгээр санал
+  // болгохгүй (validate нь сагсаа дахин ачаалахыг хэлнэ).
+  if (totals === CART_REQUIRED) {
+    return NextResponse.json({
+      coupons: [],
+      excludedVariantIds: [],
+      reason: CART_REQUIRED,
+    });
+  }
+  const base = Math.max(totals.subtotal - totals.excluded, 0);
+
   const coupons: AvailableCoupon[] = [];
   for (const c of rows) {
     const { data: result } = await callRpc<{
       valid: boolean;
       discount: number;
       reason?: string;
-    }>(supabase, "validate_coupon", {
+    }>(supabase, "validate_coupon_cart", {
       p_code: c.code,
-      p_subtotal: parsed.data.subtotal,
+      p_subtotal: totals.subtotal,
+      p_excluded: totals.excluded,
       p_user: user.id,
     });
     const belowMinimum = result?.reason === "MIN_SUBTOTAL";
@@ -80,7 +108,8 @@ export async function POST(req: Request) {
       personal: c.user_id != null,
       eligible: !belowMinimum,
       shortfall: belowMinimum
-        ? Math.max(c.min_subtotal - parsed.data.subtotal, 0)
+        ? // Бүтэн сав босгод тооцогдохгүй — хамрагдах дүнгээс хэд дутуу.
+          Math.max(c.min_subtotal - base, 0)
         : 0,
     });
   }
@@ -89,5 +118,8 @@ export async function POST(req: Request) {
   // өгдөг байсан тул 10 купонтой хүний хамгийн их хэмнэдэг купон тасарч,
   // автомат сонголт ч түүнийг хэзээ ч олохгүй байв. Checkout-ын жагсаалт
   // dialog дотроо гүйдэг болсон; дээд хязгаар нь дээрх `.limit(50)`.
-  return NextResponse.json({ coupons: sortOffers(coupons) });
+  return NextResponse.json({
+    coupons: sortOffers(coupons),
+    excludedVariantIds: totals.variantIds,
+  });
 }

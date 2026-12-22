@@ -7,7 +7,14 @@ import { AlertCircle, Gift, Ticket } from "lucide-react";
 import { AccountPageHeader } from "./account-page-header";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared/loading-button";
-import { useCart, selectSubtotal } from "@/features/cart/store";
+import {
+  useCart,
+  selectSubtotal,
+  selectedCollections,
+  selectedExtras,
+  selectedItems,
+} from "@/features/cart/store";
+import { couponBase, couponCartPayload } from "@/features/checkout/use-coupon";
 import { formatPrice, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { daysLeft, describeRedemption, type CouponStatus } from "./coupons";
@@ -66,17 +73,34 @@ export function CouponDetail({ code }: { code: string }) {
     setApplying(true);
     setError(null);
     try {
+      const state = useCart.getState();
+      const cartLines = {
+        items: selectedItems(state),
+        collections: selectedCollections(state),
+        extras: selectedExtras(state),
+      };
       const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: coupon.code, subtotal }),
+        body: JSON.stringify({
+          code: coupon.code,
+          subtotal,
+          // Бүтэн сав купонд хамрагдахгүй (0238) — сервер сагсны мөрөөр бодно.
+          cart: couponCartPayload(cartLines),
+        }),
       });
       const data = await res.json();
       if (!data.valid) {
         setError(data.message ?? "Купон хүчингүй байна.");
         return;
       }
-      applyToCart({ code: data.code ?? coupon.code, discount: data.discount });
+      applyToCart({
+        code: data.code ?? coupon.code,
+        discount: data.discount,
+        pct: data.pct ?? null,
+        base: couponBase(subtotal, cartLines.extras, data.excludedVariantIds),
+        excluded: data.excludedVariantIds ?? [],
+      });
       clearBuyNow();
       setLeaving(true);
       router.push("/checkout");

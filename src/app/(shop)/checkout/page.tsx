@@ -519,9 +519,15 @@ export default function CheckoutPage() {
    */
   const requestIdRef = React.useRef<string | null>(null);
   const [showGiftWarning, setShowGiftWarning] = React.useState(false);
+  // Купон бодох мөрүүд (0238) — сервер дүнг эдгээрээр өөрөө бодно.
+  const couponCart = React.useMemo(
+    () => ({ items, collections, extras }),
+    [items, collections, extras],
+  );
   // Купоны бүх логик (санал болгох, дахин шалгах) нэг hook дотор.
   const {
     discount,
+    eligibleSubtotal: couponEligibleSubtotal,
     offers,
     autoApplied: couponAutoApplied,
     code,
@@ -532,7 +538,7 @@ export default function CheckoutPage() {
     message: couponMsg,
     pick: pickCoupon,
     clear: clearCoupon,
-  } = useCoupon(subtotal, { enabled: mounted && authed });
+  } = useCoupon(subtotal, { enabled: mounted && authed, cart: couponCart });
 
   // Гарсан хэрэглэгчийн сагсанд үлдсэн купон зочинд хамаарахгүй — сервер ч
   // татгалзана (0104), тиймээс харуулж хуурахгүй.
@@ -1661,7 +1667,10 @@ export default function CheckoutPage() {
                     code: coupon.code,
                     discount: totals.discount,
                     pct: coupon.pct ?? null,
-                    base: subtotal,
+                    // Бүтэн сав купонд хамрагдахгүй (0238) — суурь нь
+                    // хамрагдах дүн.
+                    base: couponEligibleSubtotal,
+                    excluded: coupon.excluded,
                   }
                 : null,
             );
