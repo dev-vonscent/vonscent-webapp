@@ -11,6 +11,8 @@ import { getOrderGiftCard } from "@/features/gift-cards/server";
 import type { PaymentEntry, PaymentLine, PaymentView } from "./types";
 import { loadBundleInfo } from "@/lib/orders/bundle-info";
 import { buildPaymentRecap, type PaymentItemRow } from "./recap";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { packshotUrl } from "@/lib/packshot";
 import type { PaymentMethod } from "@/db/types";
 
 /**
@@ -88,11 +90,14 @@ export async function paymentLines(
   // Зураг нь `products`-д байгаа — order_items дээр хуулагддаггүй. Бараа
   // хожим устсан бол мөр зурагггүй л харагдана (нэр, дүн нь захиалга дээрээ).
   const ids = [...new Set(rows.map((r) => r.product_id).filter(Boolean))];
-  const [products, bundles] = await Promise.all([
+  const [products, bundles, cutoutOn] = await Promise.all([
     ids.length ? getProductsByIds(ids as string[]) : Promise.resolve([]),
     loadBundleInfo(supabase, rows),
+    isFeatureEnabled("packshot_cutout"),
   ]);
-  const imageById = new Map(products.map((p) => [p.id, p.image?.url ?? null]));
+  const imageById = new Map(
+    products.map((p) => [p.id, packshotUrl(p.image, cutoutOn)]),
+  );
 
   return buildPaymentRecap(rows, bundles, imageById);
 }

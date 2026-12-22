@@ -1,6 +1,7 @@
 import type { CartCollection } from "@/features/cart/store";
 import type { CollectionCardData, CollectionPriceAtMl } from "./types";
 import { memberUnitPrice } from "./pricing";
+import { packshotUrl } from "@/lib/packshot";
 
 /**
  * Багцыг нэг хэмжээгээр сагсны мөр болгоно — багцын хуудас ба нүүрний
@@ -9,6 +10,8 @@ import { memberUnitPrice } from "./pricing";
 export function toCartCollection(
   collection: CollectionCardData,
   priceRow: CollectionPriceAtMl,
+  /** Туг `packshot_cutout` — гишүүдийн зураг cutout эсэх. */
+  cutoutOn: boolean,
 ): Omit<CartCollection, "key" | "qty"> {
   const { ml } = priceRow;
   return {
@@ -30,7 +33,7 @@ export function toCartCollection(
         slug: m.slug,
         name: m.name,
         brand: m.brand,
-        image: m.image?.url ?? null,
+        image: packshotUrl(m.image, cutoutOn),
         // Багц үндсэн үнээр бодогддог тул «хэмнэлт» (гишүүдийн нийлбэр −
         // багцын үнэ) ч үндсэн үнээс (plan §5.3, task 8.2).
         price: memberUnitPrice(v),

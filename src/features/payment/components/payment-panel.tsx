@@ -27,6 +27,7 @@ import {
 } from "@/lib/constants";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { thumbFitClass } from "@/lib/packshot";
 import { orderSummaryRows, type OrderSummaryRow } from "@/lib/orders/summary";
 import {
   earliestDeliveryDay,
@@ -639,7 +640,7 @@ function OrderRecap({ view }: { view: PaymentView }) {
                         alt={name}
                         fill
                         sizes="44px"
-                        className="object-cover"
+                        className={thumbFitClass(image)}
                       />
                     )}
                   </div>

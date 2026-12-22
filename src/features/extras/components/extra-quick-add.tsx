@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { thumbFitClass } from "@/lib/packshot";
 import type { ShopExtraCard, ShopExtraDetail } from "../types";
 import { eyebrowText, repeatsName } from "../lib/display";
 import { ExtraPurchase } from "./extra-purchase";
@@ -104,7 +105,7 @@ function QuickAddSummary({
             alt={extra.name}
             fill
             sizes="64px"
-            className="object-cover"
+            className={thumbFitClass(image)}
           />
         )}
       </div>

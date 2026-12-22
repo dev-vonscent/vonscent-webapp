@@ -8,6 +8,7 @@ import { CartCheckbox } from "@/features/cart/components/cart-checkbox";
 import { useCart, type CartExtra } from "@/features/cart/store";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { thumbFitClass } from "@/lib/packshot";
 import {
   extraIssueLabel,
   type ExtraLineStatus,
@@ -66,7 +67,7 @@ export function CartExtraLine({
             alt={line.name}
             fill
             sizes={size === "page" ? "96px" : "80px"}
-            className="object-cover"
+            className={thumbFitClass(line.image)}
           />
         ) : (
           <span className="flex size-full items-center justify-center">

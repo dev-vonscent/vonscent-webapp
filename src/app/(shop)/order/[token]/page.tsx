@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { thumbFitClass } from "@/lib/packshot";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Package } from "lucide-react";
@@ -15,10 +16,7 @@ import {
   PAYMENT_STATUS_LABEL,
   RESERVE_TIMEOUT_MINUTES,
 } from "@/lib/constants";
-import {
-  deliveryDayOf,
-  formatDeliveryDay,
-} from "@/lib/time";
+import { deliveryDayOf, formatDeliveryDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { orderSummaryRows, type OrderSummaryRow } from "@/lib/orders/summary";
 import { orderLineMeta } from "@/lib/order-lines";
@@ -154,7 +152,7 @@ export default async function OrderStatusPage({
                       alt={name}
                       fill
                       sizes="48px"
-                      className="object-cover"
+                      className={thumbFitClass(image)}
                     />
                   ) : (
                     <span className="flex h-full items-center justify-center">

@@ -13,10 +13,13 @@ import { useCart } from "@/features/cart/store";
 import { trackAddToCart } from "@/lib/analytics";
 import type { Collection } from "../types";
 import { EmptyState } from "@/components/shared/empty-state";
+import { useFeatureFlag } from "@/components/feature-flags";
+import { packshotUrl } from "@/lib/packshot";
 
 function Card({ collection }: { collection: Collection }) {
   const router = useRouter();
   const addCollection = useCart((s) => s.addCollection);
+  const cutoutOn = useFeatureFlag("packshot_cutout");
   const [ml, setMl] = React.useState<number>(
     collection.availableMls[0] ?? collection.prices[0]?.ml,
   );
@@ -44,7 +47,7 @@ function Card({ collection }: { collection: Collection }) {
         slug: m.slug,
         name: m.name,
         brand: m.brand,
-        image: m.image?.url ?? null,
+        image: packshotUrl(m.image, cutoutOn),
         price: m.variantByMl[ml].price,
       })),
       unitPrice: priceRow.price,
