@@ -27,7 +27,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { data: event, error } = await gate.supabase
     .from("sale_events")
     .select(
-      "name, starts_at, ends_at, is_active, sale_event_collection_discounts ( collection_id )",
+      "name, starts_at, ends_at, is_active, sale_event_collections ( collection_id )",
     )
     .eq("id", id.data)
     .maybeSingle();
@@ -42,9 +42,8 @@ export async function GET(_req: Request, { params }: Ctx) {
 
   try {
     const collections =
-      (event.sale_event_collection_discounts as
-        | { collection_id: string }[]
-        | null) ?? [];
+      (event.sale_event_collections as { collection_id: string }[] | null) ??
+      [];
     const results = await computeSaleEventResults(gate.supabase, {
       name: event.name as string,
       startsAt: event.starts_at as string,
