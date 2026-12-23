@@ -3,6 +3,7 @@ import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TIER_COLOR, type TierProgress } from "@/features/tiers/lib";
 import type { MonthSpend } from "@/features/admin/lib/customer-summary";
+import { SpendRhythmChart } from "./spend-rhythm-chart";
 
 /**
  * Түвшний шат: Standard → Ruby таван алхам, бодит зарцуулалтаар дүүрнэ.
@@ -70,10 +71,9 @@ export function TierLadder({ progress }: { progress: TierProgress }) {
 
 /**
  * Сүүлийн 12 сарын худалдан авалтын хэмнэл — тогтмол үйлчлүүлэгч үү, нэг
- * удаа уу гэдгийг тоо уншилгүй харна. Багана бүр бодит дүн (title-д).
+ * удаа уу гэдгийг тоо уншилгүй харна. График нь recharts (`SpendRhythmChart`).
  */
 export function SpendRhythm({ months }: { months: MonthSpend[] }) {
-  const max = Math.max(...months.map((m) => m.total), 1);
   const active = months.filter((m) => m.orders > 0).length;
   return (
     <figure className="min-w-0">
@@ -81,50 +81,7 @@ export function SpendRhythm({ months }: { months: MonthSpend[] }) {
         <span>Сүүлийн 12 сар</span>
         <span className="tabular-nums">{active} сард худалдан авсан</span>
       </figcaption>
-      <div
-        role="img"
-        aria-label={
-          months
-            .filter((m) => m.orders > 0)
-            .map((m) => `${m.key}: ${formatPrice(m.total)}`)
-            .join(", ") || "Сүүлийн 12 сард худалдан авалт алга"
-        }
-        className="grid h-20 grid-cols-12 items-end gap-1.5"
-      >
-        {months.map((m, i) => (
-          <span
-            key={m.key}
-            title={`${m.key.replace("-", ".")} · ${m.orders ? `${m.orders} захиалга · ${formatPrice(m.total)}` : "захиалгагүй"}`}
-            className={cn(
-              "block rounded-sm",
-              m.total > 0
-                ? i === months.length - 1
-                  ? "bg-foreground"
-                  : "bg-foreground/55"
-                : "bg-hairline-strong",
-            )}
-            style={{
-              height:
-                m.total > 0 ? `${Math.max((m.total / max) * 100, 8)}%` : "2px",
-            }}
-          />
-        ))}
-      </div>
-      <div
-        aria-hidden
-        className="text-muted-foreground mt-1.5 grid grid-cols-12 gap-1.5 text-center text-[10px] tabular-nums"
-      >
-        {months.map((m, i) => (
-          <span
-            key={m.key}
-            className={cn(
-              i === months.length - 1 && "text-foreground font-medium",
-            )}
-          >
-            {m.month}
-          </span>
-        ))}
-      </div>
+      <SpendRhythmChart months={months} />
     </figure>
   );
 }
