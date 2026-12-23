@@ -59,6 +59,12 @@ export interface AdminGiftCardListItem {
   fromName: string;
   buyerName: string | null;
   buyerPhone: string | null;
+  /** Худалдан авагчийн бүртгэл (устгагдсан бол null). */
+  buyerId: string | null;
+  /** Оноо болгосон бүртгэл (нэвтэрч ашигладаг тул бүртгэлтэй). */
+  redeemedById: string | null;
+  redeemedByName: string | null;
+  redeemedByPhone: string | null;
   orderNo: string;
   sendAt: string | null;
   sentAt: string | null;
@@ -79,11 +85,12 @@ export const ADMIN_GIFT_STATUSES = [
 type Joined = GiftCardRow & {
   orders: { order_no: string } | null;
   buyer: { full_name: string | null; phone: string | null } | null;
+  redeemer: { full_name: string | null; phone: string | null } | null;
   gift_card_designs: { title: string } | null;
 };
 
 const LIST_SELECT =
-  "*, orders(order_no), buyer:profiles!gift_cards_buyer_id_fkey(full_name, phone), gift_card_designs(title)";
+  "*, orders(order_no), buyer:profiles!gift_cards_buyer_id_fkey(full_name, phone), redeemer:profiles!gift_cards_redeemed_by_fkey(full_name, phone), gift_card_designs(title)";
 
 function toListItem(r: Joined): AdminGiftCardListItem {
   return {
@@ -97,6 +104,10 @@ function toListItem(r: Joined): AdminGiftCardListItem {
     fromName: r.from_name,
     buyerName: r.buyer?.full_name ?? null,
     buyerPhone: r.buyer?.phone ?? null,
+    buyerId: r.buyer_id,
+    redeemedById: r.redeemed_by,
+    redeemedByName: r.redeemer?.full_name ?? null,
+    redeemedByPhone: r.redeemer?.phone ?? null,
     orderNo: r.orders?.order_no ?? "",
     sendAt: r.send_at,
     sentAt: r.sent_at,
@@ -157,8 +168,6 @@ export interface AdminGiftCardDetail extends AdminGiftCardListItem {
   token: string;
   orderId: string;
   message: string | null;
-  redeemedByName: string | null;
-  redeemedByPhone: string | null;
   points: number | null;
   sendCount: number;
   events: {
@@ -177,16 +186,10 @@ export async function getAdminGiftCard(
   if (!supabase) return null;
   const { data } = await supabase
     .from("gift_cards")
-    .select(
-      `${LIST_SELECT}, redeemer:profiles!gift_cards_redeemed_by_fkey(full_name, phone)`,
-    )
+    .select(LIST_SELECT)
     .eq("id", id)
     .maybeSingle();
-  const row = data as
-    | (Joined & {
-        redeemer: { full_name: string | null; phone: string | null } | null;
-      })
-    | null;
+  const row = data as Joined | null;
   if (!row) return null;
   const { data: ev } = await supabase
     .from("gift_card_events")
@@ -216,8 +219,6 @@ export async function getAdminGiftCard(
     token: row.token,
     orderId: row.order_id,
     message: row.message,
-    redeemedByName: row.redeemer?.full_name ?? null,
-    redeemedByPhone: row.redeemer?.phone ?? null,
     points: row.points,
     sendCount: row.send_count,
     events,

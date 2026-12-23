@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,6 +19,7 @@ import { LoadingButton } from "@/components/shared/loading-button";
 import { Stars } from "@/components/shared/stars";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { mutate, mutateJson } from "@/features/admin/lib/mutate";
+import { CustomerLink, InfoChip } from "@/features/admin/components/info-chip";
 import { formatDateTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import {
@@ -131,11 +132,19 @@ function ReviewCard({ review }: { review: AdminReview }) {
             ) : (
               <p className="font-medium">{review.targetName}</p>
             )}
-            <p className="text-muted-foreground text-xs">
-              {review.authorName ?? "Нэргүй"}
-              {review.authorPhone && ` · ${review.authorPhone}`} ·{" "}
-              {formatDateTime(review.createdAt)}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+              <CustomerLink userId={review.authorId} className="text-sm">
+                {review.authorName ?? "Нэргүй"}
+              </CustomerLink>
+              {review.authorPhone && (
+                <span className="text-muted-foreground tabular-nums">
+                  {review.authorPhone}
+                </span>
+              )}
+              <InfoChip icon={CalendarDays}>
+                {formatDateTime(review.createdAt)}
+              </InfoChip>
+            </div>
           </div>
           <Badge variant={badge.variant}>{badge.label}</Badge>
         </div>
