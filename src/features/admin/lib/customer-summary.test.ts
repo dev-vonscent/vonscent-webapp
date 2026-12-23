@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { groupLedger, summarizeCustomer } from "./customer-summary";
+import {
+  groupLedger,
+  ledgerKindOf,
+  monthlySpend,
+  orderItemParts,
+  summarizeCustomer,
+  tasteProfile,
+} from "./customer-summary";
 
 const NOW = new Date("2026-12-23T00:00:00Z");
 
@@ -102,5 +109,131 @@ describe("groupLedger", () => {
       row("1", "spin", 500),
     ]);
     expect(out.map((e) => e.kind)).toEqual(["row", "row"]);
+  });
+});
+
+describe("orderItemParts", () => {
+  const item = (over: Partial<import("./customer-summary").SummaryItem>) => ({
+    order_id: "o1",
+    line_kind: "perfume" as const,
+    product_id: "p1",
+    product_name: "Sauvage",
+    brand: "Dior",
+    ml: 5,
+    qty: 1,
+    collection_id: null,
+    collection_name: null,
+    is_gift: false,
+    is_sample: false,
+    ...over,
+  });
+
+  it("formats singles, collapses bundle members and skips gifts", () => {
+    expect(
+      orderItemParts([
+        item({ qty: 2 }),
+        item({
+          collection_id: "c1",
+          collection_name: "Winter",
+          ml: 10,
+          product_name: "A",
+        }),
+        item({
+          collection_id: "c1",
+          collection_name: "Winter",
+          ml: 10,
+          product_name: "B",
+        }),
+        item({ is_gift: true, product_name: "Gift" }),
+        item({ line_kind: "gift_card", ml: null }),
+      ]),
+    ).toEqual(["Sauvage 5ml ×2", "Бэлгийн карт", "Багц: Winter 10ml"]);
+  });
+
+  it("builds a taste profile from paid orders only", () => {
+    const t = tasteProfile(
+      [
+        item({ qty: 2 }),
+        item({
+          product_id: "p2",
+          product_name: "Aventus",
+          brand: "Creed",
+          ml: 10,
+        }),
+        item({ order_id: "o2", product_id: "p3", brand: "Tom Ford" }),
+        item({ collection_id: "c1", product_id: "p1", ml: 10 }),
+        item({ is_sample: true, brand: "Sample" }),
+      ],
+      new Set(["o1"]),
+    );
+    expect(t.decants).toBe(4);
+    expect(t.bundles).toBe(1);
+    expect(t.brands[0]).toEqual({ name: "Dior", count: 3 });
+    expect(t.brands.find((b) => b.name === "Tom Ford")).toBeUndefined();
+    expect(t.sizes).toEqual([
+      { ml: 5, count: 2 },
+      { ml: 10, count: 2 },
+    ]);
+    expect(t.products).toEqual([{ name: "Sauvage", brand: "Dior", count: 3 }]);
+  });
+});
+
+describe("ledgerKindOf", () => {
+  it("buckets reasons", () => {
+    expect(ledgerKindOf("earn")).toBe("order");
+    expect(ledgerKindOf("spin_cost")).toBe("spin");
+    expect(ledgerKindOf("admin_adjust")).toBe("admin");
+    expect(ledgerKindOf("review")).toBe("other");
+  });
+});
+
+describe("monthlySpend", () => {
+  const now = new Date("2026-12-23T04:00:00Z");
+  it("12 сар, УБ цагаар бүлэглэж зөвхөн төлсөн захиалгыг тоолно", () => {
+    const rows = monthlySpend(
+      [
+        // УБ-д 12-р сарын 1 (UTC-д 11-р сар)
+        {
+          created_at: "2026-11-30T17:00:00Z",
+          payment_status: "paid",
+          status: "delivered",
+          total: 100,
+        },
+        {
+          created_at: "2026-11-10T00:00:00Z",
+          payment_status: "paid",
+          status: "delivered",
+          total: 50,
+        },
+        {
+          created_at: "2026-11-11T00:00:00Z",
+          payment_status: "paid",
+          status: "cancelled",
+          total: 999,
+        },
+        {
+          created_at: "2026-11-12T00:00:00Z",
+          payment_status: "unpaid",
+          status: "pending",
+          total: 999,
+        },
+        {
+          created_at: "2025-01-01T00:00:00Z",
+          payment_status: "paid",
+          status: "delivered",
+          total: 999,
+        },
+      ],
+      now,
+    );
+    expect(rows).toHaveLength(12);
+    expect(rows[0].key).toBe("2026-01");
+    expect(rows[11]).toMatchObject({
+      key: "2026-12",
+      month: 12,
+      total: 100,
+      orders: 1,
+    });
+    expect(rows[10]).toMatchObject({ key: "2026-11", total: 50, orders: 1 });
   });
 });

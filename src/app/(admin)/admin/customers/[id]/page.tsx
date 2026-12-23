@@ -1,61 +1,119 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Phone } from "lucide-react";
 import { BackLink } from "@/features/admin/components/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { getCustomerDetail } from "@/features/admin/api";
 import {
-  getCustomerDetail,
-  type CustomerLedgerRow,
-} from "@/features/admin/api";
+  getCustomerActivity,
+  type ActivitySection,
+} from "@/features/admin/customer-activity";
+import { LoadError } from "@/features/admin/components/customer/shared";
 import { getStaffUser } from "@/lib/auth/guard";
 import {
   formatDate,
-  formatDateTime,
   formatNumber,
   formatPhone,
   formatPrice,
 } from "@/lib/format";
 import {
   CUSTOMER_LEDGER_LIMIT,
-  LOYALTY_REASON_LABEL,
-  ORDER_STATUS_LABEL,
-  ORDER_STATUS_STYLE,
-  PAYMENT_STATUS_LABEL,
+  CUSTOMER_LEDGER_LIMIT_ALL,
   ROLE_LABEL,
 } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { CustomerControl } from "@/features/admin/components/customer-control";
 import { CopyValue } from "@/features/admin/components/copy-value";
 import {
+  Figure,
+  OrdersFigure,
+  SpendRhythm,
+  TierLadder,
+} from "@/features/admin/components/customer/customer-hero";
+import {
   CUSTOMER_SEGMENT_LABEL,
-  groupLedger,
+  LEDGER_KINDS,
+  monthlySpend,
+  orderItemParts,
   summarizeCustomer,
+  tasteProfile,
+  type LedgerKind,
+  type SummaryItem,
 } from "@/features/admin/lib/customer-summary";
+import { CustomerOrdersPanel } from "@/features/admin/components/customer/orders-panel";
+import { CustomerLedgerPanel } from "@/features/admin/components/customer/ledger-panel";
+import {
+  CustomerCouponsPanel,
+  CustomerGiftCardsPanel,
+  CustomerReviewsPanel,
+  CustomerSpinsPanel,
+  CustomerWishesPanel,
+  isPendingPhysical,
+} from "@/features/admin/components/customer/activity-panels";
+import {
+  AddressesCard,
+  TasteCard,
+} from "@/features/admin/components/customer/side-cards";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { tierProgress } from "@/features/tiers/lib";
 import { TierAvatar } from "@/features/tiers/components/tier-avatar";
 import { TierBadge } from "@/features/tiers/components/tier-frame";
 
-/** «2026.12.02 · 02:02» — секундгүй (захиалгын хуудастай ижил). */
-function shortDateTime(value: string): string {
-  const [date, time = ""] = formatDateTime(value).split(" ");
-  return `${date} · ${time.slice(0, 5)}`;
-}
+const TABS = [
+  "orders",
+  "points",
+  "spins",
+  "coupons",
+  "cards",
+  "reviews",
+  "wishes",
+] as const;
+type Tab = (typeof TABS)[number];
 
-function signed(n: number): string {
-  return `${n > 0 ? "+" : ""}${formatNumber(n)}`;
-}
+const TAB_LABEL: Record<Tab, string> = {
+  orders: "Захиалга",
+  points: "V point",
+  spins: "Хүрд",
+  coupons: "Купон",
+  cards: "Бэлгийн карт",
+  reviews: "Сэтгэгдэл",
+  wishes: "Хүсэл",
+};
 
 export default async function AdminCustomerDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    /** V point түүхийн шүүлтүүр (`LEDGER_KINDS`). */
+    kind?: string;
+    /** `all` = V point түүхийг бүтнээр. */
+    ledger?: string;
+    /** Захиалгын хүснэгтийн хуудас. */
+    page?: string;
+  }>;
 }) {
   const { id } = await params;
+  const sp = await searchParams;
+  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "")
+    ? (sp.tab as Tab)
+    : "orders";
+  const kind: LedgerKind = (LEDGER_KINDS as readonly string[]).includes(
+    sp.kind ?? "",
+  )
+    ? (sp.kind as LedgerKind)
+    : "all";
+  const ledgerAll = sp.ledger === "all";
+  const ledgerLimit = ledgerAll
+    ? CUSTOMER_LEDGER_LIMIT_ALL
+    : CUSTOMER_LEDGER_LIMIT;
+
   const [detail, staff, tiersOn, smsOn, financeOn] = await Promise.all([
-    getCustomerDetail(id),
+    getCustomerDetail(id, ledgerLimit),
     getStaffUser(),
     isFeatureEnabled("user_tiers"),
     isFeatureEnabled("sms_marketing"),
@@ -63,10 +121,14 @@ export default async function AdminCustomerDetail({
   ]);
   if (!detail) notFound();
   const { profile, orders, ledger, ledgerHasMore, ledgerFailed } = detail;
+  const activity = await getCustomerActivity(id);
+  const failed = new Set(activity.failed);
+  const capped = new Set(activity.capped);
 
   // Админы хуудас динамик (cookie) — ISR биш тул `now` render-ийг тогтворгүй
-  // болгохгүй. Зөвхөн сегментийн «идэвхгүй» хилд хэрэглэнэ.
-  const summary = summarizeCustomer(orders, new Date());
+  // болгохгүй. Сегмент, купон/шагналын хугацааны хилд хэрэглэнэ.
+  const now = new Date();
+  const summary = summarizeCustomer(orders, now);
   // Түвшин (feature flag `user_tiers`) — «Миний захиалга»-тай ижил дүрмээр.
   const progress = tiersOn ? tierProgress(summary.spend) : null;
   const tier = progress?.tier ?? null;
@@ -81,7 +143,65 @@ export default async function AdminCustomerDetail({
   const refundOrder = orders.find(
     (o) => o.status === "cancelled" && o.payment_status === "paid",
   );
-  const ledgerEntries = groupLedger(ledger);
+  const pendingPrizes = activity.spins.filter((s) =>
+    isPendingPhysical(s, now),
+  ).length;
+
+  const itemsByOrder = new Map<string, SummaryItem[]>();
+  for (const i of activity.items) {
+    const list = itemsByOrder.get(i.order_id) ?? [];
+    list.push(i);
+    itemsByOrder.set(i.order_id, list);
+  }
+  const parts = new Map(
+    [...itemsByOrder].map(([orderId, items]) => [
+      orderId,
+      orderItemParts(items),
+    ]),
+  );
+  const paidIds = new Set(
+    orders
+      .filter((o) => o.payment_status === "paid" && o.status !== "cancelled")
+      .map((o) => o.id),
+  );
+  const taste = tasteProfile(activity.items, paidIds);
+
+  const base = `/admin/customers/${id}`;
+  const actions = [
+    pendingPrizes > 0 && {
+      label: `Хүргэгдээгүй шагнал ${pendingPrizes}`,
+      href: `${base}?tab=spins`,
+    },
+    summary.unpaid > 0 && {
+      label: `Төлөөгүй захиалга ${summary.unpaid}`,
+      href: base,
+    },
+    financeOn &&
+      summary.returnRequested > 0 && {
+        label: `Буцаалтын хүсэлт ${summary.returnRequested}`,
+        href: base,
+      },
+  ].filter((a): a is { label: string; href: string } => !!a);
+  const tabHref = (t: Tab) => (t === "orders" ? base : `${base}?tab=${t}`);
+  // Хязгаарт хүрсэн хэсэг «200+», уншиж чадаагүй хэсэг тоогүй.
+  const count = (n: number, section?: ActivitySection) =>
+    section && failed.has(section)
+      ? undefined
+      : n
+        ? `${formatNumber(n)}${section && capped.has(section) ? "+" : ""}`
+        : undefined;
+  const counts: Record<Tab, string | undefined> = {
+    orders: count(orders.length),
+    points: undefined,
+    spins: count(activity.spins.length, "spins"),
+    coupons: count(
+      activity.coupons.length + activity.redemptions.length,
+      "coupons",
+    ),
+    cards: count(activity.giftCards.length, "cards"),
+    reviews: count(activity.reviews.length, "reviews"),
+    wishes: count(activity.wishes.length, "wishes"),
+  };
 
   return (
     <div className="space-y-6">
@@ -92,54 +212,89 @@ export default async function AdminCustomerDetail({
         <ArrowLeft className="size-4" /> Хэрэглэгчид
       </BackLink>
 
-      {/* Толгой: хэн бэ (нэр, түвшин, эрх, сегмент) + асуудлын дохио нэг дор —
-          оператор утсаар ярьж байхдаа «энэ хүнд ямар нэг асуудал бий юу»
-          гэдгийг доош гүйлгэлгүй харна. */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-4">
-          <TierAvatar
-            tier={tier?.key}
-            src={profile.avatar_url}
-            name={name}
-            size={72}
-          />
-          <div className="min-w-0 space-y-1.5">
-            <h1
-              className="truncate font-serif text-2xl font-semibold"
-              title={name}
-            >
-              {name}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              {tier && <TierBadge tier={tier.key} />}
-              {tier && (
-                <span className="text-muted-foreground text-xs">
-                  {tier.rate}% V point
-                </span>
-              )}
-              {isStaffProfile && (
-                <Badge variant="gold">{ROLE_LABEL[profile.role]}</Badge>
-              )}
-              <Badge variant="secondary">
-                {CUSTOMER_SEGMENT_LABEL[summary.segment]}
-              </Badge>
-              {profile.is_blocked && <Badge variant="sale">Хориглосон</Badge>}
-              {summary.unpaid > 0 && (
-                <Badge variant="hot">Төлөөгүй захиалга {summary.unpaid}</Badge>
-              )}
-              {financeOn && summary.returnRequested > 0 && (
-                <Badge variant="sale">
-                  Буцаалтын хүсэлт {summary.returnRequested}
+      {/* Хавтас: хэн бэ → хэр үнэ цэнтэй вэ → хэр тогтмол вэ. Оператор утсаар
+          ярьж байхдаа асуудлын дохио, түвшин, гол тоог доош гүйлгэлгүй харна. */}
+      <section
+        aria-labelledby="customer-name"
+        className="bg-card overflow-hidden rounded-2xl"
+      >
+        <div className="flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+          <div className="flex min-w-0 items-center gap-5">
+            <TierAvatar
+              tier={tier?.key}
+              src={profile.avatar_url}
+              name={name}
+              size={88}
+              priority
+            />
+            <div className="min-w-0 space-y-2.5">
+              <h1
+                id="customer-name"
+                className="truncate text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+                title={name}
+              >
+                {name}
+              </h1>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {tier && <TierBadge tier={tier.key} />}
+                {isStaffProfile && (
+                  <Badge variant="gold">{ROLE_LABEL[profile.role]}</Badge>
+                )}
+                <Badge variant="secondary">
+                  {CUSTOMER_SEGMENT_LABEL[summary.segment]}
                 </Badge>
-              )}
+                {profile.is_blocked && <Badge variant="sale">Хориглосон</Badge>}
+              </div>
             </div>
           </div>
+
+          {progress && (
+            <div className="w-full space-y-3 lg:max-w-sm">
+              <p className="flex items-baseline justify-between gap-3 text-sm">
+                <span>
+                  <span className="font-semibold">{progress.tier.label}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {progress.tier.rate}% V point
+                  </span>
+                </span>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {progress.next
+                    ? `${progress.next.label} хүртэл ${formatPrice(progress.remaining)}`
+                    : "Дээд түвшин"}
+                </span>
+              </p>
+              <TierLadder progress={progress} />
+            </div>
+          )}
         </div>
+
+        {/* Арга хэмжээ шаардсан дохио — мэдээллийн chip-ээс (эрх, сегмент)
+            тусдаа мөрөнд, дарахад холбогдох таб руу. */}
+        {actions.length > 0 && (
+          <ul
+            aria-label="Анхаарах зүйл"
+            className="flex flex-wrap gap-2 px-5 pb-5 sm:px-7"
+          >
+            {actions.map((a) => (
+              <li key={a.label}>
+                <Link
+                  href={a.href}
+                  scroll={false}
+                  className="bg-warning-surface text-warning hover:bg-warning/20 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium"
+                >
+                  <CircleAlert className="size-4" aria-hidden />
+                  {a.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {summary.awaitingRefund > 0 && refundOrder && (
           <div
             role="status"
-            className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-3 text-sm"
+            className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm sm:px-7"
           >
             <p className="font-medium">
               Мөнгө буцаах шаардлагатай: {summary.awaitingRefund} захиалга
@@ -152,219 +307,163 @@ export default async function AdminCustomerDetail({
             </Link>
           </div>
         )}
-      </div>
 
-      {/* Утсан дээр дараалал: тоо → холбоо барих → удирдах → захиалга → V point.
+        <div className="hairline-t grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12">
+          <dl className="grid grid-cols-2 content-start gap-6 sm:grid-cols-4">
+            <Figure
+              lead
+              label="Нийт зарцуулсан"
+              value={formatPrice(summary.spend)}
+            />
+            <OrdersFigure
+              paid={summary.paid}
+              unpaid={summary.unpaid}
+              cancelled={summary.cancelled}
+              total={summary.total}
+            />
+            <Figure
+              label="V point"
+              value={formatNumber(profile.loyalty_points)}
+              hint={
+                profile.pending_points > 0
+                  ? `+${formatNumber(profile.pending_points)} түгжээтэй`
+                  : undefined
+              }
+            />
+          </dl>
+          <SpendRhythm months={monthlySpend(orders, now)} />
+        </div>
+      </section>
+
+      {/* Утсан дээр дараалал: холбоо барих → таб → удирдах → амт → хаяг
+          (утсаар ярьж буй оператор засварын хяналтыг гүйлгэлгүй захиалгаа харна).
           Хоёр баганыг `max-lg:contents` болгож картыг `order`-оор зөөнө
-          (захиалгын хуудастай ижил). Өмнө нь «Удирдах» 30 мөр гүйлгээний
-          доор, хуудасны хамгийн төгсгөлд байв. */}
+          (захиалгын хуудастай ижил). */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="max-lg:contents lg:min-w-0 lg:space-y-6">
-          <Card className="max-lg:order-1">
-            <CardContent className="p-5">
-              <dl className="grid grid-cols-3 gap-4 text-center">
-                <Stat
-                  label="Төлсөн захиалга"
-                  value={formatNumber(summary.paid)}
-                  hint={
-                    summary.total > summary.paid
-                      ? `нийт ${summary.total}`
-                      : undefined
-                  }
-                />
-                <Stat
-                  label="Нийт зарцуулсан"
-                  value={formatPrice(summary.spend)}
-                  hint={
-                    progress?.next
-                      ? `${progress.next.label} хүртэл ${formatPrice(progress.remaining)}`
-                      : undefined
-                  }
-                />
-                <Stat
-                  label="V point"
-                  value={formatNumber(profile.loyalty_points)}
-                  hint={
-                    profile.pending_points > 0
-                      ? `+${formatNumber(profile.pending_points)} түгжээтэй`
-                      : undefined
-                  }
-                />
-              </dl>
-            </CardContent>
-          </Card>
-
-          <Card className="max-lg:order-4">
-            <CardContent className="p-5">
-              <h2 className="mb-3 font-medium">Захиалгын түүх</h2>
-              {orders.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Захиалга алга.</p>
-              ) : (
-                // Утсан дээр «Огноо» багана дугаарын доор орж, дүн
-                // тасрахгүй — өмнө нь хүснэгт хажуу тийш гүйж «99,53…» гэж
-                // дүн хагас харагддаг байв.
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <caption className="sr-only">
-                      Энэ хэрэглэгчийн захиалгын түүх
-                    </caption>
-                    <thead className="text-muted-foreground text-left text-xs">
-                      <tr>
-                        <th scope="col" className="px-2 py-1 font-medium">
-                          Дугаар
-                        </th>
-                        <th
-                          scope="col"
-                          className="hidden px-2 py-1 font-medium sm:table-cell"
-                        >
-                          Огноо
-                        </th>
-                        <th scope="col" className="px-2 py-1 font-medium">
-                          Төлөв
-                        </th>
-                        <th
-                          scope="col"
-                          className="px-2 py-1 text-right font-medium"
-                        >
-                          Дүн
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.map((o) => (
-                        <tr key={o.id} className="even:bg-muted/40">
-                          <th
-                            scope="row"
-                            className="p-2 text-left align-top font-normal"
-                          >
-                            <Link
-                              href={`/admin/orders/${o.id}`}
-                              className="hover:text-gold-strong font-mono whitespace-nowrap"
-                            >
-                              {o.order_no}
-                            </Link>
-                            <span className="text-muted-foreground block text-xs whitespace-nowrap tabular-nums sm:hidden">
-                              {shortDateTime(o.created_at)}
-                            </span>
-                          </th>
-                          <td className="text-muted-foreground hidden p-2 align-top whitespace-nowrap tabular-nums sm:table-cell">
-                            {shortDateTime(o.created_at)}
-                          </td>
-                          <td className="p-2 align-top">
-                            <div className="flex flex-wrap gap-1">
-                              <Badge className={ORDER_STATUS_STYLE[o.status]}>
-                                {ORDER_STATUS_LABEL[o.status]}
-                              </Badge>
-                              {o.payment_status !== "paid" &&
-                                !(
-                                  o.status === "cancelled" &&
-                                  o.payment_status === "unpaid"
-                                ) && (
-                                  <Badge variant="secondary">
-                                    {PAYMENT_STATUS_LABEL[o.payment_status]}
-                                  </Badge>
-                                )}
-                              {o.status === "cancelled" &&
-                                o.payment_status === "paid" && (
-                                  <Badge variant="sale">Буцаах</Badge>
-                                )}
-                              {o.order_type === "gift_card" && (
-                                <Badge variant="outline">Бэлгийн карт</Badge>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-2 text-right align-top font-medium whitespace-nowrap tabular-nums">
-                            {formatPrice(o.total)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="max-lg:order-5">
-            <CardContent className="p-5">
-              <h2 className="mb-3 font-medium">V point гүйлгээ</h2>
-              {ledgerFailed ? (
-                <p role="alert" className="text-destructive text-sm">
-                  Гүйлгээний түүхийг ачаалж чадсангүй. Хуудсыг дахин ачаална уу.
-                </p>
-              ) : ledger.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Гүйлгээ алга.</p>
-              ) : (
-                <>
-                  <ul className="[&>li:nth-child(even)]:bg-secondary/60 text-sm [&>li]:rounded-md [&>li]:px-2">
-                    {ledgerEntries.map((e) =>
-                      e.kind === "row" ? (
-                        <LedgerItem key={e.row.id} row={e.row} />
-                      ) : (
-                        <li key={e.key} className="py-2">
-                          <details className="group">
-                            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                              <span className="min-w-0">
-                                <span className="block">
-                                  Хүрд эргүүлсэн ×{e.spins}
-                                  <span className="text-muted-foreground group-open:hidden">
-                                    {" "}
-                                    · дэлгэх
-                                  </span>
-                                </span>
-                                <span className="text-muted-foreground block text-xs tabular-nums">
-                                  {formatNumber(e.cost)}
-                                  {e.wins > 0 &&
-                                    ` · ${e.wins} хожил ${signed(e.won)}`}
-                                  {" · "}
-                                  {shortDateTime(e.from)}
-                                  {shortDateTime(e.from).slice(0, 10) ===
-                                  shortDateTime(e.to).slice(0, 10)
-                                    ? `–${shortDateTime(e.to).slice(-5)}`
-                                    : ` – ${shortDateTime(e.to)}`}
-                                </span>
-                              </span>
-                              <Delta value={e.net} />
-                            </summary>
-                            <ul className="border-border mt-2 space-y-1 border-l pl-3 text-xs">
-                              {e.rows.map((r) => (
-                                <li
-                                  key={r.id}
-                                  className="text-muted-foreground flex justify-between gap-3"
-                                >
-                                  <span className="tabular-nums">
-                                    {LOYALTY_REASON_LABEL[r.reason] ?? r.reason}
-                                    {" · "}
-                                    {shortDateTime(r.created_at)}
-                                  </span>
-                                  <Delta value={r.delta} />
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        </li>
-                      ),
+        <div className="max-lg:contents lg:min-w-0">
+          <section
+            aria-label="Хэрэглэгчийн үйл ажиллагаа"
+            className="bg-card overflow-hidden rounded-2xl max-lg:order-2"
+          >
+            {/* URL-ээр солигдоно — табын холбоосыг хуваалцаж, буцахад
+                хадгалагдана. Сонгогдсон таб серверээр render хийгддэг тул
+                transition-гүй. */}
+            <nav
+              aria-label="Хэрэглэгчийн мэдээллийн хэсэг"
+              className="hairline-b flex overflow-x-auto px-2 sm:px-4"
+            >
+              {TABS.map((t) => {
+                const active = t === tab;
+                return (
+                  <Link
+                    key={t}
+                    href={tabHref(t)}
+                    scroll={false}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex shrink-0 items-center gap-1.5 rounded-md px-3 py-3.5 text-sm whitespace-nowrap focus-visible:-outline-offset-2",
+                      active
+                        ? "text-foreground after:bg-foreground font-medium after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
-                  </ul>
-                  {ledgerHasMore && (
-                    <p className="text-muted-foreground mt-3 text-xs">
-                      Сүүлийн {CUSTOMER_LEDGER_LIMIT} гүйлгээ харагдаж байна.
-                    </p>
-                  )}
-                </>
+                  >
+                    {TAB_LABEL[t]}
+                    {counts[t] ? (
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          active ? "text-muted-foreground" : "opacity-70",
+                        )}
+                      >
+                        {counts[t]}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="p-5 sm:p-6">
+              <h2 className="sr-only">{TAB_LABEL[tab]}</h2>
+              {tab === "orders" && (
+                <CustomerOrdersPanel
+                  orders={orders}
+                  parts={parts}
+                  page={Number(sp.page) || 1}
+                  pageHref={(n) => (n <= 1 ? base : `${base}?page=${n}`)}
+                  allOrdersHref={
+                    profile.phone && orders.length > 0
+                      ? `/admin/orders?q=${encodeURIComponent(profile.phone)}`
+                      : null
+                  }
+                  saved={activity.savedCheckouts}
+                  itemsFailed={failed.has("items")}
+                />
               )}
-            </CardContent>
-          </Card>
+              {tab === "points" && (
+                <CustomerLedgerPanel
+                  ledger={ledger}
+                  failed={ledgerFailed}
+                  hasMore={ledgerHasMore}
+                  kind={kind}
+                  limit={ledgerLimit}
+                  kindHref={(k) =>
+                    `${base}?tab=points${k === "all" ? "" : `&kind=${k}`}${ledgerAll ? "&ledger=all" : ""}`
+                  }
+                  moreHref={
+                    ledgerAll
+                      ? null
+                      : `${base}?tab=points${kind === "all" ? "" : `&kind=${kind}`}&ledger=all`
+                  }
+                />
+              )}
+              {tab === "spins" &&
+                (failed.has("spins") ? (
+                  <LoadError what="Хүрдний түүхийг" />
+                ) : (
+                  <CustomerSpinsPanel spins={activity.spins} now={now} />
+                ))}
+              {tab === "coupons" &&
+                (failed.has("coupons") ? (
+                  <LoadError what="Купоныг" />
+                ) : (
+                  <CustomerCouponsPanel
+                    coupons={activity.coupons}
+                    redemptions={activity.redemptions}
+                    now={now}
+                  />
+                ))}
+              {tab === "cards" &&
+                (failed.has("cards") ? (
+                  <LoadError what="Бэлгийн картыг" />
+                ) : (
+                  <CustomerGiftCardsPanel cards={activity.giftCards} />
+                ))}
+              {tab === "reviews" &&
+                (failed.has("reviews") ? (
+                  <LoadError what="Сэтгэгдлийг" />
+                ) : (
+                  <CustomerReviewsPanel reviews={activity.reviews} />
+                ))}
+              {tab === "wishes" &&
+                (failed.has("wishes") ? (
+                  <LoadError what="Хүслийн жагсаалтыг" />
+                ) : (
+                  <CustomerWishesPanel wishes={activity.wishes} />
+                ))}
+            </div>
+          </section>
         </div>
 
         <div className="max-lg:contents lg:space-y-6">
-          <Card className="max-lg:order-2">
+          <Card className="max-lg:order-1">
             <CardContent className="p-5 text-sm">
               <h2 className="mb-2 font-medium">Холбоо барих</h2>
-              <dl className="divide-border divide-y">
+              <dl className="hairline-divide">
                 <InfoRow label="Утас">
                   {profile.phone ? (
-                    <span className="flex items-center gap-3">
+                    // gap-4: хуулах товчны 44px талбар дугаарыг бүрхэхгүй.
+                    <span className="flex items-center gap-4">
                       <a
                         href={`tel:${profile.phone}`}
                         className="hover:text-gold-strong inline-flex items-center gap-1.5 font-medium tabular-nums"
@@ -440,32 +539,17 @@ export default async function AdminCustomerDetail({
               />
             </CardContent>
           </Card>
+
+          {!failed.has("items") && (
+            <TasteCard taste={taste} className="max-lg:order-4" />
+          )}
+          <AddressesCard
+            addresses={activity.addresses}
+            failed={failed.has("addresses")}
+            className="max-lg:order-5"
+          />
         </div>
       </div>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  // `dd` нь `order-first`-ээр дээр — `dt`-ээс өмнө байх ёстой DOM дарааллыг
-  // хадгалж, тоонууд нэг шугамд эхэлнэ.
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-muted-foreground text-xs">
-        {label}
-        {hint && <span className="block">{hint}</span>}
-      </dt>
-      <dd className="order-first font-serif text-xl font-semibold tabular-nums">
-        {value}
-      </dd>
     </div>
   );
 }
@@ -490,68 +574,5 @@ function InfoRow({
       <dt className="text-muted-foreground shrink-0">{label}</dt>
       <dd className={cn("min-w-0", !stacked && "text-right")}>{children}</dd>
     </div>
-  );
-}
-
-function Delta({ value }: { value: number }) {
-  return (
-    <span
-      className={cn(
-        "shrink-0 tabular-nums",
-        value >= 0 ? "text-success" : "text-destructive",
-      )}
-    >
-      {signed(value)}
-    </span>
-  );
-}
-
-function LedgerItem({ row: l }: { row: CustomerLedgerRow }) {
-  const title =
-    l.reason === "earn" && l.order?.order_type === "gift_card"
-      ? "Бэлгийн карт худалдан авсны урамшуулал"
-      : (LOYALTY_REASON_LABEL[l.reason] ?? l.reason);
-  return (
-    <li className="flex items-start justify-between gap-3 py-2">
-      {/* Гарчиг, мета хоёр мөрөнд — өмнө нь бүгд « · »-ээр нэг мөрөнд
-          нийлж утсан дээр санамсаргүй газар тасардаг байв. */}
-      <span className="min-w-0">
-        <span className="block">
-          {title}
-          {!l.released && (
-            <Badge variant="outline" className="ml-2">
-              Түгжээтэй
-            </Badge>
-          )}
-        </span>
-        <span className="text-muted-foreground block text-xs">
-          {l.order && (
-            <>
-              <Link
-                href={`/admin/orders/${l.order.id}`}
-                className="hover:text-gold-strong font-mono"
-              >
-                {l.order.order_no}
-              </Link>
-              {" · "}
-            </>
-          )}
-          {l.reason === "admin_adjust" && (
-            <>
-              {l.actor?.full_name || "Ажилтан"}
-              {" · "}
-            </>
-          )}
-          {l.gift_card && (
-            <>
-              <span className="font-mono">{l.gift_card.code}</span>
-              {" · "}
-            </>
-          )}
-          <span className="tabular-nums">{shortDateTime(l.created_at)}</span>
-        </span>
-      </span>
-      <Delta value={l.delta} />
-    </li>
   );
 }

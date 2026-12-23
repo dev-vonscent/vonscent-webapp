@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, History, Info, MessageSquareText, Plus } from "lucide-react";
+import {
+  ChevronDown,
+  History,
+  Info,
+  MessageSquareText,
+  Plus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -23,7 +29,13 @@ const KINDS = [
  * Зардлын задаргаа: нэг овоолсон зурвас (хувь), доор нь төрөл бүрийн SMS ба ₮.
  * Хураангуйд энэ сарын, дэлгэхэд бүх хугацааны мөрүүдээр.
  */
-function UsageBreakdown({ rows, label }: { rows: SmsUsageRow[]; label: string }) {
+function UsageBreakdown({
+  rows,
+  label,
+}: {
+  rows: SmsUsageRow[];
+  label: string;
+}) {
   const total = sum(rows).credits;
   const items = KINDS.map((k) => {
     const row = rows.find((r) => r.kind === k.kind);
@@ -52,7 +64,10 @@ function UsageBreakdown({ rows, label }: { rows: SmsUsageRow[]; label: string })
       <ul className="space-y-2">
         {items.map((i) => (
           <li key={i.kind} className="flex items-center gap-2.5 text-sm">
-            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", i.tone)} />
+            <span
+              aria-hidden
+              className={cn("size-2 shrink-0 rounded-full", i.tone)}
+            />
             <span className="min-w-0 flex-1 truncate">{i.label}</span>
             <span className="text-muted-foreground text-xs tabular-nums">
               {formatNumber(i.messages)} SMS
@@ -74,7 +89,10 @@ function UsageBreakdown({ rows, label }: { rows: SmsUsageRow[]; label: string })
 
 function sum(rows: SmsUsageRow[]) {
   return rows.reduce(
-    (acc, r) => ({ messages: acc.messages + r.messages, credits: acc.credits + r.credits }),
+    (acc, r) => ({
+      messages: acc.messages + r.messages,
+      credits: acc.credits + r.credits,
+    }),
     { messages: 0, credits: 0 },
   );
 }
@@ -97,7 +115,9 @@ export function WeSendUsageCard({ usage }: { usage: WeSendUsage }) {
   const panelId = React.useId();
 
   const low =
-    balance != null && !balance.unlimited && balance.balance < WESEND_LOW_BALANCE;
+    balance != null &&
+    !balance.unlimited &&
+    balance.balance < WESEND_LOW_BALANCE;
   const monthTotal = sum(month);
   const allTotal = sum(allTime);
   const notice = balance?.next_expiry != null || holiday != null;
@@ -121,7 +141,12 @@ export function WeSendUsageCard({ usage }: { usage: WeSendUsage }) {
             )}
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
+            <Popover.Positioner
+              side="bottom"
+              align="start"
+              sideOffset={6}
+              className="z-50"
+            >
               <Popover.Popup className="bg-popover text-popover-foreground shadow-lift w-72 max-w-(--available-width) origin-(--transform-origin) rounded-xl p-4 text-sm transition-[opacity,scale] duration-150 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
                 <ul className="space-y-3">
                   {balance?.next_expiry && (
@@ -130,7 +155,8 @@ export function WeSendUsageCard({ usage }: { usage: WeSendUsage }) {
                         {formatNumber(balance.next_expiry.credits)} кредит
                       </p>
                       <p className="text-muted-foreground text-xs">
-                        {formatDate(balance.next_expiry.expires_at)}-нд хүчингүй болно.
+                        {formatDate(balance.next_expiry.expires_at)}-нд хүчингүй
+                        болно.
                       </p>
                     </li>
                   )}
@@ -157,7 +183,11 @@ export function WeSendUsageCard({ usage }: { usage: WeSendUsage }) {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
-        <Button size="sm" className="ml-auto" onClick={() => setDialog({ view: "form", fromList: false })}>
+        <Button
+          size="sm"
+          className="ml-auto"
+          onClick={() => setDialog({ view: "form", fromList: false })}
+        >
           <Plus />
           <span className="sm:hidden">Нэмэх</span>
           <span className="hidden sm:inline">Зардал нэмэх</span>
@@ -251,14 +281,20 @@ export function WeSendUsageCard({ usage }: { usage: WeSendUsage }) {
             >
               <History /> Гараар нэмсэн түүх
               {manual.length > 0 && (
-                <span className="text-muted-foreground tabular-nums">· {manual.length}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  · {manual.length}
+                </span>
               )}
             </Button>
           </div>
         </div>
       </div>
 
-      <ManualSmsDialog state={dialog} onStateChange={setDialog} entries={manual} />
+      <ManualSmsDialog
+        state={dialog}
+        onStateChange={setDialog}
+        entries={manual}
+      />
     </Card>
   );
 }

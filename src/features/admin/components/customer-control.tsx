@@ -13,7 +13,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ROLES, ROLE_LABEL, STAFF_ROLES } from "@/lib/constants";
+import {
+  ADMIN_POINTS_ADJUST_MAX,
+  ADMIN_POINTS_NOTE_MAX,
+  ROLES,
+  ROLE_LABEL,
+  STAFF_ROLES,
+} from "@/lib/constants";
 import type { UserRole } from "@/db/types";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { toast } from "@/lib/toast";
@@ -24,6 +30,8 @@ type Action = "role" | "points" | "block";
 
 const ERROR_TEXT: Record<string, string> = {
   FORBIDDEN_ROLE: "Энэ үйлдэлд super admin эрх шаардлагатай.",
+  INSUFFICIENT_POINTS: "Үлдэгдлээс их оноо хасах боломжгүй.",
+  UPDATE_FAILED: "Хадгалж чадсангүй. Дахин оролдоно уу.",
   SELF_CHANGE: "Өөрийнхөө эрхийг солих, өөрийгөө хориглох боломжгүй.",
 };
 
@@ -45,7 +53,8 @@ export function CustomerControl({
 }) {
   const router = useRouter();
   const [newRole, setNewRole] = React.useState<UserRole>(role);
-  const [points, setPoints] = React.useState(String(loyaltyPoints));
+  const [delta, setDelta] = React.useState("");
+  const [note, setNote] = React.useState("");
   // Аль үйлдэл явж байгааг мэдэх — өмнө нь нэг `busy` бүх товчийг ямар ч
   // дохиогүйгээр идэвхгүй болгодог байв.
   const [pending, setPending] = React.useState<Action | null>(null);
@@ -72,10 +81,11 @@ export function CustomerControl({
       if (res.ok) {
         toast.success(successText);
         router.refresh();
-      } else {
-        const code = Object.keys(ERROR_TEXT).find((k) => res.error.includes(k));
-        setMsg(code ? ERROR_TEXT[code] : res.error);
+        return true;
       }
+      const code = Object.keys(ERROR_TEXT).find((k) => res.error.includes(k));
+      setMsg(code ? ERROR_TEXT[code] : res.error);
+      return false;
     } finally {
       setPending(null);
     }
@@ -103,28 +113,47 @@ export function CustomerControl({
     );
   }
 
+  const deltaRaw = Number(delta);
+  const deltaNum = Number.isFinite(deltaRaw) ? Math.trunc(deltaRaw) : 0;
+  // Товч яагаад идэвхгүй байгааг хэлнэ — зөвхөн саарал товч үлдээхгүй.
+  const deltaProblem =
+    delta.trim() === ""
+      ? null
+      : !Number.isInteger(deltaRaw)
+        ? "Бүхэл тоо оруулна уу."
+        : deltaNum === 0
+          ? "0-ээс өөр тоо оруулна уу."
+          : Math.abs(deltaNum) > ADMIN_POINTS_ADJUST_MAX
+            ? `Нэг удаад ${formatNumber(ADMIN_POINTS_ADJUST_MAX)}-аас ихийг засахгүй.`
+            : loyaltyPoints + deltaNum < 0
+              ? `Үлдэгдэл ${formatNumber(loyaltyPoints)} — үүнээс их хасах боломжгүй.`
+              : null;
+  const pointsReady = !deltaProblem && deltaNum !== 0 && note.trim().length > 0;
+
   /**
-   * Writing V point overwrites the customer's whole balance from a bare number
-   * field — the only irreversible action on this screen. The dialog states the
-   * delta, because "8,400" on its own tells nobody whether they are about to
-   * add points or wipe them.
+   * ±дүн + заавал шалтгаан (0242). Өмнө нь нийт үлдэгдлийг дарж бичдэг байсан
+   * тул админ одоогийн дүнг толгойдоо бодож, яагаад зассан нь хаана ч үлддэггүй
+   * байв. Шалтгаан нь V point түүхэнд харагдана.
    */
   async function savePoints() {
-    const next = Math.max(0, Math.round(Number(points) || 0));
-    if (next === loyaltyPoints) return;
-    const delta = next - loyaltyPoints;
+    if (!pointsReady) return;
+    const after = loyaltyPoints + deltaNum;
     const ok = await confirm({
-      title: "V point-ийг дарж бичих үү?",
-      description: `Одоогийн ${formatNumber(loyaltyPoints)} оноог ${formatNumber(next)} болгож солино (${delta > 0 ? "+" : ""}${formatNumber(delta)}). Энэ нь нэмэх биш, бүтэн үлдэгдлийг солих үйлдэл — буцаах боломжгүй.`,
-      confirmLabel: "Дарж бичих",
-      destructive: true,
+      title: deltaNum > 0 ? "V point нэмэх үү?" : "V point хасах уу?",
+      description: `${formatNumber(loyaltyPoints)} → ${formatNumber(after)} (${deltaNum > 0 ? "+" : ""}${formatNumber(deltaNum)}). Шалтгаан: «${note.trim()}».`,
+      confirmLabel: deltaNum > 0 ? "Нэмэх" : "Хасах",
+      destructive: deltaNum < 0,
     });
     if (!ok) return;
-    await patch(
+    const done = await patch(
       "points",
-      { loyaltyPoints: next },
-      `V point ${formatNumber(next)} боллоо.`,
+      { pointsAdjust: { delta: deltaNum, note: note.trim() } },
+      `V point ${formatNumber(after)} боллоо.`,
     );
+    if (done) {
+      setDelta("");
+      setNote("");
+    }
   }
 
   async function toggleBlock() {
@@ -184,25 +213,45 @@ export function CustomerControl({
         </div>
       </Field>
 
-      <Field label="V point">
-        <div className="flex gap-2">
+      <Field label="V point засах">
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="+500 эсвэл −500"
+              aria-label="Нэмэх (+) эсвэл хасах (−) оноо"
+              value={delta}
+              onChange={(e) => setDelta(e.target.value)}
+            />
+            <Button
+              variant="secondary"
+              className="shrink-0"
+              disabled={busy || !pointsReady}
+              onClick={savePoints}
+            >
+              {spinner("points")}
+              Засах
+            </Button>
+          </div>
           <Input
-            type="number"
-            min={0}
-            inputMode="numeric"
-            aria-label="V point-ийн шинэ үлдэгдэл"
-            value={points}
-            onChange={(e) => setPoints(e.target.value)}
+            aria-label="Засах шалтгаан"
+            placeholder="Шалтгаан (заавал)"
+            maxLength={ADMIN_POINTS_NOTE_MAX}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
           />
-          <Button
-            variant="secondary"
-            className="shrink-0"
-            disabled={busy || Math.round(Number(points) || 0) === loyaltyPoints}
-            onClick={savePoints}
-          >
-            {spinner("points")}
-            Солих
-          </Button>
+          {deltaProblem ? (
+            <p role="alert" className="text-destructive text-xs">
+              {deltaProblem}
+            </p>
+          ) : deltaNum !== 0 ? (
+            <p className="text-muted-foreground text-xs tabular-nums">
+              {formatNumber(loyaltyPoints)} →{" "}
+              {formatNumber(loyaltyPoints + deltaNum)}
+              {!note.trim() && " · шалтгаанаа бичнэ үү"}
+            </p>
+          ) : null}
         </div>
       </Field>
 

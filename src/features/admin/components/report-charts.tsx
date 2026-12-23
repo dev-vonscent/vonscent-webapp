@@ -24,8 +24,8 @@ import {
  * --chart-N variables so all three admin themes stay coherent.
  */
 
-const AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 12 };
-const TOOLTIP_STYLE = {
+export const AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 12 };
+export const TOOLTIP_STYLE = {
   backgroundColor: "var(--popover)",
   // `border` is collapsed globally; a box-shadow gives the tooltip its edge.
   boxShadow: "0 0 0 1px var(--ring), var(--shadow-lift)",
@@ -58,7 +58,7 @@ export interface SeriesPoint {
  * нь зөвхөн нүднээс нуудаг тул үл үзэгдэх хүснэгт утсан дээр хуудсыг
  * дэлгэцээс өргөн болгож, тайланг бүхэлд нь жижигрүүлж харуулдаг байв.
  */
-function ChartTable({
+export function ChartTable({
   caption,
   columns,
   rows,

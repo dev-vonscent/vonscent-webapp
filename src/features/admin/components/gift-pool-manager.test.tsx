@@ -29,7 +29,9 @@ describe("GiftPoolManager", () => {
     };
     render(<GiftPoolManager options={options} initial={initial} />);
 
-    expect(screen.getByText(/Устгагдсан 1 бараа сангаас хасагдлаа/)).toBeTruthy();
+    expect(
+      screen.getByText(/Устгагдсан 1 бараа сангаас хасагдлаа/),
+    ).toBeTruthy();
     const h = screen.getAllByRole("checkbox")[8]; // 0 = «систем идэвхтэй»
     expect(h.hasAttribute("disabled")).toBe(false);
 
@@ -37,6 +39,15 @@ describe("GiftPoolManager", () => {
     await userEvent.click(h);
     await userEvent.click(screen.getByRole("button", { name: "Хадгалах" }));
     const body = JSON.parse(adminFetch.mock.calls[0][1].body);
-    expect(body.value.productIds).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
+    expect(body.value.productIds).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+    ]);
   });
 });

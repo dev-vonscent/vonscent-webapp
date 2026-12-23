@@ -15,10 +15,7 @@ import { GENDERS, GENDER_LABEL, ML_SIZES } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import type {
-  BottleStockCell,
-  BottleOverrideRow,
-} from "@/features/admin/api";
+import type { BottleStockCell, BottleOverrideRow } from "@/features/admin/api";
 
 /**
  * Савны нөөц — хоосон декант савны өнгө (хүйс) × хэмжээний унтраалга (0095).
@@ -157,9 +154,7 @@ export function BottleStockManager({
                         {cell.isActive ? "Сав байгаа" : "Сав дууссан"}
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {countsReady
-                          ? `${cell.productCount} бараа`
-                          : "— бараа"}
+                        {countsReady ? `${cell.productCount} бараа` : "— бараа"}
                         {countsReady &&
                           cell.overrideCount > 0 &&
                           ` · ${cell.overrideCount} чөлөөлсөн`}
