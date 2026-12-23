@@ -11,6 +11,8 @@ import {
 import { getCollectionSettings } from "@/features/collections/api";
 import { EventStudio } from "@/features/sale-events/components/studio/event-studio";
 import { linkedBannerRow } from "@/features/sale-events/components/studio/studio-banner";
+import { getSaleEventResults } from "@/features/sale-results/server";
+import { SaleResultsCard } from "@/features/sale-results/components/sale-results-card";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +51,18 @@ export default async function SaleEventStudioPage({
     ]);
   if (!row) notFound();
   const linked = linkedBannerRow(heroes, row.id);
+  // Хүсэлтийн цаг (force-dynamic) — төлөв эхний render-т хоёр талд ижил.
+  const now = new Date().getTime();
+  // Эхэлсэн арга хэмжээнд л (эхлээгүй бол null).
+  const results = row.isActive
+    ? await getSaleEventResults({
+        name: row.name,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        collectionIds: (row.collections ?? []).map((c) => c.collectionId),
+        now,
+      })
+    : null;
 
   return (
     // `key` нь зөвхөн id: хадгалалт бүрийн дараах `router.refresh()` (PR #289)
@@ -66,8 +80,8 @@ export default async function SaleEventStudioPage({
       heroEvents={heroEvents}
       aiConfigured={isImageGenConfigured}
       initialStep={(await searchParams).step}
-      // Хүсэлтийн цаг (force-dynamic) — төлөв эхний render-т хоёр талд ижил.
-      now={new Date().getTime()}
+      now={now}
+      results={results && <SaleResultsCard results={results} />}
     />
   );
 }

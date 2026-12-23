@@ -148,6 +148,7 @@ export function SaleEditor({
   products,
   busy,
   eventSpans = {},
+  results = null,
 }: {
   initial: SaleEditorInitial;
   products: SaleProductRow[];
@@ -155,6 +156,8 @@ export function SaleEditor({
   busy: Record<string, string>;
   /** productId → идэвхтэй, дуусаагүй арга хэмжээнүүд (туг `sale_events`). */
   eventSpans?: Record<string, EventSpan[]>;
+  /** Эхэлсэн хямдралын «Үр дүн» карт (сервер). */
+  results?: React.ReactNode;
 }) {
   const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
@@ -612,6 +615,8 @@ export function SaleEditor({
           )
         }
       />
+
+      {results}
 
       {/* ── Нэр, хувь, хугацаа ─────────────────────────────────────────── */}
       <section className="bg-card space-y-5 rounded-lg p-4">
