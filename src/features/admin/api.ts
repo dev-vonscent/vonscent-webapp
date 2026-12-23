@@ -1842,6 +1842,14 @@ export interface GrandAdminRow {
   ml: number | null;
   orderId: string | null;
   orderNo: string | null;
+  /** Хэрэглэгчийн хуудас руу холбох. */
+  userId: string;
+  /** Эргүүлэлтийн эрх: үнэгүй / V point-оор / захиалгаас (0129). */
+  spinType: "free" | "paid" | "order";
+  pointsSpent: number;
+  /** `order` эрхийг өгсөн захиалга. */
+  creditOrderId: string | null;
+  creditOrderNo: string | null;
 }
 
 /** A base bundle the admin can offer as the grand prize. */
@@ -2015,7 +2023,7 @@ async function getGrandAdminRows(
   const { data } = await supabase
     .from("spin_wheel_spins")
     .select(
-      "id, kind, label, user_id, created_at, expires_at, bundle_collection_id, bundle_gender, claim_order_id, fulfilled_at, ml, collections:bundle_collection_id(name), products:product_id(name, brand), orders:claim_order_id(order_no)",
+      "id, kind, label, user_id, created_at, expires_at, bundle_collection_id, bundle_gender, claim_order_id, fulfilled_at, ml, spin_type, points_spent, credit_order_id, collections:bundle_collection_id(name), products:product_id(name, brand), orders:claim_order_id(order_no), credit:credit_order_id(order_no)",
     )
     .in("kind", ["bundle", "product"])
     .order("created_at", { ascending: false })
@@ -2035,6 +2043,10 @@ async function getGrandAdminRows(
     collections: { name: string } | null;
     products: { name: string; brand: string } | null;
     orders: { order_no: string } | null;
+    spin_type: "free" | "paid" | "order";
+    points_spent: number;
+    credit_order_id: string | null;
+    credit: { order_no: string } | null;
   }[];
   if (rows.length === 0) return [];
 
@@ -2071,6 +2083,11 @@ async function getGrandAdminRows(
       ml: r.ml,
       orderId: r.claim_order_id,
       orderNo: r.orders?.order_no ?? null,
+      userId: r.user_id,
+      spinType: r.spin_type,
+      pointsSpent: r.points_spent,
+      creditOrderId: r.credit_order_id,
+      creditOrderNo: r.credit?.order_no ?? null,
     };
   });
 }
