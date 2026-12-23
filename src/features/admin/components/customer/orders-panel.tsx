@@ -75,7 +75,7 @@ export function CustomerOrdersPanel({
               {rows.map((o) => {
                 const items = parts.get(o.id) ?? [];
                 return (
-                  <tr key={o.id} className="even:bg-muted/40">
+                  <tr key={o.id} className="hairline-t">
                     <th
                       scope="row"
                       className="p-2 text-left align-top font-normal"

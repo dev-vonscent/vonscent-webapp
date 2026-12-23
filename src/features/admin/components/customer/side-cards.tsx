@@ -109,7 +109,7 @@ export function AddressesCard({
         <h2 className="mb-2 font-medium">
           Хадгалсан хаяг ({addresses.length})
         </h2>
-        <ul className="divide-border divide-y">
+        <ul className="hairline-divide">
           {addresses.map((a) => (
             <li key={a.id} className="space-y-0.5 py-2">
               <p className="flex items-center gap-2">

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   groupLedger,
   ledgerKindOf,
+  monthlySpend,
   orderItemParts,
   summarizeCustomer,
   tasteProfile,
@@ -183,5 +184,56 @@ describe("ledgerKindOf", () => {
     expect(ledgerKindOf("spin_cost")).toBe("spin");
     expect(ledgerKindOf("admin_adjust")).toBe("admin");
     expect(ledgerKindOf("review")).toBe("other");
+  });
+});
+
+describe("monthlySpend", () => {
+  const now = new Date("2026-12-23T04:00:00Z");
+  it("12 сар, УБ цагаар бүлэглэж зөвхөн төлсөн захиалгыг тоолно", () => {
+    const rows = monthlySpend(
+      [
+        // УБ-д 12-р сарын 1 (UTC-д 11-р сар)
+        {
+          created_at: "2026-11-30T17:00:00Z",
+          payment_status: "paid",
+          status: "delivered",
+          total: 100,
+        },
+        {
+          created_at: "2026-11-10T00:00:00Z",
+          payment_status: "paid",
+          status: "delivered",
+          total: 50,
+        },
+        {
+          created_at: "2026-11-11T00:00:00Z",
+          payment_status: "paid",
+          status: "cancelled",
+          total: 999,
+        },
+        {
+          created_at: "2026-11-12T00:00:00Z",
+          payment_status: "unpaid",
+          status: "pending",
+          total: 999,
+        },
+        {
+          created_at: "2025-01-01T00:00:00Z",
+          payment_status: "paid",
+          status: "delivered",
+          total: 999,
+        },
+      ],
+      now,
+    );
+    expect(rows).toHaveLength(12);
+    expect(rows[0].key).toBe("2026-01");
+    expect(rows[11]).toMatchObject({
+      key: "2026-12",
+      month: 12,
+      total: 100,
+      orders: 1,
+    });
+    expect(rows[10]).toMatchObject({ key: "2026-11", total: 50, orders: 1 });
   });
 });

@@ -294,3 +294,55 @@ export function ledgerKindOf(reason: string): Exclude<LedgerKind, "all"> {
   if (reason === "admin_adjust") return "admin";
   return "other";
 }
+
+/** УБ (UTC+8) цагийн «2026-11» түлхүүр. */
+function ubMonthKey(t: number): string {
+  const d = new Date(t + 8 * 3_600_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export interface MonthSpend {
+  /** «2026-11» */
+  key: string;
+  /** Сарын дугаар 1–12. */
+  month: number;
+  total: number;
+  orders: number;
+}
+
+/**
+ * Сүүлийн `months` сарын төлсөн (цуцлаагүй) захиалгын дүн — хамгийн хуучнаас
+ * одоог хүртэл. Худалдан авалтын хэмнэлийг (тогтмол уу, нэг удаа уу) харуулна.
+ */
+export function monthlySpend(
+  orders: readonly {
+    created_at: string;
+    payment_status: string;
+    status: string;
+    total: number;
+  }[],
+  now: Date,
+  months = 12,
+): MonthSpend[] {
+  const ub = new Date(now.getTime() + 8 * 3_600_000);
+  const out: MonthSpend[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(ub.getUTCFullYear(), ub.getUTCMonth() - i, 1));
+    out.push({
+      key: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
+      month: d.getUTCMonth() + 1,
+      total: 0,
+      orders: 0,
+    });
+  }
+  const byKey = new Map(out.map((m) => [m.key, m]));
+  for (const o of orders) {
+    if (o.payment_status !== "paid" || o.status === "cancelled") continue;
+    const m = byKey.get(ubMonthKey(new Date(o.created_at).getTime()));
+    if (m) {
+      m.total += o.total;
+      m.orders += 1;
+    }
+  }
+  return out;
+}

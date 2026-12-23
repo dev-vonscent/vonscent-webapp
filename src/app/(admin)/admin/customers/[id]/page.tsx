@@ -22,10 +22,15 @@ import {
 import { cn } from "@/lib/utils";
 import { CustomerControl } from "@/features/admin/components/customer-control";
 import { CopyValue } from "@/features/admin/components/copy-value";
-import { FilterChip } from "@/features/admin/components/filter-chip";
+import {
+  Figure,
+  SpendRhythm,
+  TierLadder,
+} from "@/features/admin/components/customer/customer-hero";
 import {
   CUSTOMER_SEGMENT_LABEL,
   LEDGER_KINDS,
+  monthlySpend,
   orderItemParts,
   summarizeCustomer,
   tasteProfile,
@@ -178,57 +183,81 @@ export default async function AdminCustomerDetail({
         <ArrowLeft className="size-4" /> Хэрэглэгчид
       </BackLink>
 
-      {/* Толгой: хэн бэ (нэр, түвшин, эрх, сегмент) + асуудлын дохио нэг дор —
-          оператор утсаар ярьж байхдаа «энэ хүнд ямар нэг асуудал бий юу»
-          гэдгийг доош гүйлгэлгүй харна. */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-4">
-          <TierAvatar
-            tier={tier?.key}
-            src={profile.avatar_url}
-            name={name}
-            size={72}
-          />
-          <div className="min-w-0 space-y-1.5">
-            <h1
-              className="truncate font-serif text-2xl font-semibold"
-              title={name}
-            >
-              {name}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              {tier && <TierBadge tier={tier.key} />}
-              {tier && (
-                <span className="text-muted-foreground text-xs">
-                  {tier.rate}% V point
-                </span>
-              )}
-              {isStaffProfile && (
-                <Badge variant="gold">{ROLE_LABEL[profile.role]}</Badge>
-              )}
-              <Badge variant="secondary">
-                {CUSTOMER_SEGMENT_LABEL[summary.segment]}
-              </Badge>
-              {profile.is_blocked && <Badge variant="sale">Хориглосон</Badge>}
-              {pendingPrizes > 0 && (
-                <Badge variant="hot">Хүргэгдээгүй шагнал {pendingPrizes}</Badge>
-              )}
-              {summary.unpaid > 0 && (
-                <Badge variant="hot">Төлөөгүй захиалга {summary.unpaid}</Badge>
-              )}
-              {financeOn && summary.returnRequested > 0 && (
-                <Badge variant="sale">
-                  Буцаалтын хүсэлт {summary.returnRequested}
+      {/* Хавтас: хэн бэ → хэр үнэ цэнтэй вэ → хэр тогтмол вэ. Оператор утсаар
+          ярьж байхдаа асуудлын дохио, түвшин, гол тоог доош гүйлгэлгүй харна. */}
+      <section
+        aria-labelledby="customer-name"
+        className="bg-card overflow-hidden rounded-2xl"
+      >
+        <div className="flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+          <div className="flex min-w-0 items-center gap-5">
+            <TierAvatar
+              tier={tier?.key}
+              src={profile.avatar_url}
+              name={name}
+              size={88}
+            />
+            <div className="min-w-0 space-y-2.5">
+              <h1
+                id="customer-name"
+                className="truncate text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+                title={name}
+              >
+                {name}
+              </h1>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {tier && <TierBadge tier={tier.key} />}
+                {isStaffProfile && (
+                  <Badge variant="gold">{ROLE_LABEL[profile.role]}</Badge>
+                )}
+                <Badge variant="secondary">
+                  {CUSTOMER_SEGMENT_LABEL[summary.segment]}
                 </Badge>
-              )}
+                {profile.is_blocked && <Badge variant="sale">Хориглосон</Badge>}
+                {pendingPrizes > 0 && (
+                  <Badge variant="hot">
+                    Хүргэгдээгүй шагнал {pendingPrizes}
+                  </Badge>
+                )}
+                {summary.unpaid > 0 && (
+                  <Badge variant="hot">
+                    Төлөөгүй захиалга {summary.unpaid}
+                  </Badge>
+                )}
+                {financeOn && summary.returnRequested > 0 && (
+                  <Badge variant="sale">
+                    Буцаалтын хүсэлт {summary.returnRequested}
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
+
+          {progress && (
+            <div className="w-full space-y-3 lg:max-w-sm">
+              <p className="flex items-baseline justify-between gap-3 text-sm">
+                <span>
+                  <span className="font-semibold">{progress.tier.label}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {progress.tier.rate}% V point
+                  </span>
+                </span>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {progress.next
+                    ? `${progress.next.label} хүртэл ${formatPrice(progress.remaining)}`
+                    : "Дээд түвшин"}
+                </span>
+              </p>
+              <TierLadder progress={progress} />
+            </div>
+          )}
         </div>
 
         {summary.awaitingRefund > 0 && refundOrder && (
           <div
             role="status"
-            className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-3 text-sm"
+            className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm sm:px-7"
           >
             <p className="font-medium">
               Мөнгө буцаах шаардлагатай: {summary.awaitingRefund} захиалга
@@ -241,67 +270,93 @@ export default async function AdminCustomerDetail({
             </Link>
           </div>
         )}
-      </div>
 
-      {/* Утсан дээр дараалал: тоо → холбоо барих → удирдах → таб → амт → хаяг.
+        <div className="hairline-t grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12">
+          <dl className="grid grid-cols-2 content-start gap-6 sm:grid-cols-5">
+            <Figure
+              lead
+              label="Нийт зарцуулсан"
+              value={formatPrice(summary.spend)}
+            />
+            <Figure
+              label="Төлсөн захиалга"
+              value={formatNumber(summary.paid)}
+              hint={
+                summary.total > summary.paid
+                  ? `нийт ${summary.total}`
+                  : undefined
+              }
+            />
+            <Figure
+              label="Дундаж сагс"
+              value={
+                summary.paid
+                  ? formatPrice(Math.round(summary.spend / summary.paid))
+                  : "—"
+              }
+            />
+            <Figure
+              label="V point"
+              value={formatNumber(profile.loyalty_points)}
+              hint={
+                profile.pending_points > 0
+                  ? `+${formatNumber(profile.pending_points)} түгжээтэй`
+                  : undefined
+              }
+            />
+          </dl>
+          <SpendRhythm months={monthlySpend(orders, now)} />
+        </div>
+      </section>
+
+      {/* Утсан дээр дараалал: холбоо барих → удирдах → таб → амт → хаяг.
           Хоёр баганыг `max-lg:contents` болгож картыг `order`-оор зөөнө
           (захиалгын хуудастай ижил). */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="max-lg:contents lg:min-w-0 lg:space-y-6">
-          <Card className="max-lg:order-1">
-            <CardContent className="p-5">
-              <dl className="grid grid-cols-3 gap-4 text-center">
-                <Stat
-                  label="Төлсөн захиалга"
-                  value={formatNumber(summary.paid)}
-                  hint={
-                    summary.total > summary.paid
-                      ? `нийт ${summary.total}`
-                      : undefined
-                  }
-                />
-                <Stat
-                  label="Нийт зарцуулсан"
-                  value={formatPrice(summary.spend)}
-                  hint={
-                    progress?.next
-                      ? `${progress.next.label} хүртэл ${formatPrice(progress.remaining)}`
-                      : undefined
-                  }
-                />
-                <Stat
-                  label="V point"
-                  value={formatNumber(profile.loyalty_points)}
-                  hint={
-                    profile.pending_points > 0
-                      ? `+${formatNumber(profile.pending_points)} түгжээтэй`
-                      : undefined
-                  }
-                />
-              </dl>
-            </CardContent>
-          </Card>
-
-          <Card className="max-lg:order-4">
-            <CardContent className="p-5">
-              {/* URL-ээр солигдоно — табын холбоосыг хуваалцаж, буцахад
-                  хадгалагдана. */}
-              <nav
-                aria-label="Хэрэглэгчийн мэдээллийн хэсэг"
-                className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1"
-              >
-                {TABS.map((t) => (
-                  <FilterChip
+        <div className="max-lg:contents lg:min-w-0">
+          <section
+            aria-label="Хэрэглэгчийн үйл ажиллагаа"
+            className="bg-card overflow-hidden rounded-2xl max-lg:order-3"
+          >
+            {/* URL-ээр солигдоно — табын холбоосыг хуваалцаж, буцахад
+                хадгалагдана. Сонгогдсон таб серверээр render хийгддэг тул
+                transition-гүй. */}
+            <nav
+              aria-label="Хэрэглэгчийн мэдээллийн хэсэг"
+              className="hairline-b flex overflow-x-auto px-2 sm:px-4"
+            >
+              {TABS.map((t) => {
+                const active = t === tab;
+                return (
+                  <Link
                     key={t}
-                    label={TAB_LABEL[t]}
                     href={tabHref(t)}
-                    active={t === tab}
-                    variant="segment"
-                    count={counts[t] || undefined}
-                  />
-                ))}
-              </nav>
+                    scroll={false}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex shrink-0 items-center gap-1.5 px-3 py-3.5 text-sm whitespace-nowrap",
+                      active
+                        ? "text-foreground after:bg-foreground font-medium after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {TAB_LABEL[t]}
+                    {counts[t] ? (
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          active ? "text-muted-foreground" : "opacity-70",
+                        )}
+                      >
+                        {formatNumber(counts[t])}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
 
+            <div className="p-5 sm:p-6">
               {tab === "orders" && (
                 <CustomerOrdersPanel
                   orders={orders}
@@ -352,15 +407,15 @@ export default async function AdminCustomerDetail({
               {tab === "wishes" && (
                 <CustomerWishesPanel wishes={activity.wishes} />
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
 
         <div className="max-lg:contents lg:space-y-6">
-          <Card className="max-lg:order-2">
+          <Card className="max-lg:order-1">
             <CardContent className="p-5 text-sm">
               <h2 className="mb-2 font-medium">Холбоо барих</h2>
-              <dl className="divide-border divide-y">
+              <dl className="hairline-divide">
                 <InfoRow label="Утас">
                   {profile.phone ? (
                     <span className="flex items-center gap-3">
@@ -426,7 +481,7 @@ export default async function AdminCustomerDetail({
             </CardContent>
           </Card>
 
-          <Card className="max-lg:order-3">
+          <Card className="max-lg:order-2">
             <CardContent className="space-y-3 p-5">
               <h2 className="font-medium">Удирдах</h2>
               <CustomerControl
@@ -440,37 +495,13 @@ export default async function AdminCustomerDetail({
             </CardContent>
           </Card>
 
-          <TasteCard taste={taste} className="max-lg:order-5" />
+          <TasteCard taste={taste} className="max-lg:order-4" />
           <AddressesCard
             addresses={activity.addresses}
-            className="max-lg:order-6"
+            className="max-lg:order-5"
           />
         </div>
       </div>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  // `dd` нь `order-first`-ээр дээр — `dt`-ээс өмнө байх ёстой DOM дарааллыг
-  // хадгалж, тоонууд нэг шугамд эхэлнэ.
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-muted-foreground text-xs">
-        {label}
-        {hint && <span className="block">{hint}</span>}
-      </dt>
-      <dd className="order-first font-serif text-xl font-semibold tabular-nums">
-        {value}
-      </dd>
     </div>
   );
 }

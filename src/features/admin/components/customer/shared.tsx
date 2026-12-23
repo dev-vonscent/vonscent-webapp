@@ -30,8 +30,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 
 /** Табын доторх жагсаалт — мөр ээлжилсэн дэвсгэртэй. */
-export const listClass =
-  "[&>li:nth-child(even)]:bg-secondary/60 text-sm [&>li]:rounded-md [&>li]:px-2";
+export const listClass = "hairline-divide text-sm";
 
 /** Табын доторх дэд гарчиг. */
 export function SubHeading({ children }: { children: React.ReactNode }) {
