@@ -134,7 +134,7 @@ export function daysLabel(days: number): string {
 
 /**
  * Жижиг дүгнэлт: «Хямдралд 506,500₮ зарцуулсан. Захиалга өмнөх 7 хоногийнхоос
- * +1 (+1%). Нэмэгдсэн захиалга бүрт ≈ 506,500₮.»
+ * +1 (+1%).»
  */
 export function resultsSummary(r: SaleResults): string {
   const { sales, orders, windows } = r;
@@ -154,11 +154,7 @@ export function resultsSummary(r: SaleResults): string {
       `Захиалга ${span} ${signed(delta)}${pct == null ? "" : ` (${signed(pct)}%)`}.`,
     );
   }
-  if (delta > 0 && sales.discount > 0) {
-    parts.push(
-      `Нэмэгдсэн захиалга бүрт ≈ ${formatPrice(sales.discount / delta)}.`,
-    );
-  } else if (sales.discount > 0) {
+  if (delta <= 0 && sales.discount > 0) {
     parts.push("Нийт захиалга нэмэгдээгүй.");
   }
   return parts.join(" ");

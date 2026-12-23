@@ -94,11 +94,10 @@ describe("summary helpers", () => {
     ...over,
   });
 
-  it("states spend, order change and spend per extra order", () => {
-    const s = resultsSummary(base());
-    expect(s).toContain("506,500₮ зарцуулсан");
-    expect(s).toContain("өмнөх 7 хоногийнхоос +1 (+1%)");
-    expect(s).toContain("Нэмэгдсэн захиалга бүрт ≈ 506,500₮");
+  it("states spend and order change", () => {
+    expect(resultsSummary(base())).toBe(
+      "Хямдралд 506,500₮ зарцуулсан. Захиалга өмнөх 7 хоногийнхоос +1 (+1%).",
+    );
   });
 
   it("says orders did not grow when they fell", () => {
