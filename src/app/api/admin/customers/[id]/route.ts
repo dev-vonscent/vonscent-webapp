@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncWeSendContact } from "@/lib/wesend-contacts";
+import { STAFF_ROLES, type Role } from "@/lib/constants";
 
 const schema = z.object({
   role: z
@@ -33,6 +34,15 @@ export async function PATCH(
     return NextResponse.json({ error: "FORBIDDEN_ROLE" }, { status: 403 });
   }
 
+  // Өөрийнхөө эрхийг бууруулах / өөрийгөө хориглох нь буцаах хүнгүй алдаа
+  // (super_admin ганцаараа бол бүр системээс түгжигдэнэ).
+  if (
+    id === staff.id &&
+    (parsed.data.role !== undefined || parsed.data.isBlocked === true)
+  ) {
+    return NextResponse.json({ error: "SELF_CHANGE" }, { status: 400 });
+  }
+
   const supabase = createAdminClient();
   if (!supabase) return NextResponse.json({ error: "NO_DB" }, { status: 500 });
 
@@ -47,12 +57,20 @@ export async function PATCH(
   if (parsed.data.isBlocked !== undefined) {
     const { data: before } = await supabase
       .from("profiles")
-      .select("is_blocked")
+      .select("is_blocked, role")
       .eq("id", id)
       .maybeSingle();
-    blockChanged =
-      Boolean((before as { is_blocked: boolean } | null)?.is_blocked) !==
-      parsed.data.isBlocked;
+    const target = before as { is_blocked: boolean; role: Role } | null;
+    // Оператор ажилтныг (super_admin-ийг ч) хориглож чаддаг байв — эрх
+    // солихтой адил super_admin шаардана.
+    if (
+      target &&
+      STAFF_ROLES.includes(target.role) &&
+      staff.role !== "super_admin"
+    ) {
+      return NextResponse.json({ error: "FORBIDDEN_ROLE" }, { status: 403 });
+    }
+    blockChanged = Boolean(target?.is_blocked) !== parsed.data.isBlocked;
   }
 
   if (Object.keys(update).length > 0) {

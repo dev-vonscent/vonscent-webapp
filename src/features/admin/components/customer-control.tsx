@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -12,32 +13,55 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ROLES, ROLE_LABEL } from "@/lib/constants";
+import { ROLES, ROLE_LABEL, STAFF_ROLES } from "@/lib/constants";
 import type { UserRole } from "@/db/types";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { toast } from "@/lib/toast";
+import { formatNumber } from "@/lib/format";
 import { adminFetch } from "@/features/admin/lib/mutate";
+
+type Action = "role" | "points" | "block";
+
+const ERROR_TEXT: Record<string, string> = {
+  FORBIDDEN_ROLE: "Энэ үйлдэлд super admin эрх шаардлагатай.",
+  SELF_CHANGE: "Өөрийнхөө эрхийг солих, өөрийгөө хориглох боломжгүй.",
+};
 
 export function CustomerControl({
   customerId,
   role,
   loyaltyPoints,
   isBlocked,
+  isSelf,
+  viewerIsSuperAdmin,
 }: {
   customerId: string;
   role: UserRole;
   loyaltyPoints: number;
   isBlocked: boolean;
+  /** Ажилтан өөрийнхөө хуудсыг үзэж байна — эрх, хориг түгжигдэнэ. */
+  isSelf: boolean;
+  viewerIsSuperAdmin: boolean;
 }) {
   const router = useRouter();
   const [newRole, setNewRole] = React.useState<UserRole>(role);
   const [points, setPoints] = React.useState(String(loyaltyPoints));
-  const [busy, setBusy] = React.useState(false);
+  // Аль үйлдэл явж байгааг мэдэх — өмнө нь нэг `busy` бүх товчийг ямар ч
+  // дохиогүйгээр идэвхгүй болгодог байв.
+  const [pending, setPending] = React.useState<Action | null>(null);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
 
-  async function patch(payload: Record<string, unknown>, successText: string) {
-    setBusy(true);
+  const targetIsStaff = STAFF_ROLES.includes(role);
+  const canEditRole = viewerIsSuperAdmin && !isSelf;
+  const canBlock = !isSelf && (!targetIsStaff || viewerIsSuperAdmin);
+
+  async function patch(
+    action: Action,
+    payload: Record<string, unknown>,
+    successText: string,
+  ) {
+    setPending(action);
     setMsg(null);
     try {
       const res = await adminFetch(`/api/admin/customers/${customerId}`, {
@@ -49,23 +73,41 @@ export function CustomerControl({
         toast.success(successText);
         router.refresh();
       } else {
-        setMsg(
-          res.error.includes("FORBIDDEN_ROLE")
-            ? "Эрх өөрчлөхөд super admin шаардлагатай."
-            : res.error,
-        );
+        const code = Object.keys(ERROR_TEXT).find((k) => res.error.includes(k));
+        setMsg(code ? ERROR_TEXT[code] : res.error);
       }
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
   /**
+   * Ажилтны эрхэд хүрэх өөрчлөлт (ажилтнаас буулгах эсвэл ажилтан болгох)
+   * нь хэн нэгний админы хандалтыг нээх / хаах тул баталгаажуулна. Энгийн
+   * хэрэглэгч ↔ зочин солих нь шууд.
+   */
+  async function saveRole() {
+    if (STAFF_ROLES.includes(role) || STAFF_ROLES.includes(newRole)) {
+      const ok = await confirm({
+        title: "Эрхийг солих уу?",
+        description: `«${ROLE_LABEL[role]}» → «${ROLE_LABEL[newRole]}». Ажилтны эрх нь админы хэсэгт хандах эрхийг нээж эсвэл хаадаг.`,
+        confirmLabel: "Эрх солих",
+        destructive: STAFF_ROLES.includes(role),
+      });
+      if (!ok) return;
+    }
+    await patch(
+      "role",
+      { role: newRole },
+      `Эрх «${ROLE_LABEL[newRole]}» боллоо.`,
+    );
+  }
+
+  /**
    * Writing V point overwrites the customer's whole balance from a bare number
-   * field — the only irreversible action on this screen, and it was the one
-   * without a confirmation while blocking (recoverable) had one. The dialog
-   * states the delta, because "8,400" on its own tells nobody whether they are
-   * about to add points or wipe them.
+   * field — the only irreversible action on this screen. The dialog states the
+   * delta, because "8,400" on its own tells nobody whether they are about to
+   * add points or wipe them.
    */
   async function savePoints() {
     const next = Math.max(0, Math.round(Number(points) || 0));
@@ -73,14 +115,15 @@ export function CustomerControl({
     const delta = next - loyaltyPoints;
     const ok = await confirm({
       title: "V point-ийг дарж бичих үү?",
-      description: `Одоогийн ${loyaltyPoints.toLocaleString("mn-MN")} оноог ${next.toLocaleString("mn-MN")} болгож солино (${delta > 0 ? "+" : ""}${delta.toLocaleString("mn-MN")}). Энэ нь нэмэх биш, бүтэн үлдэгдлийг солих үйлдэл — буцаах боломжгүй.`,
+      description: `Одоогийн ${formatNumber(loyaltyPoints)} оноог ${formatNumber(next)} болгож солино (${delta > 0 ? "+" : ""}${formatNumber(delta)}). Энэ нь нэмэх биш, бүтэн үлдэгдлийг солих үйлдэл — буцаах боломжгүй.`,
       confirmLabel: "Дарж бичих",
       destructive: true,
     });
     if (!ok) return;
     await patch(
+      "points",
       { loyaltyPoints: next },
-      `V point ${next.toLocaleString("mn-MN")} боллоо.`,
+      `V point ${formatNumber(next)} боллоо.`,
     );
   }
 
@@ -96,10 +139,15 @@ export function CustomerControl({
       if (!ok) return;
     }
     await patch(
+      "block",
       { isBlocked: !isBlocked },
-      isBlocked ? "Блокоос гарлаа." : "Хэрэглэгч хоригдлоо.",
+      isBlocked ? "Хоригоос гарлаа." : "Хэрэглэгч хоригдлоо.",
     );
   }
+
+  const busy = pending !== null;
+  const spinner = (a: Action) =>
+    pending === a ? <Loader2 className="size-4 animate-spin" /> : null;
 
   return (
     <div className="space-y-4">
@@ -109,8 +157,9 @@ export function CustomerControl({
           <Select
             value={newRole}
             onValueChange={(v) => setNewRole(v as UserRole)}
+            disabled={!canEditRole}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Эрх">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -121,46 +170,68 @@ export function CustomerControl({
               ))}
             </SelectContent>
           </Select>
-          <Button
-            disabled={busy || newRole === role}
-            onClick={() =>
-              patch({ role: newRole }, `Эрх «${ROLE_LABEL[newRole]}» боллоо.`)
-            }
-          >
-            Хадгалах
-          </Button>
+          {canEditRole && (
+            <Button
+              variant="secondary"
+              className="shrink-0"
+              disabled={busy || newRole === role}
+              onClick={saveRole}
+            >
+              {spinner("role")}
+              Солих
+            </Button>
+          )}
         </div>
       </Field>
 
-      <Field
-        label="V point"
-      >
+      <Field label="V point">
         <div className="flex gap-2">
           <Input
             type="number"
             min={0}
             inputMode="numeric"
+            aria-label="V point-ийн шинэ үлдэгдэл"
             value={points}
             onChange={(e) => setPoints(e.target.value)}
           />
           <Button
             variant="secondary"
+            className="shrink-0"
             disabled={busy || Math.round(Number(points) || 0) === loyaltyPoints}
             onClick={savePoints}
           >
-            Хадгалах
+            {spinner("points")}
+            Солих
           </Button>
         </div>
       </Field>
 
-      <Button
-        variant={isBlocked ? "secondary" : "destructive"}
-        className="w-full"
-        disabled={busy}
-        onClick={toggleBlock}
-      >
-        {isBlocked ? "Блокоос гаргах" : "Хориглох"}
-      </Button>
+      {/* Хориглох нь ховор бөгөөд хор хөнөөлтэй үйлдэл — картын хамгийн тод
+          товч байх ёсгүй тул outline, бусдаас тусгаарласан. */}
+      <div className="border-border space-y-2 border-t pt-4">
+        {canBlock ? (
+          <Button
+            variant="outline"
+            className={
+              isBlocked
+                ? "w-full"
+                : "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive w-full"
+            }
+            disabled={busy}
+            onClick={toggleBlock}
+          >
+            {spinner("block")}
+            {isBlocked ? "Хоригоос гаргах" : "Хэрэглэгчийг хориглох"}
+          </Button>
+        ) : null}
+        {(isSelf || !canEditRole || !canBlock) && (
+          <p className="text-muted-foreground text-xs">
+            {isSelf
+              ? "Өөрийнхөө эрхийг солих, өөрийгөө хориглох боломжгүй."
+              : "Эрх солих, ажилтныг хориглох нь зөвхөн super admin-д."}
+          </p>
+        )}
+      </div>
 
       {msg && (
         <p role="alert" className="text-destructive text-sm">
