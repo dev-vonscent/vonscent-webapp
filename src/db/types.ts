@@ -610,6 +610,8 @@ export interface LoyaltyLedgerRow {
   released: boolean;
   /** `reason = 'gift_card'` мөрийн карт (0179). */
   gift_card_id?: string | null;
+  /** `reason = 'admin_adjust'` мөрийг үүсгэсэн ажилтан (0240). */
+  actor?: string | null;
   created_at: string;
 }
 

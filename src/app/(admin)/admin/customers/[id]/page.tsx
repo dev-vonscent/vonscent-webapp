@@ -185,6 +185,12 @@ export default async function AdminCustomerDetail({
                             </Link>
                           </>
                         )}
+                        {l.reason === "admin_adjust" && (
+                          <>
+                            {" · "}
+                            {l.actor?.full_name || "Ажилтан"}
+                          </>
+                        )}
                         {l.gift_card && (
                           <span className="font-mono">
                             {" · "}

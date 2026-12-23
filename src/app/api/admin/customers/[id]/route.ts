@@ -38,8 +38,6 @@ export async function PATCH(
 
   const update: Record<string, unknown> = {};
   if (parsed.data.role !== undefined) update.role = parsed.data.role;
-  if (parsed.data.loyaltyPoints !== undefined)
-    update.loyalty_points = parsed.data.loyaltyPoints;
   if (parsed.data.isBlocked !== undefined)
     update.is_blocked = parsed.data.isBlocked;
 
@@ -62,6 +60,18 @@ export async function PATCH(
       .from("profiles")
       .update(update)
       .eq("id", id);
+    if (error)
+      return NextResponse.json({ error: "UPDATE_FAILED" }, { status: 500 });
+  }
+
+  // V point-ийг RPC-ээр: үлдэгдэлтэй хамт зөрүүг онооны түүхэнд
+  // (`admin_adjust`, хэн зассан) бичнэ (0240).
+  if (parsed.data.loyaltyPoints !== undefined) {
+    const { error } = await supabase.rpc("admin_set_loyalty_points", {
+      p_user: id,
+      p_points: parsed.data.loyaltyPoints,
+      p_actor: staff.id,
+    });
     if (error)
       return NextResponse.json({ error: "UPDATE_FAILED" }, { status: 500 });
   }
