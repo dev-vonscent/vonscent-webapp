@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CalendarRange,
+  ChartColumn,
   Copy,
   Ellipsis,
   ExternalLink,
@@ -34,6 +35,10 @@ import { cn } from "@/lib/utils";
 import { formatEventPeriod, saleEventPhase } from "../lib";
 import type { SaleEventAdminRow, SaleEventPhase } from "../types";
 import { PhaseBadge } from "./phase-badge";
+import {
+  SaleResultsSheet,
+  type SaleResultsTarget,
+} from "@/features/sale-results/components/sale-results-sheet";
 import {
   firstProblem,
   studioChecklist,
@@ -65,6 +70,9 @@ export function SaleEventList({
   const bundlesEnabled = useFeatureFlag("sale_event_bundles");
   const [confirm, confirmDialog] = useConfirm();
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [resultsOf, setResultsOf] = React.useState<SaleResultsTarget | null>(
+    null,
+  );
   // Төлөв цагаас хамаарна — серверийн рендерт биш, хөтөч дээр тооцно.
   const [now, setNow] = React.useState<number | null>(null);
   React.useEffect(() => setNow(Date.now()), []);
@@ -132,6 +140,10 @@ export function SaleEventList({
   return (
     <div className="space-y-6">
       {confirmDialog}
+      <SaleResultsSheet
+        target={resultsOf}
+        onOpenChange={(open) => !open && setResultsOf(null)}
+      />
       <PageHeader
         title="Арга хэмжээ"
         count={rows.length}
@@ -160,6 +172,9 @@ export function SaleEventList({
                 busy={busyId === e.id}
                 onStop={(phase) => stop(e, phase)}
                 onRemove={() => remove(e)}
+                onResults={() =>
+                  setResultsOf({ kind: "event", id: e.id, name: e.name })
+                }
               />
             </li>
           ))}
@@ -178,6 +193,7 @@ function EventCard({
   busy,
   onStop,
   onRemove,
+  onResults,
 }: {
   event: SaleEventAdminRow;
   now: number | null;
@@ -187,6 +203,7 @@ function EventCard({
   busy: boolean;
   onStop: (phase: SaleEventPhase) => void;
   onRemove: () => void;
+  onResults: () => void;
 }) {
   const phase = now == null ? null : saleEventPhase(e, now);
   const scope = eventScopeSummary(
@@ -278,6 +295,12 @@ function EventCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {(phase === "live" || phase === "ended") && (
+              <DropdownMenuItem onSelect={onResults}>
+                <ChartColumn />
+                Үр дүн
+              </DropdownMenuItem>
+            )}
             {canStop && (
               <DropdownMenuItem asChild>
                 <a

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { PhaseBadge } from "@/features/sale-events/components/phase-badge";
 import { cn } from "@/lib/utils";
 import { formatPcts, formatSalePeriod, type SaleSummary } from "../lib";
+import { SaleRowMenu } from "./sale-row-menu";
 
 export const NEW_SALE_HREF = "/admin/sales/new";
 
@@ -51,53 +52,59 @@ export function SaleList({ rows }: { rows: SaleSummary[] }) {
               <Card
                 className={cn("relative", s.phase === "ended" && "bg-card/60")}
               >
-                <CardContent className="space-y-1 p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2
-                      className={cn(
-                        "font-serif text-lg font-semibold wrap-break-word",
-                        s.unnamed && "text-muted-foreground italic",
-                      )}
-                    >
-                      {/* Карт бүхэлдээ дарагдана. */}
-                      <Link
-                        href={`/admin/sales/${s.id}`}
-                        className="after:absolute after:inset-0 after:rounded-[inherit]"
+                <CardContent className="flex items-start gap-4 p-4 sm:p-5">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2
+                        className={cn(
+                          "font-serif text-lg font-semibold wrap-break-word",
+                          s.unnamed && "text-muted-foreground italic",
+                        )}
                       >
-                        {s.name}
-                      </Link>
-                    </h2>
-                    <PhaseBadge
-                      phase={s.phase === "active" ? "live" : s.phase}
-                    />
-                  </div>
-                  <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <CalendarRange className="size-3.5" />
-                      {formatSalePeriod(s.startsAt, s.endsAt)}
-                    </span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Package className="size-3.5" />
-                      {s.productCount} бараа
-                    </span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Percent className="size-3.5" />
-                      {Object.keys(s.pcts).length === 0 ||
-                      (s.customCount > 0 && s.customCount === s.productCount)
-                        ? "Бараа бүрт тусдаа хувь"
-                        : formatPcts(s.pcts)}
-                    </span>
-                    {s.customCount > 0 && s.customCount < s.productCount && (
-                      <span className="bg-secondary text-foreground rounded-full px-2 py-0.5 tabular-nums">
-                        {s.customCount} бараа тусдаа хувьтай
+                        {/* Карт бүхэлдээ дарагдана. */}
+                        <Link
+                          href={`/admin/sales/${s.id}`}
+                          className="after:absolute after:inset-0 after:rounded-[inherit]"
+                        >
+                          {s.name}
+                        </Link>
+                      </h2>
+                      <PhaseBadge
+                        phase={s.phase === "active" ? "live" : s.phase}
+                      />
+                    </div>
+                    <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <CalendarRange className="size-3.5" />
+                        {formatSalePeriod(s.startsAt, s.endsAt)}
                       </span>
-                    )}
-                  </p>
-                  {s.unnamed && (
-                    <p className="text-muted-foreground text-xs">
-                      Нэргүйгээр тавьсан хуучин хямдрал. Нээж нэр өгвөл нэг
-                      нэртэй хямдрал болно.
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Package className="size-3.5" />
+                        {s.productCount} бараа
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Percent className="size-3.5" />
+                        {Object.keys(s.pcts).length === 0 ||
+                        (s.customCount > 0 && s.customCount === s.productCount)
+                          ? "Бараа бүрт тусдаа хувь"
+                          : formatPcts(s.pcts)}
+                      </span>
+                      {s.customCount > 0 && s.customCount < s.productCount && (
+                        <span className="bg-secondary text-foreground rounded-full px-2 py-0.5 tabular-nums">
+                          {s.customCount} бараа тусдаа хувьтай
+                        </span>
+                      )}
                     </p>
+                    {s.unnamed && (
+                      <p className="text-muted-foreground text-xs">
+                        Нэргүйгээр тавьсан хуучин хямдрал. Нээж нэр өгвөл нэг
+                        нэртэй хямдрал болно.
+                      </p>
+                    )}
+                  </div>
+                  {/* Үр дүн: нэг хямдрал (Нэргүй бүлэг биш), эхэлсэн. */}
+                  {!s.unnamed && s.phase !== "scheduled" && (
+                    <SaleRowMenu id={s.id} name={s.name} />
                   )}
                 </CardContent>
               </Card>
