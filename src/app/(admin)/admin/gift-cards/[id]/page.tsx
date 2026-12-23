@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarDays, Coins } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { getAdminGiftCard } from "@/features/gift-cards/admin-api";
@@ -8,6 +8,7 @@ import { getGiftCardByToken } from "@/features/gift-cards/server";
 import { GiftCardFace } from "@/features/gift-cards/components/gift-card-face";
 import { GiftCardAdminActions } from "@/features/gift-cards/components/admin/gift-card-admin-actions";
 import { GIFT_STATUS_LABEL } from "@/features/gift-cards/lib";
+import { CustomerLink, InfoChip } from "@/features/admin/components/info-chip";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Бэлгийн карт" };
@@ -55,7 +56,13 @@ export default async function AdminGiftCardPage({
     ["Дүн", formatPrice(card.amount)],
     ["Загвар", card.designTitle],
     ["Захиалга", <Link key="o" href={`/admin/orders/${card.orderId}`} className="underline">{card.orderNo}</Link>],
-    ["Худалдан авагч", `${card.buyerName ?? "—"} ${card.buyerPhone ?? ""}`],
+    [
+      "Худалдан авагч",
+      <span key="b" className="inline-flex flex-wrap items-center gap-x-2">
+        <CustomerLink userId={card.buyerId}>{card.buyerName ?? "—"}</CustomerLink>
+        {card.buyerPhone && <span className="text-muted-foreground tabular-nums">{card.buyerPhone}</span>}
+      </span>,
+    ],
     ["Хэнд / хэнээс", `${card.recipientName} / ${card.fromName}`],
     ["Имэйл", card.recipientEmail ?? "Өөрөө өгнө"],
     ["Товлосон", card.sendAt ? formatDateTime(card.sendAt) : "—"],
@@ -63,9 +70,16 @@ export default async function AdminGiftCardPage({
     ["Хугацаа", card.expiresAt ? formatDateTime(card.expiresAt) : "—"],
     [
       "Оноо болгосон",
-      card.redeemedAt
-        ? `${formatDateTime(card.redeemedAt)} · ${card.redeemedByName ?? ""} ${card.redeemedByPhone ?? ""} · ${(card.points ?? 0).toLocaleString("mn-MN")} V point`
-        : "—",
+      card.redeemedAt ? (
+        <span key="r" className="inline-flex flex-wrap items-center gap-1.5">
+          <CustomerLink userId={card.redeemedById}>{card.redeemedByName ?? "Хэрэглэгч"}</CustomerLink>
+          {card.redeemedByPhone && <span className="text-muted-foreground tabular-nums">{card.redeemedByPhone}</span>}
+          <InfoChip icon={CalendarDays}>{formatDateTime(card.redeemedAt)}</InfoChip>
+          <InfoChip icon={Coins}>{(card.points ?? 0).toLocaleString("en-US")} V point</InfoChip>
+        </span>
+      ) : (
+        "—"
+      ),
     ],
   ];
 

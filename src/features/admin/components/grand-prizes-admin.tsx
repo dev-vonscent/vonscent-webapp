@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -23,6 +22,7 @@ import { toast } from "@/lib/toast";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { GrandAdminRow } from "@/features/admin/api";
+import { CustomerLink, InfoChip } from "@/features/admin/components/info-chip";
 import type { GrandPrizeState } from "@/features/lucky-wheel/types";
 
 const STATE: Record<
@@ -46,65 +46,30 @@ const ORDER: GrandPrizeState[] = [
 
 const GENDER = { male: "Эрэгтэй", female: "Эмэгтэй" } as const;
 
-const CHIP =
-  "bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs [&>svg]:size-3.5 [&>svg]:shrink-0";
-const CHIP_LINK = `${CHIP} hover:bg-secondary/70 hover:text-foreground`;
-
-/** Нэг мэдээллийн chip; href өгвөл холбоос. */
-function Chip({
-  icon: Icon,
-  href,
-  title,
-  className,
-  children,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  href?: string;
-  title?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const body = (
-    <>
-      <Icon aria-hidden />
-      {children}
-    </>
-  );
-  return href ? (
-    <Link href={href} title={title} className={cn(CHIP_LINK, className)}>
-      {body}
-    </Link>
-  ) : (
-    <span title={title} className={cn(CHIP, className)}>
-      {body}
-    </span>
-  );
-}
-
 /** Энэ шагналыг хожсон эргүүлэлт ямар эрхээр хийгдсэн. */
 function SpinSource({ row: r }: { row: GrandAdminRow }) {
   if (r.spinType === "paid") {
     return (
-      <Chip icon={Coins} title="Эргүүлэлтийн эрх">
+      <InfoChip icon={Coins} title="Эргүүлэлтийн эрх">
         {r.pointsSpent.toLocaleString("en-US")} V point-оор
-      </Chip>
+      </InfoChip>
     );
   }
   if (r.spinType === "order") {
     return (
-      <Chip
+      <InfoChip
         icon={Ticket}
         title="Эргүүлэх эрх өгсөн захиалга"
         href={r.creditOrderId ? `/admin/orders/${r.creditOrderId}` : undefined}
       >
         Захиалгын эрх{r.creditOrderNo ? ` · ${r.creditOrderNo}` : ""}
-      </Chip>
+      </InfoChip>
     );
   }
   return (
-    <Chip icon={Sparkles} title="Эргүүлэлтийн эрх">
+    <InfoChip icon={Sparkles} title="Эргүүлэлтийн эрх">
       Үнэгүй
-    </Chip>
+    </InfoChip>
   );
 }
 
@@ -171,12 +136,7 @@ export function GrandPrizesAdmin({ rows }: { rows: GrandAdminRow[] }) {
               >
                 <div className="min-w-0 space-y-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    <Link
-                      href={`/admin/customers/${r.userId}`}
-                      className="hover:text-gold-strong underline-offset-4 hover:underline"
-                    >
-                      {r.customer}
-                    </Link>
+                    <CustomerLink userId={r.userId}>{r.customer}</CustomerLink>
                     {r.phone && (
                       <span className="text-muted-foreground font-normal">
                         {r.phone}
@@ -187,36 +147,36 @@ export function GrandPrizesAdmin({ rows }: { rows: GrandAdminRow[] }) {
                     </Badge>
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <Chip icon={CalendarDays}>
+                    <InfoChip icon={CalendarDays}>
                       Хожсон {formatDate(r.wonAt)}
-                    </Chip>
+                    </InfoChip>
                     <SpinSource row={r} />
                     {r.kind === "product" && (
-                      <Chip icon={Gift} title="Шагнал">
+                      <InfoChip icon={Gift} title="Шагнал">
                         {r.productName ?? r.label}
                         {r.ml ? ` ${r.ml}мл` : ""}
-                      </Chip>
+                      </InfoChip>
                     )}
                     {r.bundleName && (
-                      <Chip icon={Gift} title="Шагналын багц">
+                      <InfoChip icon={Gift} title="Шагналын багц">
                         {r.gender ? `${GENDER[r.gender]}: ` : ""}
                         {r.bundleName}
-                      </Chip>
+                      </InfoChip>
                     )}
                     {r.orderNo && r.orderId && (
-                      <Chip
+                      <InfoChip
                         icon={Package}
                         title="Шагнал хамт явсан захиалга"
                         href={`/admin/orders/${r.orderId}`}
                       >
                         Илгээсэн · {r.orderNo}
-                      </Chip>
+                      </InfoChip>
                     )}
                     {r.expiresAt &&
                       (r.state === "choose" ||
                         r.state === "ready" ||
                         r.state === "expired") && (
-                        <Chip
+                        <InfoChip
                           icon={Clock}
                           className={cn(
                             r.state === "expired" &&
@@ -225,7 +185,7 @@ export function GrandPrizesAdmin({ rows }: { rows: GrandAdminRow[] }) {
                         >
                           {r.state === "expired" ? "Дууссан" : "Дуусах"}{" "}
                           {formatDate(r.expiresAt)}
-                        </Chip>
+                        </InfoChip>
                       )}
                   </div>
                 </div>

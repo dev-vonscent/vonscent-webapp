@@ -130,6 +130,7 @@ export default async function AdminReviewsPage({
       moderatedAt: r.moderated_at,
       authorName: byId.get(r.user_id)?.full_name?.trim() || null,
       authorPhone: byId.get(r.user_id)?.phone ?? null,
+      authorId: r.user_id,
       targetName: r.product
         ? `${r.product.brand} ${r.product.name}`
         : (r.collection?.name ?? "Устгагдсан"),
