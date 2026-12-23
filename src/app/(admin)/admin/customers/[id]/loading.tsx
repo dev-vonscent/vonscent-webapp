@@ -32,8 +32,8 @@ export default function Loading() {
           </div>
         </div>
         <div className="hairline-t grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12">
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-5">
-            {Array.from({ length: 4 }).map((_, i) => (
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
                 className={i === 0 ? "col-span-2 space-y-2" : "space-y-2"}

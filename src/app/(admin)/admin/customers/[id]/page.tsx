@@ -308,7 +308,7 @@ export default async function AdminCustomerDetail({
         )}
 
         <div className="hairline-t grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-12">
-          <dl className="grid grid-cols-2 content-start gap-6 sm:grid-cols-5">
+          <dl className="grid grid-cols-2 content-start gap-6 sm:grid-cols-4">
             <Figure
               lead
               label="Нийт зарцуулсан"
@@ -321,14 +321,6 @@ export default async function AdminCustomerDetail({
                 summary.total > summary.paid
                   ? `нийт ${summary.total}`
                   : undefined
-              }
-            />
-            <Figure
-              label="Дундаж сагс"
-              value={
-                summary.paid
-                  ? formatPrice(Math.round(summary.spend / summary.paid))
-                  : "—"
               }
             />
             <Figure
