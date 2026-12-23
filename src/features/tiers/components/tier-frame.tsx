@@ -124,9 +124,12 @@ export function TierFrame({
   avatarSize,
   imageSizes,
   badge,
+  priority,
   children,
 }: {
   tier: UserTierKey;
+  /** Хуудасны LCP зураг бол (ж: админы хэрэглэгчийн хавтас) — шууд ачаална. */
+  priority?: boolean;
   /** Аватарын хэмжээ, px — өгвөл `--avatar`-ыг дарна (className-ээс хялбар). */
   avatarSize?: number;
   /**
@@ -197,6 +200,7 @@ export function TierFrame({
             ? `${Math.ceil(avatarSize / (2 * frame.r))}px`
             : "(min-width: 640px) 240px, 180px")
         }
+        priority={priority}
         className="pointer-events-none object-contain select-none"
       />
       {/* Ойлт: зөвхөн хүрээний дүрсэн дээгүүр (маск = зураг өөрөө). */}

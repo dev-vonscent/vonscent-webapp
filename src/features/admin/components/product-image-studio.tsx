@@ -297,7 +297,9 @@ export function ProductImageStudio({
 
   /** Нэг хүсэлт: цутгах сав + галерейн савны зураг (туг vial_inventory). */
   async function putBottle(
-    body: { style: BottleStyle | null } | { vial: VialChoice; gallery: boolean },
+    body:
+      | { style: BottleStyle | null }
+      | { vial: VialChoice; gallery: boolean },
     success: () => string,
   ): Promise<boolean> {
     if (!productId || bottleBusy) return false;

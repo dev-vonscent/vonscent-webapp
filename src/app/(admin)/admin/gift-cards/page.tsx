@@ -13,6 +13,7 @@ import {
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterChip } from "@/features/admin/components/filter-chip";
+import { CustomerLink } from "@/features/admin/components/info-chip";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   ADMIN_GIFT_STATUSES,
@@ -143,9 +144,19 @@ export default async function AdminGiftCardsPage({
                     <div className="text-muted-foreground text-xs">
                       {c.recipientEmail ?? "Өөрөө өгнө"}
                     </div>
+                    {c.redeemedById && (
+                      <div className="mt-1 text-xs">
+                        <span className="text-muted-foreground">Ашигласан: </span>
+                        <CustomerLink userId={c.redeemedById}>
+                          {c.redeemedByName?.trim() || c.redeemedByPhone || "Хэрэглэгч"}
+                        </CustomerLink>
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>
-                    <div>{c.buyerName || c.fromName}</div>
+                    <CustomerLink userId={c.buyerId} className="block">
+                      {c.buyerName || c.fromName}
+                    </CustomerLink>
                     <div className="text-muted-foreground text-xs">
                       {c.buyerPhone ?? ""} · {c.orderNo}
                     </div>

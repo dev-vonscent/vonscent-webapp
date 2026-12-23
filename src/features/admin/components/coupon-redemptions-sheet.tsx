@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { CustomerLink } from "@/features/admin/components/info-chip";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +84,9 @@ export function CouponRedemptionsSheet({
                 className="bg-secondary space-y-1 rounded-xl p-3 text-sm"
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-medium">{r.name || "Нэргүй"}</span>
+                  <CustomerLink userId={r.userId} className="font-medium">
+                    {r.name || "Нэргүй"}
+                  </CustomerLink>
                   {r.phone && (
                     <span className="text-muted-foreground">{r.phone}</span>
                   )}

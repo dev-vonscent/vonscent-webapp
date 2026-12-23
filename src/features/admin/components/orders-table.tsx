@@ -307,9 +307,7 @@ export function OrdersTable({
       enableSorting: false,
       header: () => (
         <Checkbox
-          checked={
-            allTargetsSelected ? true : someOn ? "indeterminate" : false
-          }
+          checked={allTargetsSelected ? true : someOn ? "indeterminate" : false}
           disabled={selectAllTargets.length === 0 && !someOn}
           onCheckedChange={(v) =>
             setSelected(

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { CustomerLink } from "@/features/admin/components/info-chip";
 import Link from "next/link";
 import { fieldErrorClass } from "@/components/ui/form-field";
 import { useRouter } from "next/navigation";
@@ -148,7 +149,9 @@ export function CouponTable({
                 </div>
                 {hasOwner && c.user_id && (
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
-                    <span>{owner?.full_name || "Нэргүй"}</span>
+                    <CustomerLink userId={c.user_id}>
+                      {owner?.full_name || "Нэргүй"}
+                    </CustomerLink>
                     {owner?.phone && (
                       <span className="text-muted-foreground tabular-nums">
                         {owner.phone}
@@ -226,7 +229,9 @@ export function CouponTable({
                     <td className="px-4 py-3">
                       {c.user_id ? (
                         <>
-                          <div>{owner?.full_name || "Нэргүй"}</div>
+                          <CustomerLink userId={c.user_id} className="block">
+                            {owner?.full_name || "Нэргүй"}
+                          </CustomerLink>
                           {owner?.phone && (
                             <div className="text-muted-foreground text-xs tabular-nums">
                               {owner.phone}

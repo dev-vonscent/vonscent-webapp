@@ -459,6 +459,14 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-field-edge: var(--field-edge);
+  /* Админы нимгэн тусгаарлагч (`.hairline-*`, base layer) ба явцын шугам /
+     багананы хоосон зам (`hairline-strong`). Theme бүрийн foreground-оос. */
+  --color-hairline: color-mix(in oklab, var(--foreground) 11%, transparent);
+  --color-hairline-strong: color-mix(
+    in oklab,
+    var(--foreground) 16%,
+    transparent
+  );
   --color-digit-edge: var(--digit-edge);
   /* Гуравдагч талын брэндийн өнгө (чатын дугуй цэс) — theme-ээс үл хамаарна.
      Gradient хэрэглэхгүй тул Instagram-ийнх ганц өнгө. */
@@ -896,6 +904,18 @@
      `--warning-edge`-ээс (dark: --warning 40%, light: шар). */
   .warning-callout {
     border: 1px solid var(--warning-edge) !important;
+  }
+  /* Гурав дахь үл хамаарах: админы нимгэн тусгаарлагч (клиент админ
+     хуудсанд border зөвшөөрсөн, 2026-12-23). Дэлгүүрийн хуудсанд бүү
+     хэрэглэ. `--color-hairline` нь foreground-оос холилдох тул бүх theme-д. */
+  .hairline-t {
+    border-top: 1px solid var(--color-hairline) !important;
+  }
+  .hairline-b {
+    border-bottom: 1px solid var(--color-hairline) !important;
+  }
+  .hairline-divide > * + * {
+    border-top: 1px solid var(--color-hairline) !important;
   }
   /* Focus, the vonscent way.
      Pointer interaction stays completely clean — no ring on click or tap.

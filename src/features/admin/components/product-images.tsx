@@ -190,11 +190,11 @@ export function useProductGallery({
           images: next
             .filter((img) => img.id)
             .map((img, i) => ({
-            id: img.id,
-            alt: img.alt,
-            sortOrder: i,
-            isVisible: img.visible,
-          })),
+              id: img.id,
+              alt: img.alt,
+              sortOrder: i,
+              isVisible: img.visible,
+            })),
         },
         "Зургийн дараалал хадгалагдсангүй",
       );
@@ -348,8 +348,7 @@ export function useProductGallery({
     setPendingCounts,
     errors,
     full,
-    dismissError: (message) =>
-      setErrors((e) => e.filter((m) => m !== message)),
+    dismissError: (message) => setErrors((e) => e.filter((m) => m !== message)),
     upload,
     replaceImages: notify,
     remove,
@@ -492,7 +491,6 @@ function SortableTile({
           )}
         </button>
       </div>
-
     </li>
   );
 }
@@ -527,10 +525,10 @@ function EditImageDialog({
       <DialogContent className="max-w-2xl">
         <DialogTitle>Зураг засварлах</DialogTitle>
         <DialogDescription>
-          Юуг өөрчлөхөө бичнэ үү. Бичсэн зүйл яг тэр чигээрээ AI руу очих ба
-          энэ зураг өөрөө лавлах болно (хүрээг нь 1:1 болгох мөр л ард нь
-          залгагдана). Үр дүн нь галерейд ШИНЭ зураг болж нэмэгдэнэ — энэ
-          зураг байрандаа үлдэнэ.
+          Юуг өөрчлөхөө бичнэ үү. Бичсэн зүйл яг тэр чигээрээ AI руу очих ба энэ
+          зураг өөрөө лавлах болно (хүрээг нь 1:1 болгох мөр л ард нь
+          залгагдана). Үр дүн нь галерейд ШИНЭ зураг болж нэмэгдэнэ — энэ зураг
+          байрандаа үлдэнэ.
         </DialogDescription>
 
         {img && (
@@ -560,11 +558,7 @@ function EditImageDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Болих
           </Button>
-          <Button
-            type="button"
-            disabled={!text}
-            onClick={() => onSubmit(text)}
-          >
+          <Button type="button" disabled={!text} onClick={() => onSubmit(text)}>
             <Sparkles className="size-4" />
             Засварлах
           </Button>
@@ -729,7 +723,8 @@ export function GalleryDropzone({ g }: { g: GalleryController }) {
         onDrop={(e) => {
           e.preventDefault();
           setDropActive(false);
-          if (!g.full && e.dataTransfer.files.length) g.upload(e.dataTransfer.files);
+          if (!g.full && e.dataTransfer.files.length)
+            g.upload(e.dataTransfer.files);
         }}
         onClick={() => inputRef.current?.click()}
         className={`field-edge flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-lg px-4 py-7 text-center transition-colors disabled:cursor-default disabled:opacity-50 ${

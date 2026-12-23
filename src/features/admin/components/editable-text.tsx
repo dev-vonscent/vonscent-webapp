@@ -61,7 +61,7 @@ export function EditableText({
       className={cn(
         "group/edit outline-cta relative min-w-[3ch] rounded-xs outline-offset-2",
         block ? "grid" : "inline-grid max-w-full",
-        !disabled && "hover:outline-1 focus-within:outline-2",
+        !disabled && "focus-within:outline-2 hover:outline-1",
         invalid && "outline-destructive outline-2",
         className,
       )}
@@ -100,7 +100,7 @@ export function EditableText({
           }
         }}
         className={cn(
-          "col-start-1 row-start-1 w-full min-w-0 resize-none overflow-hidden wrap-break-word outline-none [text-align:inherit] [text-transform:inherit] disabled:cursor-default",
+          "col-start-1 row-start-1 w-full min-w-0 resize-none overflow-hidden [text-align:inherit] wrap-break-word [text-transform:inherit] outline-none disabled:cursor-default",
           fallback
             ? "placeholder:text-current"
             : "placeholder:text-muted-foreground placeholder:font-normal",

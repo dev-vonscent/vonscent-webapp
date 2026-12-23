@@ -110,6 +110,8 @@ export interface AdminReview {
   moderatedAt: string | null;
   authorName: string | null;
   authorPhone: string | null;
+  /** Админд хэрэглэгчийн хуудас руу холбоно. */
+  authorId: string | null;
   /** «Брэнд Нэр» эсвэл багцын нэр. */
   targetName: string;
   /** `/products/<slug>` эсвэл `/collections/<slug>`; олдохгүй бол null. */

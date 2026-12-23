@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getStaffUser } from "@/lib/auth/guard";
 import { callRpc } from "@/lib/supabase/rpc";
 import type {
   OrderRow,
@@ -69,7 +71,7 @@ import { ubStartOfDay, ubStartOfMonth } from "@/lib/time";
 import { getBaseCollections } from "@/features/collections/api";
 import { grandPrizeState } from "@/features/lucky-wheel/prize-state";
 import type { GrandPrizeState, MissTip } from "@/features/lucky-wheel/types";
-import { GRAND_BUNDLE_ML } from "@/lib/constants";
+import { CUSTOMER_LEDGER_LIMIT, GRAND_BUNDLE_ML } from "@/lib/constants";
 import { effectivePrice } from "@/features/products/sale";
 
 /**
@@ -1217,10 +1219,33 @@ export async function getAdminProduct(
   return product;
 }
 
-export async function getCustomerDetail(id: string): Promise<{
-  profile: ProfileRow;
+export interface CustomerLedgerRow {
+  id: string;
+  delta: number;
+  reason: string;
+  created_at: string;
+  /** false = захиалгын оноо түгжээтэй (үлдэгдэлд ороогүй). */
+  released: boolean;
+  order: { id: string; order_no: string; order_type: string } | null;
+  gift_card: { code: string } | null;
+  /** `admin_adjust` мөрийг зассан ажилтан (0240). */
+  actor: { full_name: string | null } | null;
+  /** `admin_adjust` мөрийн шалтгаан (0242). 0242-оос өмнө null. */
+  note?: string | null;
+}
+
+export async function getCustomerDetail(
+  id: string,
+  /** V point түүхийн дээд мөр — «Цааш үзэх» илүүг хүснэ. */
+  ledgerLimit: number = CUSTOMER_LEDGER_LIMIT,
+): Promise<{
+  profile: ProfileRow & { sms_marketing_opt_out_at?: string | null };
   orders: OrderRow[];
-  ledger: { id: string; delta: number; reason: string; created_at: string }[];
+  ledger: CustomerLedgerRow[];
+  /** `CUSTOMER_LEDGER_LIMIT`-ээс олон мөр бий — хуудас «сүүлийн N» гэж хэлнэ. */
+  ledgerHasMore: boolean;
+  /** Түүхийг уншиж чадсангүй — хоосон түүхээс ялгаж харуулна. */
+  ledgerFailed: boolean;
 } | null> {
   const supabase = await createClient();
   if (!supabase) return null;
@@ -1232,27 +1257,60 @@ export async function getCustomerDetail(id: string): Promise<{
   const profile = data as ProfileRow | null;
   if (!profile) return null;
 
-  const [{ data: orders }, { data: ledger }] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("*")
-      .eq("user_id", id)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("loyalty_ledger")
-      .select("id, delta, reason, created_at")
-      .eq("user_id", id)
-      .order("created_at", { ascending: false })
-      .limit(20),
-  ]);
+  const [{ data: orders }, { data: ledgerData, error: ledgerError }] =
+    await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .eq("user_id", id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("loyalty_ledger")
+        .select(
+          "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card_id, actor:profiles!loyalty_ledger_actor_fkey(full_name), note",
+        )
+        .eq("user_id", id)
+        // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.
+        .neq("delta", 0)
+        .order("created_at", { ascending: false })
+        // +1: илүү мөр байгаа эсэхийг мэдэхийн тулд.
+        .limit(ledgerLimit + 1),
+    ]);
+  if (ledgerError) console.error("customer ledger", ledgerError.message);
+  const fetched =
+    (ledgerData as unknown as
+      | (Omit<CustomerLedgerRow, "gift_card"> & {
+          gift_card_id: string | null;
+        })[]
+      | null) ?? [];
+  const ledgerHasMore = fetched.length > ledgerLimit;
+  const rows = fetched.slice(0, ledgerLimit);
+
+  // `gift_cards`-д authenticated эрх байхгүй (код нууц) — embed хийвэл бүх
+  // query «permission denied» болж түүх бүхэлдээ алга болдог. Кодыг ажилтан
+  // мөн эсэхийг шалгаад service role-оор тусад нь уншина.
+  const cardIds = [
+    ...new Set(rows.map((r) => r.gift_card_id).filter((v): v is string => !!v)),
+  ];
+  const codes = new Map<string, string>();
+  if (cardIds.length > 0 && (await getStaffUser())) {
+    const { data: cards } = (await createAdminClient()
+      ?.from("gift_cards")
+      .select("id, code")
+      .in("id", cardIds)) ?? { data: null };
+    for (const c of (cards as { id: string; code: string }[] | null) ?? [])
+      codes.set(c.id, c.code);
+  }
 
   return {
     profile,
     orders: (orders as OrderRow[] | null) ?? [],
-    ledger:
-      (ledger as
-        | { id: string; delta: number; reason: string; created_at: string }[]
-        | null) ?? [],
+    ledgerHasMore,
+    ledgerFailed: Boolean(ledgerError),
+    ledger: rows.map(({ gift_card_id, ...r }) => {
+      const code = gift_card_id ? codes.get(gift_card_id) : undefined;
+      return { ...r, gift_card: code ? { code } : null };
+    }),
   };
 }
 
@@ -1799,6 +1857,14 @@ export interface GrandAdminRow {
   ml: number | null;
   orderId: string | null;
   orderNo: string | null;
+  /** Хэрэглэгчийн хуудас руу холбох. */
+  userId: string;
+  /** Эргүүлэлтийн эрх: үнэгүй / V point-оор / захиалгаас (0129). */
+  spinType: "free" | "paid" | "order";
+  pointsSpent: number;
+  /** `order` эрхийг өгсөн захиалга. */
+  creditOrderId: string | null;
+  creditOrderNo: string | null;
 }
 
 /** A base bundle the admin can offer as the grand prize. */
@@ -1972,7 +2038,7 @@ async function getGrandAdminRows(
   const { data } = await supabase
     .from("spin_wheel_spins")
     .select(
-      "id, kind, label, user_id, created_at, expires_at, bundle_collection_id, bundle_gender, claim_order_id, fulfilled_at, ml, collections:bundle_collection_id(name), products:product_id(name, brand), orders:claim_order_id(order_no)",
+      "id, kind, label, user_id, created_at, expires_at, bundle_collection_id, bundle_gender, claim_order_id, fulfilled_at, ml, spin_type, points_spent, credit_order_id, collections:bundle_collection_id(name), products:product_id(name, brand), orders:claim_order_id(order_no), credit:credit_order_id(order_no)",
     )
     .in("kind", ["bundle", "product"])
     .order("created_at", { ascending: false })
@@ -1992,6 +2058,10 @@ async function getGrandAdminRows(
     collections: { name: string } | null;
     products: { name: string; brand: string } | null;
     orders: { order_no: string } | null;
+    spin_type: "free" | "paid" | "order";
+    points_spent: number;
+    credit_order_id: string | null;
+    credit: { order_no: string } | null;
   }[];
   if (rows.length === 0) return [];
 
@@ -2028,6 +2098,11 @@ async function getGrandAdminRows(
       ml: r.ml,
       orderId: r.claim_order_id,
       orderNo: r.orders?.order_no ?? null,
+      userId: r.user_id,
+      spinType: r.spin_type,
+      pointsSpent: r.points_spent,
+      creditOrderId: r.credit_order_id,
+      creditOrderNo: r.credit?.order_no ?? null,
     };
   });
 }

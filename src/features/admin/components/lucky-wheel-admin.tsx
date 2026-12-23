@@ -218,11 +218,7 @@ export function LuckyWheelAdmin({
           {prizes.length} нүд · дундаж {formatPrice(Math.round(perSpin))} /
           эргэлт
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setDialog("tips")}
-        >
+        <Button variant="outline" size="sm" onClick={() => setDialog("tips")}>
           <Lightbulb className="size-4" />
           Зөвлөгөө ({settings.missTips.length})
         </Button>
@@ -300,24 +296,24 @@ export function LuckyWheelAdmin({
               items={rows.map((p) => p.id)}
               strategy={verticalListSortingStrategy}
             >
-          <ol className="divide-muted/60 divide-y">
-            {rows.map((p, i) => (
-              <PrizeRow
-                key={p.id}
-                prize={p}
-                index={i}
-                share={total > 0 ? (Number(p.weight) / total) * 100 : 0}
-                busy={busy}
-                canDelete={rows.length > 2}
-                onEdit={() =>
-                  requestAnimationFrame(() =>
-                    setEditing({ index: i, draft: toDraft(p) }),
-                  )
-                }
-                onDelete={() => requestAnimationFrame(() => void remove(i))}
-              />
-            ))}
-          </ol>
+              <ol className="divide-muted/60 divide-y">
+                {rows.map((p, i) => (
+                  <PrizeRow
+                    key={p.id}
+                    prize={p}
+                    index={i}
+                    share={total > 0 ? (Number(p.weight) / total) * 100 : 0}
+                    busy={busy}
+                    canDelete={rows.length > 2}
+                    onEdit={() =>
+                      requestAnimationFrame(() =>
+                        setEditing({ index: i, draft: toDraft(p) }),
+                      )
+                    }
+                    onDelete={() => requestAnimationFrame(() => void remove(i))}
+                  />
+                ))}
+              </ol>
             </SortableContext>
           </DndContext>
         </CardContent>
@@ -337,7 +333,9 @@ export function LuckyWheelAdmin({
             else next[editing.index] = draft;
             return persist(
               next,
-              editing.index === null ? "Шагнал нэмэгдлээ" : "Шагнал хадгалагдлаа",
+              editing.index === null
+                ? "Шагнал нэмэгдлээ"
+                : "Шагнал хадгалагдлаа",
             );
           }}
         />

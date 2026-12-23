@@ -74,7 +74,11 @@ export function ManualSmsDialog({
         open={state != null}
         onOpenChange={(open) => !open && close()}
         title={
-          form ? (form.entry ? "Зардал засах" : "Зардал нэмэх") : "Гараар нэмсэн зардал"
+          form
+            ? form.entry
+              ? "Зардал засах"
+              : "Зардал нэмэх"
+            : "Гараар нэмсэн зардал"
         }
         description={
           form
@@ -86,7 +90,9 @@ export function ManualSmsDialog({
           <ManualSmsForm
             key={form.entry?.id ?? "new"}
             entry={form.entry}
-            onBack={form.fromList ? () => onStateChange({ view: "list" }) : undefined}
+            onBack={
+              form.fromList ? () => onStateChange({ view: "list" }) : undefined
+            }
             onDone={() => {
               router.refresh();
               onStateChange(form.fromList ? { view: "list" } : null);
@@ -96,7 +102,9 @@ export function ManualSmsDialog({
           <ManualSmsList
             entries={entries}
             onAdd={() => onStateChange({ view: "form", fromList: true })}
-            onEdit={(entry) => onStateChange({ view: "form", entry, fromList: true })}
+            onEdit={(entry) =>
+              onStateChange({ view: "form", entry, fromList: true })
+            }
             onDelete={(entry) => void remove(entry)}
           />
         )}
@@ -121,8 +129,8 @@ function ManualSmsList({
     return (
       <div className="flex flex-col items-center gap-4 py-8 text-center">
         <p className="text-muted-foreground max-w-xs text-sm text-pretty">
-          Гараар нэмсэн зардал алга. WeSend-ийн самбараас сурталчилгаа
-          илгээсэн бол энд оруулж нийт зардалдаа нэмнэ.
+          Гараар нэмсэн зардал алга. WeSend-ийн самбараас сурталчилгаа илгээсэн
+          бол энд оруулж нийт зардалдаа нэмнэ.
         </p>
         <Button onClick={onAdd}>
           <Plus /> Зардал нэмэх
@@ -188,10 +196,16 @@ function ManualSmsForm({
   onDone: () => void;
 }) {
   const today = ubDay();
-  const [sentOn, setSentOn] = React.useState(entry ? ubDay(entry.created_at) : today);
+  const [sentOn, setSentOn] = React.useState(
+    entry ? ubDay(entry.created_at) : today,
+  );
   const [note, setNote] = React.useState(entry?.note ?? "");
-  const [messages, setMessages] = React.useState(entry ? String(entry.messages) : "");
-  const [credits, setCredits] = React.useState(entry ? String(entry.credits) : "");
+  const [messages, setMessages] = React.useState(
+    entry ? String(entry.messages) : "",
+  );
+  const [credits, setCredits] = React.useState(
+    entry ? String(entry.credits) : "",
+  );
   const [error, setError] = React.useState<string>();
   const [busy, setBusy] = React.useState(false);
 
@@ -227,7 +241,12 @@ function ManualSmsForm({
   return (
     <form className="space-y-4" onSubmit={(e) => void save(e)}>
       <Field label="Илгээсэн огноо">
-        <DatePicker value={sentOn} onChange={setSentOn} clearable={false} max={today} />
+        <DatePicker
+          value={sentOn}
+          onChange={setSentOn}
+          clearable={false}
+          max={today}
+        />
       </Field>
       <Field label="Тайлбар">
         <Input
@@ -261,7 +280,8 @@ function ManualSmsForm({
           className="text-muted-foreground hover:text-foreground -mt-1 text-xs underline-offset-4 hover:underline"
           onClick={() => setCredits(String(estimate))}
         >
-          {formatNumber(count)} × {CREDITS_PER_SMS} = {formatNumber(estimate)}₮ гэж бөглөх
+          {formatNumber(count)} × {CREDITS_PER_SMS} = {formatNumber(estimate)}₮
+          гэж бөглөх
         </button>
       )}
       {error && (
