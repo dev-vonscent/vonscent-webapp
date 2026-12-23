@@ -1226,6 +1226,8 @@ export interface CustomerLedgerRow {
   released: boolean;
   order: { id: string; order_no: string; order_type: string } | null;
   gift_card: { code: string } | null;
+  /** `admin_adjust` мөрийг зассан ажилтан (0240). */
+  actor: { full_name: string | null } | null;
 }
 
 export async function getCustomerDetail(id: string): Promise<{
@@ -1252,7 +1254,7 @@ export async function getCustomerDetail(id: string): Promise<{
     supabase
       .from("loyalty_ledger")
       .select(
-        "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card:gift_cards(code)",
+        "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card:gift_cards(code), actor:profiles!loyalty_ledger_actor_fkey(full_name)",
       )
       .eq("user_id", id)
       // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.

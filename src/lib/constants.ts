@@ -1398,4 +1398,5 @@ export const LOYALTY_REASON_LABEL: Record<string, string> = {
   gift_card: "Бэлгийн карт",
   spin: "Хүрднээс хожсон",
   spin_cost: "Хүрд эргүүлсэн",
+  admin_adjust: "Админ тохируулсан",
 };
