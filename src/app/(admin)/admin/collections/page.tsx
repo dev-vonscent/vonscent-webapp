@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   CollectionAdmin,
@@ -39,7 +42,17 @@ export default async function AdminCollectionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Багц" count={collections.length} />
+      <PageHeader
+        title="Багц"
+        count={collections.length}
+        actions={
+          <Button asChild>
+            <Link href="/admin/collections/new">
+              <Plus className="size-4" /> Шинэ багц
+            </Link>
+          </Button>
+        }
+      />
       <CollectionAdmin
         collections={collections}
         generatingIds={generatingIds}

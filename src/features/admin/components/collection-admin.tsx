@@ -7,8 +7,7 @@ import { useRouter } from "next/navigation";
 import { adminFetch, mutate } from "@/features/admin/lib/mutate";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { toast } from "@/lib/toast";
-import { ImageIcon, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ImageIcon, Loader2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { GENDER_LABEL, type BottleStyle } from "@/lib/constants";
 
@@ -128,22 +127,13 @@ export function CollectionAdmin({
   return (
     <div className="space-y-6">
       {confirmDialog}
-      <div className="flex items-center justify-between">
-        <p className="text-muted-foreground text-sm">
-          {collections.length} багц
-        </p>
-        <Button asChild>
-          <Link href="/admin/collections/new">
-            <Plus className="size-4" /> Шинэ багц
-          </Link>
-        </Button>
-      </div>
-
       <div className="space-y-2">
         {collections.map((c) => (
+          // Мөр бүтнээрээ засах хуудас руу (нэрийн холбоосыг мөрөөр сунгана);
+          // устгах товч дээр нь `relative`-ээр гарч ирнэ.
           <div
             key={c.id}
-            className="bg-card flex items-center gap-3 rounded-xl p-3"
+            className="bg-card hover:bg-accent/40 relative flex items-center gap-3 rounded-xl p-3"
           >
             <CollectionThumb
               url={c.id in images ? images[c.id] : c.image_url}
@@ -151,7 +141,12 @@ export function CollectionAdmin({
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="font-medium">{c.name}</span>
+                <Link
+                  href={`/admin/collections/${c.id}/edit`}
+                  className="font-medium after:absolute after:inset-0 after:rounded-xl"
+                >
+                  {c.name}
+                </Link>
                 {!c.is_active && <Badge variant="secondary">Нуусан</Badge>}
                 {c.is_featured && <Badge>Онцлох</Badge>}
               </div>
@@ -160,16 +155,9 @@ export function CollectionAdmin({
                 {c.collection_items.length} үнэртэн
               </p>
             </div>
-            <Link
-              href={`/admin/collections/${c.id}/edit`}
-              className="text-muted-foreground hover:text-foreground p-2"
-              aria-label={`${c.name} багцыг засах`}
-            >
-              <Pencil className="size-4" />
-            </Link>
             <button
               onClick={() => remove(c.id, c.name)}
-              className="text-muted-foreground hover:text-destructive p-2"
+              className="text-muted-foreground hover:text-destructive relative p-2"
               aria-label={`${c.name} багцыг устгах`}
             >
               <Trash2 className="size-4" />
