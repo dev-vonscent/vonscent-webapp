@@ -59,7 +59,6 @@ export function EventStudio({
   now,
   bundleOptions = [],
   bundleStep = 100,
-  results = null,
 }: {
   row: SaleEventAdminRow | null;
   copyOf?: SaleEventAdminRow | null;
@@ -81,8 +80,6 @@ export function EventStudio({
   bundleOptions?: SaleEventBundleOption[];
   /** Багцын үнийн тэгшлэл (`settings.collection.roundTo`). */
   bundleStep?: number;
-  /** Эхэлсэн арга хэмжээний «Үр дүн» карт (сервер) — тойм алхмын эхэнд. */
-  results?: React.ReactNode;
 }) {
   const router = useRouter();
   const bannerEnabled = useFeatureFlag("hero_admin");
@@ -266,8 +263,6 @@ export function EventStudio({
             ))}
           </ul>
         )}
-
-        {isReview && results}
 
         {isReview ? (
           <StepReview
