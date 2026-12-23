@@ -1383,3 +1383,19 @@ export const NOTIFICATION_TOAST_DURATION_MS = 6_000;
  */
 export const SUPPORT_PHONE = "50553390";
 export const SUPPORT_HOURS = "09:00–21:00";
+
+/**
+ * `loyalty_ledger.reason` → хэрэглэгч ба админд харагдах нэр (RPC-үүдийн
+ * бичдэг утгууд). Шинэ reason нэмбэл энд нэм; танигдаагүй нь түүхий харагдана.
+ */
+export const LOYALTY_REASON_LABEL: Record<string, string> = {
+  earn: "Захиалгаас цугларсан",
+  redeem: "Захиалгад ашигласан",
+  cancel_reverse: "Захиалга цуцлагдсан",
+  cancel_pending: "Цуцлагдсан захиалгын оноо",
+  review: "Сэтгэгдлийн урамшуулал",
+  profile: "Мэдээлэл бөглөсний урамшуулал",
+  gift_card: "Бэлгийн карт",
+  spin: "Хүрднээс хожсон",
+  spin_cost: "Хүрд эргүүлсэн",
+};

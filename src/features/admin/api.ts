@@ -1217,10 +1217,21 @@ export async function getAdminProduct(
   return product;
 }
 
+export interface CustomerLedgerRow {
+  id: string;
+  delta: number;
+  reason: string;
+  created_at: string;
+  /** false = захиалгын оноо түгжээтэй (үлдэгдэлд ороогүй). */
+  released: boolean;
+  order: { id: string; order_no: string; order_type: string } | null;
+  gift_card: { code: string } | null;
+}
+
 export async function getCustomerDetail(id: string): Promise<{
   profile: ProfileRow;
   orders: OrderRow[];
-  ledger: { id: string; delta: number; reason: string; created_at: string }[];
+  ledger: CustomerLedgerRow[];
 } | null> {
   const supabase = await createClient();
   if (!supabase) return null;
@@ -1240,19 +1251,20 @@ export async function getCustomerDetail(id: string): Promise<{
       .order("created_at", { ascending: false }),
     supabase
       .from("loyalty_ledger")
-      .select("id, delta, reason, created_at")
+      .select(
+        "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card:gift_cards(code)",
+      )
       .eq("user_id", id)
+      // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.
+      .neq("delta", 0)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(30),
   ]);
 
   return {
     profile,
     orders: (orders as OrderRow[] | null) ?? [],
-    ledger:
-      (ledger as
-        | { id: string; delta: number; reason: string; created_at: string }[]
-        | null) ?? [],
+    ledger: (ledger as unknown as CustomerLedgerRow[] | null) ?? [],
   };
 }
 
