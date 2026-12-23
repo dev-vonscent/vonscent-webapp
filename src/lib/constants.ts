@@ -596,6 +596,18 @@ export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Супер админ",
 };
 
+/** Ажилтны эрхүүд — эрх солих / хориглохыг зөвхөн super_admin хийнэ. */
+export const STAFF_ROLES: readonly Role[] = [
+  "courier",
+  "operator",
+  "super_admin",
+];
+
+/** Админы хэрэглэгчийн хуудас: V point-ийн түүхийн дээд мөр (бүлэглэхээс өмнө). */
+export const CUSTOMER_LEDGER_LIMIT = 60;
+/** Сүүлийн төлсөн захиалгаас хойш ийм олон хоног өнгөрвөл «идэвхгүй». */
+export const CUSTOMER_DORMANT_DAYS = 90;
+
 /**
  * Гарах үед Supabase-ийн хариуг хэр удаан хүлээх вэ (мс).
  *

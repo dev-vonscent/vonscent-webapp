@@ -71,7 +71,7 @@ import { ubStartOfDay, ubStartOfMonth } from "@/lib/time";
 import { getBaseCollections } from "@/features/collections/api";
 import { grandPrizeState } from "@/features/lucky-wheel/prize-state";
 import type { GrandPrizeState, MissTip } from "@/features/lucky-wheel/types";
-import { GRAND_BUNDLE_ML } from "@/lib/constants";
+import { CUSTOMER_LEDGER_LIMIT, GRAND_BUNDLE_ML } from "@/lib/constants";
 import { effectivePrice } from "@/features/products/sale";
 
 /**
@@ -1233,9 +1233,13 @@ export interface CustomerLedgerRow {
 }
 
 export async function getCustomerDetail(id: string): Promise<{
-  profile: ProfileRow;
+  profile: ProfileRow & { sms_marketing_opt_out_at?: string | null };
   orders: OrderRow[];
   ledger: CustomerLedgerRow[];
+  /** `CUSTOMER_LEDGER_LIMIT`-ээс олон мөр бий — хуудас «сүүлийн N» гэж хэлнэ. */
+  ledgerHasMore: boolean;
+  /** Түүхийг уншиж чадсангүй — хоосон түүхээс ялгаж харуулна. */
+  ledgerFailed: boolean;
 } | null> {
   const supabase = await createClient();
   if (!supabase) return null;
@@ -1263,15 +1267,18 @@ export async function getCustomerDetail(id: string): Promise<{
         // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.
         .neq("delta", 0)
         .order("created_at", { ascending: false })
-        .limit(30),
+        // +1: илүү мөр байгаа эсэхийг мэдэхийн тулд.
+        .limit(CUSTOMER_LEDGER_LIMIT + 1),
     ]);
   if (ledgerError) console.error("customer ledger", ledgerError.message);
-  const rows =
+  const fetched =
     (ledgerData as unknown as
       | (Omit<CustomerLedgerRow, "gift_card"> & {
           gift_card_id: string | null;
         })[]
       | null) ?? [];
+  const ledgerHasMore = fetched.length > CUSTOMER_LEDGER_LIMIT;
+  const rows = fetched.slice(0, CUSTOMER_LEDGER_LIMIT);
 
   // `gift_cards`-д authenticated эрх байхгүй (код нууц) — embed хийвэл бүх
   // query «permission denied» болж түүх бүхэлдээ алга болдог. Кодыг ажилтан
@@ -1292,6 +1299,8 @@ export async function getCustomerDetail(id: string): Promise<{
   return {
     profile,
     orders: (orders as OrderRow[] | null) ?? [],
+    ledgerHasMore,
+    ledgerFailed: Boolean(ledgerError),
     ledger: rows.map(({ gift_card_id, ...r }) => {
       const code = gift_card_id ? codes.get(gift_card_id) : undefined;
       return { ...r, gift_card: code ? { code } : null };

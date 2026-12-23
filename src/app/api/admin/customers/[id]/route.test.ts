@@ -9,11 +9,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const ID = "7d3c1a52-9e0b-4f7e-8a51-2c6f0b9d4e11";
 const rpc = vi.fn();
 const update = vi.fn();
+let staffUser = { id: "staff-1", role: "operator" };
+let target: { is_blocked: boolean; role: string } = {
+  is_blocked: false,
+  role: "customer",
+};
 
 vi.mock("@/lib/env", () => ({ isSupabaseConfigured: true }));
+vi.mock("next/server", async (orig) => ({
+  ...(await orig<typeof import("next/server")>()),
+  // Хориг солигдоход WeSend синк `after()`-д явдаг — тестэд request scope алга.
+  after: vi.fn(),
+}));
 vi.mock("@/lib/wesend-contacts", () => ({ syncWeSendContact: vi.fn() }));
 vi.mock("@/lib/auth/guard", () => ({
-  getStaffUser: async () => ({ id: "staff-1", role: "operator" }),
+  getStaffUser: async () => staffUser,
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -21,7 +31,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
-          maybeSingle: async () => ({ data: { is_blocked: false } }),
+          maybeSingle: async () => ({ data: target }),
         }),
       }),
       update: (u: unknown) => {
@@ -47,6 +57,8 @@ function patch(body: unknown) {
 beforeEach(() => {
   rpc.mockReset();
   update.mockReset();
+  staffUser = { id: "staff-1", role: "operator" };
+  target = { is_blocked: false, role: "customer" };
 });
 
 describe("PATCH /api/admin/customers/[id] — V point", () => {
@@ -72,5 +84,49 @@ describe("PATCH /api/admin/customers/[id] — V point", () => {
     const res = await patch({ isBlocked: false });
     expect(res.status).toBe(200);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/admin/customers/[id] — хамгаалалт", () => {
+  it("өөрийнхөө эрхийг солих → 400 SELF_CHANGE", async () => {
+    staffUser = { id: ID, role: "super_admin" };
+    const res = await patch({ role: "customer" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "SELF_CHANGE" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("өөрийгөө хориглох → 400 SELF_CHANGE", async () => {
+    staffUser = { id: ID, role: "super_admin" };
+    const res = await patch({ isBlocked: true });
+    expect(res.status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("өөрийнхөө V point-ийг засаж болно", async () => {
+    staffUser = { id: ID, role: "super_admin" };
+    rpc.mockResolvedValue({ data: 0, error: null });
+    const res = await patch({ loyaltyPoints: 5 });
+    expect(res.status).toBe(200);
+  });
+
+  it("оператор ажилтныг хориглох → 403", async () => {
+    target = { is_blocked: false, role: "super_admin" };
+    const res = await patch({ isBlocked: true });
+    expect(res.status).toBe(403);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("super_admin ажилтныг хориглож чадна", async () => {
+    staffUser = { id: "staff-1", role: "super_admin" };
+    target = { is_blocked: false, role: "operator" };
+    const res = await patch({ isBlocked: true });
+    expect(res.status).toBe(200);
+    expect(update).toHaveBeenCalledWith({ is_blocked: true });
+  });
+
+  it("оператор энгийн хэрэглэгчийг хориглож чадна", async () => {
+    const res = await patch({ isBlocked: true });
+    expect(res.status).toBe(200);
   });
 });
