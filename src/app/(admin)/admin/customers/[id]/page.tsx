@@ -347,7 +347,7 @@ export default async function AdminCustomerDetail({
                     scroll={false}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex shrink-0 items-center gap-1.5 px-3 py-3.5 text-sm whitespace-nowrap",
+                      "relative flex shrink-0 items-center gap-1.5 rounded-md px-3 py-3.5 text-sm whitespace-nowrap focus-visible:-outline-offset-2",
                       active
                         ? "text-foreground after:bg-foreground font-medium after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full"
                         : "text-muted-foreground hover:text-foreground",

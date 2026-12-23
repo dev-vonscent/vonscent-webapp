@@ -56,7 +56,7 @@ export function CustomerOrdersPanel({
         <Empty>Захиалга алга.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_tr>:first-child]:pl-0 [&_tr>:last-child]:pr-0">
             <caption className="sr-only">
               Энэ хэрэглэгчийн захиалгын түүх
             </caption>
