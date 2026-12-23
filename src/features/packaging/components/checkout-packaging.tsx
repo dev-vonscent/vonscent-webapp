@@ -20,24 +20,22 @@ export interface SelectedPackaging {
  * биш — захиалгын боолтын сонголт: үнэ нь захиалгын дүн дээр нэмэгдэж,
  * боолтын нөөцөөс 1 ширхэг хасагдана. Нэг л боолт (дахин дарвал болино).
  *
- * Сонголт нэг ч байхгүй эсвэл уншиж чадаагүй бол `fallback` (хуучин үнэгүй
- * «Бэлгийн боолт хийлгэх» chip). `reloadKey` өөрчлөгдөхөд дахин уншина
+ * Дууссан боолт жагсаалтад ирэхгүй (`getShopPackagingOptions`). Бүгд дууссан
+ * эсвэл уншиж чадаагүй бол хэсэг бүхэлдээ харагдахгүй — хуучин үнэгүй
+ * «Бэлгийн боолт хийлгэх» chip гарахгүй (клиент, 2026-12-23). Аль захиалгад
+ * гарахыг `canWrapOrder` шийднэ. `reloadKey` өөрчлөгдөхөд дахин уншина
  * (захиалга «боолт дууссан» гэж буцсан үед).
  */
 export function CheckoutPackaging({
   value,
   onChange,
-  fallback,
-  onOfferedChange,
   reloadKey = 0,
 }: {
   value: SelectedPackaging | null;
   onChange: (next: SelectedPackaging | null) => void;
-  fallback?: React.ReactNode;
-  onOfferedChange?: (offered: boolean) => void;
   reloadKey?: number;
 }) {
-  // null — уншиж байна: chip анивчиж гараад алга болохгүйн тулд юу ч үгүй.
+  // null — уншиж байна.
   const [options, setOptions] = React.useState<ShopPackagingOption[] | null>(
     null,
   );
@@ -57,11 +55,6 @@ export function CheckoutPackaging({
     };
   }, [reloadKey]);
 
-  const offered = options != null && options.length > 0;
-  React.useEffect(() => {
-    onOfferedChange?.(offered);
-  }, [offered, onOfferedChange]);
-
   // Сонгосон боолт жагсаалтаас алга болсон (дууссан) эсвэл үнэ нь
   // шинэчлэгдсэн бол сонголтыг жагсаалттай нийцүүлнэ.
   React.useEffect(() => {
@@ -72,8 +65,7 @@ export function CheckoutPackaging({
       onChange({ id: o.id, name: o.name, price: o.price });
   }, [options, value, onChange]);
 
-  if (options == null) return null;
-  if (options.length === 0) return <>{fallback}</>;
+  if (options == null || options.length === 0) return null;
 
   return (
     <div className="space-y-2">
