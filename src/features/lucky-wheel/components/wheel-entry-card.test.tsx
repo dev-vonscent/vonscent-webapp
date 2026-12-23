@@ -12,7 +12,10 @@ vi.mock("../use-wheel", async () => {
     ...actual,
     // Only the network read is faked; useCountdown stays real so the row's
     // "in 05:42:00" text is the one the customer would actually see.
-    useWheelState: () => ({ data: state() }),
+    useWheelState: () => {
+      const data = state();
+      return { data, isPending: data === undefined };
+    },
     useGrandPrizes: () => ({ data: grand() }),
   };
 });
@@ -95,12 +98,21 @@ describe("WheelEntryCard", () => {
     // Not the exact second: the clock can tick between building the target
     // and rendering, turning 05:42:00 into 05:41:59.
     expect(
-      screen.getByText(/Дараагийн үнэгүй эргэлт 05:4\d:\d\d-ийн дараа/),
+      screen.getByText(/Үнэгүй эргэлт 05:4\d:\d\d-ийн дараа/),
     ).toBeInTheDocument();
   });
 
-  it("renders nothing while the wheel is off or still loading", () => {
+  it("holds its place in the list while the state is loading", () => {
     state.mockReturnValue(undefined);
+    render(<WheelEntryCard />);
+    expect(screen.getByRole("link", { name: "Азын хүрд" })).toHaveAttribute(
+      "href",
+      "/lucky-wheel",
+    );
+  });
+
+  it("renders nothing while the wheel is off, empty or unavailable", () => {
+    state.mockReturnValue(null);
     const { container, rerender } = render(<WheelEntryCard />);
     expect(container).toBeEmptyDOMElement();
 

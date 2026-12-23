@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageSquareText } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import {
@@ -16,8 +17,11 @@ import {
  * Мөр нь товч биш: switch өөрөө дарагдана (Загвар мөртэй адил).
  */
 export function SmsMarketingSetting() {
-  const { data } = useSmsMarketing();
+  const { data, isLoading } = useSmsMarketing();
   const setEnabled = useSetSmsMarketing();
+  // Ачаалж байхад мөрийн байрыг барина — доорх мөрүүд үсрэхгүй. Туг хаалттай
+  // үед хүсэлтгүй тул `isLoading` false.
+  if (isLoading) return <Skeleton className="bg-card h-18 rounded-xl" />;
   if (!data) return null;
 
   const on = data.enabled;
@@ -27,9 +31,7 @@ export function SmsMarketingSetting() {
     setEnabled.mutate(next, {
       onSuccess: () =>
         toast.success(
-          next
-            ? "Урамшууллын SMS асаалаа."
-            : "Урамшууллын SMS унтраалаа.",
+          next ? "Урамшууллын SMS асаалаа." : "Урамшууллын SMS унтраалаа.",
         ),
       onError: (err) =>
         toast.error(

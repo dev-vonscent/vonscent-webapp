@@ -17,6 +17,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isSupabaseConfigured } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/browser";
 import { selectWishCount, useWishlist } from "@/features/wishlist/store";
@@ -58,7 +60,7 @@ export default function ProfilePage() {
   const profileComplete = profileInfo
     ? profileCompletion(profileInfo).complete
     : false;
-  const { data: tierSummary } = useMyTier();
+  const { data: tierSummary, isLoading: tierLoading } = useMyTier();
   const tier = tierSummary ? tierByKey(tierSummary.tier) : null;
   const [askSignOut, signOutDialog] = useSignOutConfirm();
   /** Supabase auth-ийн хаяг — утсаар бүртгүүлсэн хүнд синтетик тул харуулахгүй. */
@@ -77,16 +79,14 @@ export default function ProfilePage() {
   const [collectionsCount, setCollectionsCount] = React.useState(0);
   const [saleWishCount, setSaleWishCount] = React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
-  const [configured, setConfigured] = React.useState(true);
+  const configured = isSupabaseConfigured;
   // Мөрийн төлөв: идэвхтэй купон (купоны хуудастай нэг кэш), илгээгээгүй
-  // бэлгийн карт. Нэвтэрсэн нь тодорхой болсны дараа л.
-  const { data: wallet } = useWallet(configured && userId !== null);
+  // бэлгийн карт. Нэвтрэлтийг middleware шалгасан тул userId хүлээхгүй.
+  const { data: wallet } = useWallet(configured);
   const activeCoupons = (wallet ?? []).filter(
     (c) => c.status === "active",
   ).length;
-  const { data: giftCards } = useGiftCardSummary(
-    configured && userId !== null,
-  );
+  const { data: giftCards } = useGiftCardSummary(configured);
   const [profileOpen, setProfileOpen] = React.useState(false);
   const [passcodeOpen, setPasscodeOpen] = React.useState(false);
 
@@ -94,62 +94,68 @@ export default function ProfilePage() {
   // Ус ба бэлэн багц (0107) хоёулаа «Хүслүүд»-д тоологдоно.
   const wishCount = useWishlist(selectWishCount);
 
+  // Хуудас үүнийг ХҮЛЭЭХГҮЙ: жагсаалт шууд зурагдаж, мөр бүр өөрийн хүсэлтээ
+  // зэрэг эхлүүлнэ. Зөвхөн энд уншигддаг нэр, зураг, тоо skeleton-той.
   React.useEffect(() => {
     const supabase = createClient();
     if (!supabase) {
-      setConfigured(false);
       setLoaded(true);
       return;
     }
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (data.user) {
-        setUserId(data.user.id);
-        setAuthEmail(data.user.email ?? "");
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select(
-            "full_name, phone, loyalty_points, pending_points, avatar_url, phone_verified",
-          )
-          .eq("id", data.user.id)
-          .maybeSingle();
-        const p = profile as {
-          full_name?: string;
-          phone?: string;
-          loyalty_points?: number;
-          pending_points?: number;
-          avatar_url?: string | null;
-          phone_verified?: boolean;
-        } | null;
-        setFullName(p?.full_name ?? "");
-        setPhone(p?.phone ?? "");
-        setLoyalty(p?.loyalty_points ?? 0);
-        setPendingPoints(p?.pending_points ?? 0);
-        setAvatar(p?.avatar_url ?? null);
-        setPhoneVerified(Boolean(p?.phone_verified));
-        const [orders, shipping, collections] = await Promise.all([
-          supabase
+    async function load(client: NonNullable<ReturnType<typeof createClient>>) {
+      const {
+        data: { user },
+      } = await client.auth.getUser();
+      if (!user) return;
+      setUserId(user.id);
+      const [{ data: profile }, orders, shipping, collections] =
+        await Promise.all([
+          client
+            .from("profiles")
+            .select(
+              "full_name, phone, loyalty_points, pending_points, avatar_url, phone_verified",
+            )
+            .eq("id", user.id)
+            .maybeSingle(),
+          client
             .from("orders")
             .select("id", { count: "exact", head: true })
-            .eq("user_id", data.user.id)
+            .eq("user_id", user.id)
             // Төлөгдөөгүй цуцлалтыг тоолохгүй — жагсаалттай ижил (0124).
             .or("status.neq.cancelled,payment_status.neq.unpaid"),
-          supabase
+          client
             .from("orders")
             .select("id", { count: "exact", head: true })
-            .eq("user_id", data.user.id)
+            .eq("user_id", user.id)
             .eq("status", "shipping"),
-          supabase
+          client
             .from("collections")
             .select("id", { count: "exact", head: true })
             .eq("type", "custom")
-            .eq("user_id", data.user.id),
+            .eq("user_id", user.id),
         ]);
-        setOrdersCount(orders.count ?? 0);
-        setShippingCount(shipping.count ?? 0);
-        setCollectionsCount(collections.count ?? 0);
-      }
-      setLoaded(true);
-    });
+      const p = profile as {
+        full_name?: string;
+        phone?: string;
+        loyalty_points?: number;
+        pending_points?: number;
+        avatar_url?: string | null;
+        phone_verified?: boolean;
+      } | null;
+      setAuthEmail(user.email ?? "");
+      setFullName(p?.full_name ?? "");
+      setPhone(p?.phone ?? "");
+      setLoyalty(p?.loyalty_points ?? 0);
+      setPendingPoints(p?.pending_points ?? 0);
+      setAvatar(p?.avatar_url ?? null);
+      setPhoneVerified(Boolean(p?.phone_verified));
+      setOrdersCount(orders.count ?? 0);
+      setShippingCount(shipping.count ?? 0);
+      setCollectionsCount(collections.count ?? 0);
+    }
+    load(supabase)
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
   }, []);
 
   // Хүслүүд tile-ийн дэд мөр: хямдралтай болсон бүтээгдэхүүний тоо.
@@ -173,8 +179,6 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, [wishIds]);
-
-  if (!loaded) return <div className="h-40" />;
 
   // Утсаар бүртгүүлсэн данс Supabase дээр `<утас>@phone.vonscent.mn` гэсэн
   // синтетик хаягтай байдаг — түүнийг хаана ч харуулахгүй.
@@ -213,7 +217,10 @@ export default function ProfilePage() {
           дээд буланд — утсан дээр зөвхөн icon. */}
       <header className="flex items-center gap-5 sm:gap-8">
         <div className="relative shrink-0">
-          {tier ? (
+          {!loaded || tierLoading ? (
+            // Standard хүрээтэй ойролцоо хэмжээ — толгойн өндөр үсрэхгүй.
+            <Skeleton className="bg-secondary size-26 rounded-full sm:size-35" />
+          ) : tier ? (
             <Link href="/account/tier" aria-label="Хэрэглэгчийн түвшин">
               <TierFrame
                 tier={tier.key}
@@ -235,7 +242,16 @@ export default function ProfilePage() {
           <div className="min-w-0">
             {/* Баталгаажсан тэмдэг нэрийн ард — урт нэр тасарсан ч харагдана. */}
             <h1 className="flex min-w-0 items-center gap-1.5 font-serif text-2xl font-semibold sm:text-3xl">
-              <span className="truncate">{fullName || "vonscent гишүүн"}</span>
+              {loaded ? (
+                <span className="truncate">
+                  {fullName || "vonscent гишүүн"}
+                </span>
+              ) : (
+                <>
+                  <span className="sr-only">Миний бүртгэл</span>
+                  <TextSkeleton className="h-6 w-40" />
+                </>
+              )}
               {profileInfoOn
                 ? profileComplete && (
                     <VerifiedBadge className="size-5 sm:size-6" />
@@ -247,9 +263,9 @@ export default function ProfilePage() {
                     />
                   )}
             </h1>
-            {subline && (
+            {(!loaded || subline) && (
               <p className="text-muted-foreground truncate text-sm tabular-nums">
-                {subline}
+                {loaded ? subline : <TextSkeleton className="h-3.5 w-24" />}
               </p>
             )}
           </div>
@@ -269,6 +285,7 @@ export default function ProfilePage() {
             size="sm"
             className="shrink-0 self-start"
             aria-label="Профайл засах"
+            disabled={!loaded}
             onClick={() => setProfileOpen(true)}
           >
             <Pencil className="size-4" />
@@ -282,7 +299,7 @@ export default function ProfilePage() {
         <Tile
           href="/account/loyalty"
           kicker="V Point"
-          value={loyalty}
+          value={loaded ? loyalty : undefined}
           sub={
             pendingPoints > 0
               ? `+${formatNumber(pendingPoints)} түгжээтэй`
@@ -293,7 +310,7 @@ export default function ProfilePage() {
         <Tile
           href="/account/orders"
           kicker="Захиалга"
-          value={ordersCount}
+          value={loaded ? ordersCount : undefined}
           sub={
             shippingCount > 0 ? `${shippingCount} замдаа явж байна` : undefined
           }
@@ -307,7 +324,7 @@ export default function ProfilePage() {
         <Tile
           href="/account/collections"
           kicker="Миний багцууд"
-          value={collectionsCount}
+          value={loaded ? collectionsCount : undefined}
         />
       </div>
 
@@ -326,9 +343,7 @@ export default function ProfilePage() {
             href="/account/coupons"
             icon={Ticket}
             title="Миний купон"
-            status={
-              activeCoupons > 0 ? `${activeCoupons} идэвхтэй` : undefined
-            }
+            status={activeCoupons > 0 ? `${activeCoupons} идэвхтэй` : undefined}
             highlight={activeCoupons > 0}
           />
         )}
@@ -367,9 +382,11 @@ export default function ProfilePage() {
         {configured && profileInfoOn && <ProfileInfoEntryCard />}
 
         {/* Passcode change — phone accounts only (the 4-digit code is theirs;
-            an email/OAuth account would just get a 401 from the route). */}
-        {configured && isPhoneEmail(authEmail) && (
+            an email/OAuth account would just get a 401 from the route).
+            Ачаалж байхад байраа барина (бараг бүх данс утсаар). */}
+        {configured && (!loaded || isPhoneEmail(authEmail)) && (
           <button
+            disabled={!loaded}
             onClick={() => setPasscodeOpen(true)}
             className="bg-card hover:bg-accent flex w-full items-center gap-4 rounded-xl p-4 text-left transition-colors"
           >
@@ -489,6 +506,19 @@ function IconCircle({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
+/** Мөр доторх ачааллын загвар — мөрийн өндрийг өөрчлөхгүй. */
+function TextSkeleton({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "bg-muted inline-block animate-pulse rounded-md align-middle",
+        className,
+      )}
+    />
+  );
+}
+
 // Link needs to be a motion component for the tap-scale feedback.
 const MotionLink = motion.create(Link);
 
@@ -501,7 +531,8 @@ function Tile({
 }: {
   href: string;
   kicker: string;
-  value: number;
+  /** `undefined` = ачаалж байна. */
+  value: number | undefined;
   sub?: string;
   gold?: boolean;
 }) {
@@ -540,9 +571,15 @@ function Tile({
         </span>
       </div>
       <p className="font-serif text-2xl/snug font-semibold tabular-nums">
-        {formatNumber(value)}
+        {value === undefined ? (
+          <TextSkeleton className="h-5 w-12" />
+        ) : (
+          formatNumber(value)
+        )}
       </p>
-      {sub && <p className="text-muted-foreground text-xs">{sub}</p>}
+      {/* Мөр үргэлж байраа эзэлнэ — дэд мөр хожуу ирэхэд доорх жагсаалт
+          үсрэхгүй. */}
+      <p className="text-muted-foreground text-xs">{sub ?? "\u00a0"}</p>
     </MotionLink>
   );
 }
