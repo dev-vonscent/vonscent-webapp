@@ -13,6 +13,9 @@ import {
   Bookmark,
   Trash2,
   ChevronDown,
+  Package,
+  Gift,
+  CheckCircle2,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -108,7 +111,7 @@ import {
   toLineInput,
   type PendingOrder,
 } from "@/features/checkout/pending-order";
-import { formatPrice } from "@/lib/format";
+import { formatNumber, formatPrice } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import {
   DEFAULT_LOYALTY_RULES,
@@ -2673,19 +2676,81 @@ export default function CheckoutPage() {
         onSave={applyDraft}
       />
 
-      {/* Зочны санамж: бүртгэлгүй бол V point хуримтлагдахгүй.
-          Гол товч нь ЗАХИАЛГАА ҮРГЭЛЖЛҮҮЛЭХ — хэрэглэгч энэ мөчид худалдан
-          авах гэж байгаа болохоос бүртгүүлэх гэж байгаа биш. Бүртгэл нь
-          ноорогоо хадгалаад `?next=/checkout`-оор буцаж ирдэг тул хоёр зам
-          хоёулаа аюулгүй боллоо. */}
+      {/* Зочны санамж: бүртгүүлэх рүү урих. Алдагдал («V point байхгүй»)
+          биш, энэ захиалгаас авах бодит дүнг гарчиг болгоно — «1%» гэхээс
+          хамаагүй ойлгомжтой. Гол (хар) товч нь БҮРТГҮҮЛЭХ; зочноор
+          үргэлжлүүлэх нь ижил хэмжээтэй тул хаагдаагүй, нуугдаагүй. Бүртгэл,
+          нэвтрэлт хоёулаа ноорогоо хадгалаад `?next=/checkout`-оор буцдаг
+          тул «бөглөсөн мэдээлэл устахгүй» гэдэг нь үнэн. Хүрдний мөр туг
+          (`lucky_wheel`)-тай. Дэлгүүрт border харагддаггүй (design.md §6) тул
+          хоёрдогч товч нь `secondary` дэвсгэртэй. */}
       <ResponsiveDialog
         open={showGuestWarning}
         onOpenChange={setShowGuestWarning}
-        title="Зочны захиалгад V point байхгүй"
-        description="Бүртгүүлбэл захиалгын дүнгийн 1% нь V point болж буцаж, дараагийн захиалгадаа зарцуулагдана."
+        title="Бүртгүүлээд оноогоо аваарай"
       >
+        {/* `description` зөвхөн текст авдаг — оноо, ₮-ийг тод болгохын тулд
+            DialogDescription-ий ижил загвараар энд. */}
+        <p className="text-muted-foreground text-sm">
+          {pointsEarned > 0 ? (
+            <>
+              Энэ захиалгаас{" "}
+              <strong className="text-foreground tabular-nums">
+                {formatNumber(pointsEarned)} V point
+              </strong>{" "}
+              цуглуулж, дараагийн захиалгадаа{" "}
+              <strong className="text-foreground tabular-nums">
+                {formatPrice(
+                  Math.floor(pointsEarned * loyaltyRules.redeemRate),
+                )}
+              </strong>
+              -ийн хөнгөлөлт болгон ашиглаарай.
+            </>
+          ) : (
+            "Захиалга бүрээсээ V point цуглуулж, дараагийн захиалгадаа хөнгөлөлт болгон ашиглаарай."
+          )}
+        </p>
+        <div className="space-y-2.5 text-sm">
+          <p className="text-muted-foreground text-xs font-medium">
+            Бүртгэлтэй бол
+          </p>
+          <ul className="space-y-2.5">
+            <li className="flex items-center gap-3">
+              <Package className="text-gold-strong size-5 shrink-0" />
+              Захиалгынхаа төлөвийг харж, дараагийн удаа хаягаа дахин бичихгүй.
+            </li>
+            {wheelOn && (
+              <li className="flex items-center gap-3">
+                <Gift className="text-gold-strong size-5 shrink-0" />
+                Азын хүрдийг өдөр бүр үнэгүй эргүүлж, бэлэг хожих боломжтой.
+              </li>
+            )}
+          </ul>
+        </div>
+        {/* Ногоон тэмдэглэл: дэлгүүрт `border` бүгд transparent (globals.css)
+            тул хүрээ нь `ring` (box-shadow). Өнгө `done` — монохром
+            палитрын «болсон/аюулгүй» гэсэн цорын ганц ногоон. */}
+        <p className="bg-done/10 ring-done/50 flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm ring-1 ring-inset">
+          <CheckCircle2 className="text-done mt-0.5 size-4 shrink-0" />
+          <span>
+            Бөглөсөн мэдээлэл тань устахгүй — бүртгүүлсний дараа яг энэ
+            хуудсандаа буцаж ирээд захиалгаа үргэлжлүүлнэ.
+          </span>
+        </p>
         <div className="flex flex-col gap-2">
+          {/* `cta` — төлбөрийн товчтой нэг өнгө. `primary` нь dark mode-д
+              `secondary`-тай бараг ижил саарал болж, гол товч ялгардаггүй. */}
           <Button
+            asChild
+            size="lg"
+            className="bg-cta text-cta-foreground hover:bg-cta/90"
+          >
+            <Link href={REGISTER_HREF} onClick={keepDraft}>
+              Бүртгүүлээд үргэлжлүүлэх
+            </Link>
+          </Button>
+          <Button
+            variant="secondary"
             size="lg"
             onClick={() => {
               guestWarned.current = true;
@@ -2695,11 +2760,16 @@ export default function CheckoutPage() {
           >
             Зочноор үргэлжлүүлэх
           </Button>
-          <Button asChild variant="secondary" size="lg">
-            <Link href={REGISTER_HREF} onClick={keepDraft}>
-              Эхлээд бүртгүүлэх
+          <p className="text-muted-foreground mt-1 text-center text-sm">
+            Бүртгэлтэй юу?{" "}
+            <Link
+              href={LOGIN_HREF}
+              onClick={keepDraft}
+              className="text-foreground font-medium underline underline-offset-4"
+            >
+              Нэвтрэх
             </Link>
-          </Button>
+          </p>
         </div>
       </ResponsiveDialog>
 
