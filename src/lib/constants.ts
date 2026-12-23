@@ -862,12 +862,18 @@ export interface FeatureFlagMeta {
   label: string;
   /** Асаахад юу нээгдэх вэ — UI, API, trigger/cron. */
   description: string;
+  /** Болиулсан feature — хаалттай үед админы хураагдсан бүлэгт орно. */
+  retired?: boolean;
 }
+
+/** Туг ийм хоног асаалттай байвал тогтворжсон гэж үзэж админд хураана. */
+export const FEATURE_FLAG_SETTLED_DAYS = 14;
 
 /**
  * Feature flag-ийн жагсаалт (0133, CLAUDE.md «Шинэ feature → prod»).
  *
- * Шинэ feature бүр энд түлхүүрээ нэмж, өөрийн migration-д
+ * Шинэ feature бүр энд түлхүүрээ ТӨГСГӨЛД нь нэмж (админд урвуу дарааллаар —
+ * шинэ нь хамгийн дээр харагдана), өөрийн migration-д
  * `insert into feature_flags (key) values ('<key>') on conflict do nothing;`
  * хийнэ. Утга нь САНД (dev/prod тус тусдаа) — энд зөвхөн нэр. Feature нээгдэж
  * тогтворжсоны дараа тугийг кодоос ба сангаас хамт устгана.
@@ -966,6 +972,7 @@ export const FEATURE_FLAGS = {
   },
   gift_samples: {
     label: "Бэлгийн үнэрүүд (1мл дээж)",
+    retired: true,
     description:
       "Захиалгын 200,000₮ тутамд 1мл бэлгийн дээж: Админ → Маркетинг → Бэлгийн үнэрүүд (/admin/gifts) ба түүний тохиргоо хадгалах (settings.gift), /api/gifts (сагсны сануулга, checkout-ийн сонголт). 2026-11-д болиулсан тул код үлдээж тугаар хаав (0203). Хаалттай үед хэрэглэгч бэлэг сонгох боломжгүй; place_order нь settings.gift.enabled-ийг өөрөө шалгадаг.",
   },
