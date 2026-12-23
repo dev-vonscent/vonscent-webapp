@@ -14,7 +14,7 @@ export type CustomerSegment = "none" | "new" | "repeat" | "dormant";
 export const CUSTOMER_SEGMENT_LABEL: Record<CustomerSegment, string> = {
   none: "Захиалаагүй",
   new: "Шинэ",
-  repeat: "Давтан",
+  repeat: "Давтан захиалагч",
   dormant: `${CUSTOMER_DORMANT_DAYS}+ хоног идэвхгүй`,
 };
 
