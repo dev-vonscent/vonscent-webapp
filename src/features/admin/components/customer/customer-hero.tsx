@@ -58,7 +58,6 @@ export function TierLadder({ progress }: { progress: TierProgress }) {
               i === idx
                 ? "text-foreground font-semibold"
                 : "text-muted-foreground",
-              i > idx && "opacity-60",
             )}
           >
             {t.label}

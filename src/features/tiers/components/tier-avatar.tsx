@@ -16,12 +16,15 @@ export function TierAvatar({
   name,
   size,
   className,
+  priority,
 }: {
   tier?: UserTierKey | null;
   src: string | null;
   name: string;
   size: number;
   className?: string;
+  /** Хуудасны LCP зураг бол шууд ачаална. */
+  priority?: boolean;
 }) {
   const inner = src ? (
     <Image
@@ -43,7 +46,12 @@ export function TierAvatar({
 
   if (tier) {
     return (
-      <TierFrame tier={tier} avatarSize={size} className={className}>
+      <TierFrame
+        tier={tier}
+        avatarSize={size}
+        className={className}
+        priority={priority}
+      >
         {inner}
       </TierFrame>
     );

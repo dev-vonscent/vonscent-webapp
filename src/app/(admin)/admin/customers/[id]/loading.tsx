@@ -47,7 +47,7 @@ export default function Loading() {
         </div>
       </div>
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="bg-card overflow-hidden rounded-2xl max-lg:order-3">
+        <div className="bg-card overflow-hidden rounded-2xl max-lg:order-2">
           <div className="hairline-b flex gap-6 px-5 py-4">
             {Array.from({ length: 5 }).map((_, i) => (
               <SkeletonBlock key={i} className="h-4 w-16" />
@@ -67,7 +67,7 @@ export default function Loading() {
           {[5, 4].map((rows, i) => (
             <Card
               key={i}
-              className={i === 0 ? "max-lg:order-1" : "max-lg:order-2"}
+              className={i === 0 ? "max-lg:order-1" : "max-lg:order-3"}
             >
               <CardContent className="space-y-3 p-5">
                 <SkeletonBlock className="h-4 w-28" />

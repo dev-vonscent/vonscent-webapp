@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Phone } from "lucide-react";
 import { BackLink } from "@/features/admin/components/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -166,6 +166,21 @@ export default async function AdminCustomerDetail({
   const taste = tasteProfile(activity.items, paidIds);
 
   const base = `/admin/customers/${id}`;
+  const actions = [
+    pendingPrizes > 0 && {
+      label: `Хүргэгдээгүй шагнал ${pendingPrizes}`,
+      href: `${base}?tab=spins`,
+    },
+    summary.unpaid > 0 && {
+      label: `Төлөөгүй захиалга ${summary.unpaid}`,
+      href: base,
+    },
+    financeOn &&
+      summary.returnRequested > 0 && {
+        label: `Буцаалтын хүсэлт ${summary.returnRequested}`,
+        href: base,
+      },
+  ].filter((a): a is { label: string; href: string } => !!a);
   const tabHref = (t: Tab) => (t === "orders" ? base : `${base}?tab=${t}`);
   // Хязгаарт хүрсэн хэсэг «200+», уншиж чадаагүй хэсэг тоогүй.
   const count = (n: number, section?: ActivitySection) =>
@@ -209,6 +224,7 @@ export default async function AdminCustomerDetail({
               src={profile.avatar_url}
               name={name}
               size={88}
+              priority
             />
             <div className="min-w-0 space-y-2.5">
               <h1
@@ -227,21 +243,6 @@ export default async function AdminCustomerDetail({
                   {CUSTOMER_SEGMENT_LABEL[summary.segment]}
                 </Badge>
                 {profile.is_blocked && <Badge variant="sale">Хориглосон</Badge>}
-                {pendingPrizes > 0 && (
-                  <Badge variant="hot">
-                    Хүргэгдээгүй шагнал {pendingPrizes}
-                  </Badge>
-                )}
-                {summary.unpaid > 0 && (
-                  <Badge variant="hot">
-                    Төлөөгүй захиалга {summary.unpaid}
-                  </Badge>
-                )}
-                {financeOn && summary.returnRequested > 0 && (
-                  <Badge variant="sale">
-                    Буцаалтын хүсэлт {summary.returnRequested}
-                  </Badge>
-                )}
               </div>
             </div>
           </div>
@@ -266,6 +267,28 @@ export default async function AdminCustomerDetail({
             </div>
           )}
         </div>
+
+        {/* Арга хэмжээ шаардсан дохио — мэдээллийн chip-ээс (эрх, сегмент)
+            тусдаа мөрөнд, дарахад холбогдох таб руу. */}
+        {actions.length > 0 && (
+          <ul
+            aria-label="Анхаарах зүйл"
+            className="flex flex-wrap gap-2 px-5 pb-5 sm:px-7"
+          >
+            {actions.map((a) => (
+              <li key={a.label}>
+                <Link
+                  href={a.href}
+                  scroll={false}
+                  className="bg-warning-surface text-warning hover:bg-warning/20 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium"
+                >
+                  <CircleAlert className="size-4" aria-hidden />
+                  {a.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {summary.awaitingRefund > 0 && refundOrder && (
           <div
@@ -322,14 +345,15 @@ export default async function AdminCustomerDetail({
         </div>
       </section>
 
-      {/* Утсан дээр дараалал: холбоо барих → удирдах → таб → амт → хаяг.
+      {/* Утсан дээр дараалал: холбоо барих → таб → удирдах → амт → хаяг
+          (утсаар ярьж буй оператор засварын хяналтыг гүйлгэлгүй захиалгаа харна).
           Хоёр баганыг `max-lg:contents` болгож картыг `order`-оор зөөнө
           (захиалгын хуудастай ижил). */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="max-lg:contents lg:min-w-0">
           <section
             aria-label="Хэрэглэгчийн үйл ажиллагаа"
-            className="bg-card overflow-hidden rounded-2xl max-lg:order-3"
+            className="bg-card overflow-hidden rounded-2xl max-lg:order-2"
           >
             {/* URL-ээр солигдоно — табын холбоосыг хуваалцаж, буцахад
                 хадгалагдана. Сонгогдсон таб серверээр render хийгддэг тул
@@ -370,6 +394,7 @@ export default async function AdminCustomerDetail({
             </nav>
 
             <div className="p-5 sm:p-6">
+              <h2 className="sr-only">{TAB_LABEL[tab]}</h2>
               {tab === "orders" && (
                 <CustomerOrdersPanel
                   orders={orders}
@@ -447,7 +472,8 @@ export default async function AdminCustomerDetail({
               <dl className="hairline-divide">
                 <InfoRow label="Утас">
                   {profile.phone ? (
-                    <span className="flex items-center gap-3">
+                    // gap-4: хуулах товчны 44px талбар дугаарыг бүрхэхгүй.
+                    <span className="flex items-center gap-4">
                       <a
                         href={`tel:${profile.phone}`}
                         className="hover:text-gold-strong inline-flex items-center gap-1.5 font-medium tabular-nums"
@@ -510,7 +536,7 @@ export default async function AdminCustomerDetail({
             </CardContent>
           </Card>
 
-          <Card className="max-lg:order-2">
+          <Card className="max-lg:order-3">
             <CardContent className="space-y-3 p-5">
               <h2 className="font-medium">Удирдах</h2>
               <CustomerControl
