@@ -467,9 +467,11 @@ function DesktopNav({
           active || expanded || Boolean(item.menu && landing === item.menu);
         const itemClass = cn(
           // 768px-д зургаан мөр нэг эгнээнд багтахын тулд md-д нарийн зай;
-          // шошго хэзээ ч хоёр мөр болж хугарахгүй.
-          "relative flex h-11 items-center gap-1 px-2 text-sm whitespace-nowrap transition-colors lg:px-3",
-          "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors lg:after:inset-x-3",
+          // шошго хэзээ ч хоёр мөр болж хугарахгүй. «Азын хүрд» нэмэгдэж 8
+          // мөр болоход 1024px-д px-3 бол сүүлийнх нь тасарч байсан тул lg-д
+          // px-2.5, xl-ээс px-3.
+          "relative flex h-11 items-center gap-1 px-2 text-sm whitespace-nowrap transition-colors lg:px-2.5 xl:px-3",
+          "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors lg:after:inset-x-2.5 xl:after:inset-x-3",
           highlighted
             ? "text-foreground after:bg-primary font-semibold"
             : // Баруун талын мөр (бэлгийн карт) ч ижил өнгөтэй — бүдэг

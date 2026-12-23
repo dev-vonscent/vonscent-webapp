@@ -67,3 +67,17 @@ describe("«Бэлгийн карт» (gift_cards)", () => {
     expect(on.map((i) => i.href)).toEqual(["/gift-cards"]);
   });
 });
+
+describe("STORE_NAV_SECONDARY — «Азын хүрд»", () => {
+  it("lucky_wheel тугтай үед л харагдана", () => {
+    const off = visibleNavItems(STORE_NAV_SECONDARY, new Set()).map(
+      (i) => i.href,
+    );
+    expect(off).not.toContain("/lucky-wheel");
+    const on = visibleNavItems(
+      STORE_NAV_SECONDARY,
+      new Set(["lucky_wheel"]),
+    ).map((i) => i.href);
+    expect(on).toContain("/lucky-wheel");
+  });
+});

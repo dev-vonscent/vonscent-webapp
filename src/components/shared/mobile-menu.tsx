@@ -97,6 +97,8 @@ const MENU_HIDDEN = new Set([
   "/collections",
   "/collections/build",
   "/quiz",
+  // `menuFeatured`-д тайлбартайгаар аль хэдийн бий.
+  "/lucky-wheel",
 ]);
 const MENU_EXTRA = [...STORE_NAV_PRIMARY, ...STORE_NAV_SECONDARY].filter(
   (item) => !MENU_HIDDEN.has(item.href),
