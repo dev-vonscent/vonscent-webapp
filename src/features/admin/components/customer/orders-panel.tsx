@@ -22,6 +22,7 @@ export function CustomerOrdersPanel({
   pageHref,
   allOrdersHref,
   saved,
+  itemsFailed,
 }: {
   orders: OrderRow[];
   /** order_id → «Sauvage 5ml ×2» хэсгүүд. */
@@ -31,6 +32,8 @@ export function CustomerOrdersPanel({
   /** Захиалгын жагсаалт руу энэ хэрэглэгчээр шүүсэн холбоос. */
   allOrdersHref: string | null;
   saved: CustomerSavedCheckout[];
+  /** Барааны мөрийг уншиж чадаагүй — товч жагсаалт хоосон байх шалтгаан. */
+  itemsFailed?: boolean;
 }) {
   const pages = Math.max(
     1,
@@ -44,6 +47,11 @@ export function CustomerOrdersPanel({
 
   return (
     <div>
+      {itemsFailed && orders.length > 0 && (
+        <p role="alert" className="text-destructive mb-3 text-xs">
+          Захиалгын барааны жагсаалтыг ачаалж чадсангүй — дүн, төлөв зөв.
+        </p>
+      )}
       {orders.length === 0 ? (
         <Empty>Захиалга алга.</Empty>
       ) : (

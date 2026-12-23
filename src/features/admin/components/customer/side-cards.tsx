@@ -97,11 +97,24 @@ export function TasteCard({
 
 export function AddressesCard({
   addresses,
+  failed,
   className,
 }: {
   addresses: AddressRow[];
+  failed?: boolean;
   className?: string;
 }) {
+  if (failed)
+    return (
+      <Card className={className}>
+        <CardContent className="p-5 text-sm">
+          <h2 className="mb-2 font-medium">Хадгалсан хаяг</h2>
+          <p role="alert" className="text-destructive">
+            Хаягийг ачаалж чадсангүй. Хуудсыг дахин ачаална уу.
+          </p>
+        </CardContent>
+      </Card>
+    );
   if (addresses.length === 0) return null;
   return (
     <Card className={className}>
@@ -116,7 +129,9 @@ export function AddressesCard({
                 <span className="font-medium">{a.label || "Хаяг"}</span>
                 {a.is_default && <Badge variant="secondary">Үндсэн</Badge>}
               </p>
-              <p>{[a.city, a.district, a.detail].filter(Boolean).join(", ")}</p>
+              <p className="wrap-anywhere">
+                {[a.city, a.district, a.detail].filter(Boolean).join(", ")}
+              </p>
               <p className="text-muted-foreground text-xs">
                 {a.recipient}
                 {a.phone && ` · ${formatPhone(a.phone)}`}

@@ -156,7 +156,9 @@ function LedgerItem({ row: l }: { row: CustomerLedgerRow }) {
             </Badge>
           )}
         </span>
-        {l.note && <span className="block text-xs">«{l.note}»</span>}
+        {l.note && (
+          <span className="block text-xs wrap-anywhere">«{l.note}»</span>
+        )}
         <span className="text-muted-foreground block text-xs">
           {l.order && (
             <>

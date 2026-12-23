@@ -75,7 +75,10 @@ export function ZoneEditor({
   const freeGroups = React.useMemo(
     () =>
       groups
-        .map((g) => ({ ...g, units: g.units.filter((u) => !assignments[u.key]) }))
+        .map((g) => ({
+          ...g,
+          units: g.units.filter((u) => !assignments[u.key]),
+        }))
         .filter((g) => g.units.length > 0),
     [groups, assignments],
   );
@@ -409,9 +412,7 @@ function AddPanel({
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">
-          2. Нэмэх {group.nounOwn} товшиж сонго
-        </Label>
+        <Label className="text-xs">2. Нэмэх {group.nounOwn} товшиж сонго</Label>
 
         <div className="flex flex-wrap gap-1.5">
           {group.units.map((u) => (

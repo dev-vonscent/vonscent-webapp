@@ -31,6 +31,7 @@ type Action = "role" | "points" | "block";
 const ERROR_TEXT: Record<string, string> = {
   FORBIDDEN_ROLE: "Энэ үйлдэлд super admin эрх шаардлагатай.",
   INSUFFICIENT_POINTS: "Үлдэгдлээс их оноо хасах боломжгүй.",
+  UPDATE_FAILED: "Хадгалж чадсангүй. Дахин оролдоно уу.",
   SELF_CHANGE: "Өөрийнхөө эрхийг солих, өөрийгөө хориглох боломжгүй.",
 };
 
@@ -112,12 +113,22 @@ export function CustomerControl({
     );
   }
 
-  const deltaNum = Math.trunc(Number(delta) || 0);
-  const pointsReady =
-    deltaNum !== 0 &&
-    Math.abs(deltaNum) <= ADMIN_POINTS_ADJUST_MAX &&
-    note.trim().length > 0 &&
-    loyaltyPoints + deltaNum >= 0;
+  const deltaRaw = Number(delta);
+  const deltaNum = Number.isFinite(deltaRaw) ? Math.trunc(deltaRaw) : 0;
+  // Товч яагаад идэвхгүй байгааг хэлнэ — зөвхөн саарал товч үлдээхгүй.
+  const deltaProblem =
+    delta.trim() === ""
+      ? null
+      : !Number.isInteger(deltaRaw)
+        ? "Бүхэл тоо оруулна уу."
+        : deltaNum === 0
+          ? "0-ээс өөр тоо оруулна уу."
+          : Math.abs(deltaNum) > ADMIN_POINTS_ADJUST_MAX
+            ? `Нэг удаад ${formatNumber(ADMIN_POINTS_ADJUST_MAX)}-аас ихийг засахгүй.`
+            : loyaltyPoints + deltaNum < 0
+              ? `Үлдэгдэл ${formatNumber(loyaltyPoints)} — үүнээс их хасах боломжгүй.`
+              : null;
+  const pointsReady = !deltaProblem && deltaNum !== 0 && note.trim().length > 0;
 
   /**
    * ±дүн + заавал шалтгаан (0242). Өмнө нь нийт үлдэгдлийг дарж бичдэг байсан
@@ -230,19 +241,17 @@ export function CustomerControl({
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          {deltaNum !== 0 && (
-            <p
-              className={
-                loyaltyPoints + deltaNum < 0
-                  ? "text-destructive text-xs"
-                  : "text-muted-foreground text-xs tabular-nums"
-              }
-            >
-              {loyaltyPoints + deltaNum < 0
-                ? `Үлдэгдэл ${formatNumber(loyaltyPoints)} — үүнээс их хасах боломжгүй.`
-                : `${formatNumber(loyaltyPoints)} → ${formatNumber(loyaltyPoints + deltaNum)}`}
+          {deltaProblem ? (
+            <p role="alert" className="text-destructive text-xs">
+              {deltaProblem}
             </p>
-          )}
+          ) : deltaNum !== 0 ? (
+            <p className="text-muted-foreground text-xs tabular-nums">
+              {formatNumber(loyaltyPoints)} →{" "}
+              {formatNumber(loyaltyPoints + deltaNum)}
+              {!note.trim() && " · шалтгаанаа бичнэ үү"}
+            </p>
+          ) : null}
         </div>
       </Field>
 

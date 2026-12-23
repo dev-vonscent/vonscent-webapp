@@ -79,9 +79,17 @@ export function SpendRhythm({ months }: { months: MonthSpend[] }) {
     <figure className="min-w-0">
       <figcaption className="text-muted-foreground mb-3 flex items-baseline justify-between gap-3 text-xs">
         <span>Сүүлийн 12 сар</span>
-        <span className="tabular-nums">{active} сард худалдан авсан</span>
+        {active > 0 && (
+          <span className="tabular-nums">{active} сард худалдан авсан</span>
+        )}
       </figcaption>
-      <SpendRhythmChart months={months} />
+      {active > 0 ? (
+        <SpendRhythmChart months={months} />
+      ) : (
+        <p className="text-muted-foreground bg-secondary/40 flex h-28 items-center justify-center rounded-md text-sm">
+          Сүүлийн 12 сард худалдан авалт алга
+        </p>
+      )}
     </figure>
   );
 }

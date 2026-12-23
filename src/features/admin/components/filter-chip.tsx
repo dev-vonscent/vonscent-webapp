@@ -44,7 +44,7 @@ export function FilterChip({
       {count !== undefined && (
         <span
           className={cn(
-            "min-w-5 rounded-full px-1.5 text-center text-[11px]/5  tabular-nums",
+            "min-w-5 rounded-full px-1.5 text-center text-[11px]/5 tabular-nums",
             active
               ? "bg-cta-foreground/15 text-cta-foreground"
               : "bg-foreground/10 text-foreground",

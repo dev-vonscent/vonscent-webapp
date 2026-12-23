@@ -111,9 +111,39 @@ export interface CustomerActivity {
   wishes: CustomerWish[];
   addresses: AddressRow[];
   savedCheckouts: CustomerSavedCheckout[];
+  /**
+   * Уншиж чадаагүй хэсгүүд — хоосон («эргүүлээгүй») ба алдааг ялгана.
+   * Админ «юу ч алга» гэж буруу дүгнэхээс сэргийлнэ.
+   */
+  failed: ActivitySection[];
+  /** Дээд хязгаарт хүрсэн хэсгүүд — тоог «200+» гэж харуулна. */
+  capped: ActivitySection[];
 }
 
+export type ActivitySection =
+  | "items"
+  | "spins"
+  | "coupons"
+  | "cards"
+  | "reviews"
+  | "wishes"
+  | "addresses"
+  | "saved";
+
+/** Хэсэг бүрийн дээд мөр — тоо нь «N+» болох хил. */
+export const ACTIVITY_LIMIT = {
+  spins: 200,
+  coupons: 100,
+  cards: 100,
+  reviews: 100,
+} as const;
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const EMPTY: CustomerActivity = {
+  failed: [],
+  capped: [],
   items: [],
   spins: [],
   coupons: [],
@@ -158,8 +188,9 @@ function savedParts(row: {
 
 export async function getCustomerActivity(
   userId: string,
-  orderIds: readonly string[],
 ): Promise<CustomerActivity> {
+  // `.or()` шүүлтүүрт шууд орох тул UUID биш утгыг хэзээ ч дамжуулахгүй.
+  if (!UUID_RE.test(userId)) return EMPTY;
   if (!(await getStaffUser())) return EMPTY;
   const db = createAdminClient();
   if (!db) return EMPTY;
@@ -179,15 +210,15 @@ export async function getCustomerActivity(
     addresses,
     saved,
   ] = await Promise.all([
-    orderIds.length
-      ? db
-          .from("order_items")
-          .select(
-            "order_id, line_kind, product_id, product_name, brand, ml, qty, collection_id, collection_name, is_gift, is_sample, line_no",
-          )
-          .in("order_id", orderIds as string[])
-          .order("line_no", { ascending: true, nullsFirst: false })
-      : Promise.resolve({ data: [], error: null }),
+    // Захиалгын ID-г `.in()`-ээр URL-д жагсаавал олон захиалгатай хэрэглэгч
+    // дээр URL хэтэрнэ — захиалгаар нь join хийж шүүнэ.
+    db
+      .from("order_items")
+      .select(
+        "order_id, line_kind, product_id, product_name, brand, ml, qty, collection_id, collection_name, is_gift, is_sample, line_no, orders!inner(user_id)",
+      )
+      .eq("orders.user_id", userId)
+      .order("line_no", { ascending: true, nullsFirst: false }),
     db
       .from("spin_wheel_spins")
       .select(
@@ -195,7 +226,7 @@ export async function getCustomerActivity(
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(200),
+      .limit(ACTIVITY_LIMIT.spins + 1),
     db
       .from("coupons")
       .select(
@@ -203,7 +234,7 @@ export async function getCustomerActivity(
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(ACTIVITY_LIMIT.coupons + 1),
     db
       .from("coupon_redemptions")
       .select(
@@ -211,7 +242,7 @@ export async function getCustomerActivity(
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(ACTIVITY_LIMIT.coupons + 1),
     db
       .from("gift_cards")
       .select(
@@ -219,7 +250,7 @@ export async function getCustomerActivity(
       )
       .or(`buyer_id.eq.${userId},redeemed_by.eq.${userId}`)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(ACTIVITY_LIMIT.cards + 1),
     db
       .from("reviews")
       .select(
@@ -227,7 +258,7 @@ export async function getCustomerActivity(
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(ACTIVITY_LIMIT.reviews + 1),
     db
       .from("review_rewards")
       .select("product_id, points")
@@ -358,8 +389,45 @@ export async function getCustomerActivity(
     }),
   ].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
+  const failed: ActivitySection[] = [];
+  const bad = (...rs: { error: unknown }[]) => rs.some((r) => r.error);
+  if (bad(items)) failed.push("items");
+  if (bad(spins)) failed.push("spins");
+  if (bad(coupons, redemptions)) failed.push("coupons");
+  if (bad(cards)) failed.push("cards");
+  if (bad(reviews, rewards, collectionRewards)) failed.push("reviews");
+  if (bad(wishP, wishC, wishG)) failed.push("wishes");
+  if (bad(addresses)) failed.push("addresses");
+  if (bad(saved)) failed.push("saved");
+
+  // +1 мөр уншсан: хязгаараас ИЛҮҮ байвал л «N+», илүүг нь хаяна.
+  const over = (r: { data: unknown[] | null }, limit: number) => {
+    const n = r.data?.length ?? 0;
+    if (n > limit && r.data) r.data.length = limit;
+    return n > limit;
+  };
+  const capped: ActivitySection[] = [];
+  if (over(spins, ACTIVITY_LIMIT.spins)) capped.push("spins");
+  // `||` богино холболтоос болж хоёр дахь нь таслагдахгүй үлдэхээс сэргийлнэ.
+  const couponsOver = over(coupons, ACTIVITY_LIMIT.coupons);
+  const redemptionsOver = over(redemptions, ACTIVITY_LIMIT.coupons);
+  if (couponsOver || redemptionsOver) capped.push("coupons");
+  if (over(cards, ACTIVITY_LIMIT.cards)) capped.push("cards");
+  if (over(reviews, ACTIVITY_LIMIT.reviews)) capped.push("reviews");
+
   return {
-    items: (items.data ?? []) as SummaryItem[],
+    failed,
+    capped,
+    // `orders!inner(user_id)` нь зөвхөн шүүлтүүр — мөрөнд үлдээхгүй.
+    items: (
+      (items.data ?? []) as unknown as (SummaryItem & {
+        orders?: unknown;
+      })[]
+    ).map((i) => {
+      const row = { ...i };
+      delete row.orders;
+      return row as SummaryItem;
+    }),
     spins: (
       (spins.data ?? []) as unknown as (Omit<CustomerSpin, "order"> & {
         order: One<{ id: string; order_no: string }>;

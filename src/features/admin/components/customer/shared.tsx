@@ -40,3 +40,15 @@ export function SubHeading({ children }: { children: React.ReactNode }) {
     </h3>
   );
 }
+
+/**
+ * Хэсгийг уншиж чадаагүй — «алга» гэсэн хоосон төлөвөөс ялгана (админ буруу
+ * дүгнэлт хийхгүй). Сэргэх арга: хуудсыг дахин ачаалах.
+ */
+export function LoadError({ what }: { what: string }) {
+  return (
+    <p role="alert" className="text-destructive py-2 text-sm">
+      {what} ачаалж чадсангүй. Хуудсыг дахин ачаална уу.
+    </p>
+  );
+}

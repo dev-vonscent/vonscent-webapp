@@ -6,7 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { getCustomerDetail } from "@/features/admin/api";
-import { getCustomerActivity } from "@/features/admin/customer-activity";
+import {
+  getCustomerActivity,
+  type ActivitySection,
+} from "@/features/admin/customer-activity";
+import { LoadError } from "@/features/admin/components/customer/shared";
 import { getStaffUser } from "@/lib/auth/guard";
 import {
   formatDate,
@@ -116,10 +120,9 @@ export default async function AdminCustomerDetail({
   ]);
   if (!detail) notFound();
   const { profile, orders, ledger, ledgerHasMore, ledgerFailed } = detail;
-  const activity = await getCustomerActivity(
-    id,
-    orders.map((o) => o.id),
-  );
+  const activity = await getCustomerActivity(id);
+  const failed = new Set(activity.failed);
+  const capped = new Set(activity.capped);
 
   // Админы хуудас динамик (cookie) — ISR биш тул `now` render-ийг тогтворгүй
   // болгохгүй. Сегмент, купон/шагналын хугацааны хилд хэрэглэнэ.
@@ -164,14 +167,24 @@ export default async function AdminCustomerDetail({
 
   const base = `/admin/customers/${id}`;
   const tabHref = (t: Tab) => (t === "orders" ? base : `${base}?tab=${t}`);
-  const counts: Record<Tab, number | undefined> = {
-    orders: orders.length,
+  // Хязгаарт хүрсэн хэсэг «200+», уншиж чадаагүй хэсэг тоогүй.
+  const count = (n: number, section?: ActivitySection) =>
+    section && failed.has(section)
+      ? undefined
+      : n
+        ? `${formatNumber(n)}${section && capped.has(section) ? "+" : ""}`
+        : undefined;
+  const counts: Record<Tab, string | undefined> = {
+    orders: count(orders.length),
     points: undefined,
-    spins: activity.spins.length,
-    coupons: activity.coupons.length + activity.redemptions.length,
-    cards: activity.giftCards.length,
-    reviews: activity.reviews.length,
-    wishes: activity.wishes.length,
+    spins: count(activity.spins.length, "spins"),
+    coupons: count(
+      activity.coupons.length + activity.redemptions.length,
+      "coupons",
+    ),
+    cards: count(activity.giftCards.length, "cards"),
+    reviews: count(activity.reviews.length, "reviews"),
+    wishes: count(activity.wishes.length, "wishes"),
   };
 
   return (
@@ -348,7 +361,7 @@ export default async function AdminCustomerDetail({
                           active ? "text-muted-foreground" : "opacity-70",
                         )}
                       >
-                        {formatNumber(counts[t])}
+                        {counts[t]}
                       </span>
                     ) : null}
                   </Link>
@@ -364,11 +377,12 @@ export default async function AdminCustomerDetail({
                   page={Number(sp.page) || 1}
                   pageHref={(n) => (n <= 1 ? base : `${base}?page=${n}`)}
                   allOrdersHref={
-                    profile.phone
+                    profile.phone && orders.length > 0
                       ? `/admin/orders?q=${encodeURIComponent(profile.phone)}`
                       : null
                   }
                   saved={activity.savedCheckouts}
+                  itemsFailed={failed.has("items")}
                 />
               )}
               {tab === "points" && (
@@ -388,25 +402,40 @@ export default async function AdminCustomerDetail({
                   }
                 />
               )}
-              {tab === "spins" && (
-                <CustomerSpinsPanel spins={activity.spins} now={now} />
-              )}
-              {tab === "coupons" && (
-                <CustomerCouponsPanel
-                  coupons={activity.coupons}
-                  redemptions={activity.redemptions}
-                  now={now}
-                />
-              )}
-              {tab === "cards" && (
-                <CustomerGiftCardsPanel cards={activity.giftCards} />
-              )}
-              {tab === "reviews" && (
-                <CustomerReviewsPanel reviews={activity.reviews} />
-              )}
-              {tab === "wishes" && (
-                <CustomerWishesPanel wishes={activity.wishes} />
-              )}
+              {tab === "spins" &&
+                (failed.has("spins") ? (
+                  <LoadError what="Хүрдний түүхийг" />
+                ) : (
+                  <CustomerSpinsPanel spins={activity.spins} now={now} />
+                ))}
+              {tab === "coupons" &&
+                (failed.has("coupons") ? (
+                  <LoadError what="Купоныг" />
+                ) : (
+                  <CustomerCouponsPanel
+                    coupons={activity.coupons}
+                    redemptions={activity.redemptions}
+                    now={now}
+                  />
+                ))}
+              {tab === "cards" &&
+                (failed.has("cards") ? (
+                  <LoadError what="Бэлгийн картыг" />
+                ) : (
+                  <CustomerGiftCardsPanel cards={activity.giftCards} />
+                ))}
+              {tab === "reviews" &&
+                (failed.has("reviews") ? (
+                  <LoadError what="Сэтгэгдлийг" />
+                ) : (
+                  <CustomerReviewsPanel reviews={activity.reviews} />
+                ))}
+              {tab === "wishes" &&
+                (failed.has("wishes") ? (
+                  <LoadError what="Хүслийн жагсаалтыг" />
+                ) : (
+                  <CustomerWishesPanel wishes={activity.wishes} />
+                ))}
             </div>
           </section>
         </div>
@@ -495,9 +524,12 @@ export default async function AdminCustomerDetail({
             </CardContent>
           </Card>
 
-          <TasteCard taste={taste} className="max-lg:order-4" />
+          {!failed.has("items") && (
+            <TasteCard taste={taste} className="max-lg:order-4" />
+          )}
           <AddressesCard
             addresses={activity.addresses}
+            failed={failed.has("addresses")}
             className="max-lg:order-5"
           />
         </div>
