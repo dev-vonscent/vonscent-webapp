@@ -114,21 +114,19 @@ export async function getWheelState(): Promise<WheelState> {
   if (!supabase) return OFFLINE_STATE;
 
   const userId = await currentUserId();
-  const [{ data, error }, missTips] = await Promise.all([
+  // One row past the preview tells whether the "see all" button has anything
+  // to show, without a separate count query.
+  const [{ data, error }, missTips, recent] = await Promise.all([
     callRpc<Omit<WheelState, "history" | "hasMoreHistory" | "missTips">>(
       supabase,
       "spin_wheel_state",
       { p_user: userId },
     ),
     readMissTips(supabase),
+    userId ? readHistory(supabase, userId, 0, HISTORY_PREVIEW + 1) : [],
   ]);
   if (error || !data) return OFFLINE_STATE;
 
-  // One row past the preview tells whether the "see all" button has anything
-  // to show, without a separate count query.
-  const recent = userId
-    ? await readHistory(supabase, userId, 0, HISTORY_PREVIEW + 1)
-    : [];
   return {
     ...data,
     prizes: (data.prizes ?? []) as WheelPrize[],

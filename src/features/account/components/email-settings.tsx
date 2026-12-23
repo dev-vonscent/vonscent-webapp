@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { toast } from "@/lib/toast";
 
@@ -103,7 +104,8 @@ export function EmailSettings({
     }
   }
 
-  if (!loaded) return null;
+  // Картын ойролцоо өндөр — доорх хаягийн хэсэг, «Гарах» үсрэхгүй.
+  if (!loaded) return <Skeleton className="bg-card h-56 rounded-xl" />;
 
   return (
     <Card>
