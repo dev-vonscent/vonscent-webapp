@@ -5,57 +5,105 @@ import { BackLink } from "@/features/admin/components/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { RelativeTime } from "@/components/shared/relative-time";
-import {
-  getCustomerDetail,
-  type CustomerLedgerRow,
-} from "@/features/admin/api";
+import { getCustomerDetail } from "@/features/admin/api";
+import { getCustomerActivity } from "@/features/admin/customer-activity";
 import { getStaffUser } from "@/lib/auth/guard";
 import {
   formatDate,
-  formatDateTime,
   formatNumber,
   formatPhone,
   formatPrice,
 } from "@/lib/format";
 import {
   CUSTOMER_LEDGER_LIMIT,
-  LOYALTY_REASON_LABEL,
-  ORDER_STATUS_LABEL,
-  ORDER_STATUS_STYLE,
-  PAYMENT_STATUS_LABEL,
+  CUSTOMER_LEDGER_LIMIT_ALL,
   ROLE_LABEL,
 } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { CustomerControl } from "@/features/admin/components/customer-control";
 import { CopyValue } from "@/features/admin/components/copy-value";
+import { FilterChip } from "@/features/admin/components/filter-chip";
 import {
   CUSTOMER_SEGMENT_LABEL,
-  groupLedger,
+  LEDGER_KINDS,
+  orderItemParts,
   summarizeCustomer,
+  tasteProfile,
+  type LedgerKind,
+  type SummaryItem,
 } from "@/features/admin/lib/customer-summary";
+import { CustomerOrdersPanel } from "@/features/admin/components/customer/orders-panel";
+import { CustomerLedgerPanel } from "@/features/admin/components/customer/ledger-panel";
+import {
+  CustomerCouponsPanel,
+  CustomerGiftCardsPanel,
+  CustomerReviewsPanel,
+  CustomerSpinsPanel,
+  CustomerWishesPanel,
+  isPendingPhysical,
+} from "@/features/admin/components/customer/activity-panels";
+import {
+  AddressesCard,
+  TasteCard,
+} from "@/features/admin/components/customer/side-cards";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { tierProgress } from "@/features/tiers/lib";
 import { TierAvatar } from "@/features/tiers/components/tier-avatar";
 import { TierBadge } from "@/features/tiers/components/tier-frame";
 
-/** «2026.12.02 · 02:02» — секундгүй (захиалгын хуудастай ижил). */
-function shortDateTime(value: string): string {
-  const [date, time = ""] = formatDateTime(value).split(" ");
-  return `${date} · ${time.slice(0, 5)}`;
-}
+const TABS = [
+  "orders",
+  "points",
+  "spins",
+  "coupons",
+  "cards",
+  "reviews",
+  "wishes",
+] as const;
+type Tab = (typeof TABS)[number];
 
-function signed(n: number): string {
-  return `${n > 0 ? "+" : ""}${formatNumber(n)}`;
-}
+const TAB_LABEL: Record<Tab, string> = {
+  orders: "Захиалга",
+  points: "V point",
+  spins: "Хүрд",
+  coupons: "Купон",
+  cards: "Бэлгийн карт",
+  reviews: "Сэтгэгдэл",
+  wishes: "Хүсэл",
+};
 
 export default async function AdminCustomerDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    /** V point түүхийн шүүлтүүр (`LEDGER_KINDS`). */
+    kind?: string;
+    /** `all` = V point түүхийг бүтнээр. */
+    ledger?: string;
+    /** Захиалгын хүснэгтийн хуудас. */
+    page?: string;
+  }>;
 }) {
   const { id } = await params;
+  const sp = await searchParams;
+  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "")
+    ? (sp.tab as Tab)
+    : "orders";
+  const kind: LedgerKind = (LEDGER_KINDS as readonly string[]).includes(
+    sp.kind ?? "",
+  )
+    ? (sp.kind as LedgerKind)
+    : "all";
+  const ledgerAll = sp.ledger === "all";
+  const ledgerLimit = ledgerAll
+    ? CUSTOMER_LEDGER_LIMIT_ALL
+    : CUSTOMER_LEDGER_LIMIT;
+
   const [detail, staff, tiersOn, smsOn, financeOn] = await Promise.all([
-    getCustomerDetail(id),
+    getCustomerDetail(id, ledgerLimit),
     getStaffUser(),
     isFeatureEnabled("user_tiers"),
     isFeatureEnabled("sms_marketing"),
@@ -63,10 +111,15 @@ export default async function AdminCustomerDetail({
   ]);
   if (!detail) notFound();
   const { profile, orders, ledger, ledgerHasMore, ledgerFailed } = detail;
+  const activity = await getCustomerActivity(
+    id,
+    orders.map((o) => o.id),
+  );
 
   // Админы хуудас динамик (cookie) — ISR биш тул `now` render-ийг тогтворгүй
-  // болгохгүй. Зөвхөн сегментийн «идэвхгүй» хилд хэрэглэнэ.
-  const summary = summarizeCustomer(orders, new Date());
+  // болгохгүй. Сегмент, купон/шагналын хугацааны хилд хэрэглэнэ.
+  const now = new Date();
+  const summary = summarizeCustomer(orders, now);
   // Түвшин (feature flag `user_tiers`) — «Миний захиалга»-тай ижил дүрмээр.
   const progress = tiersOn ? tierProgress(summary.spend) : null;
   const tier = progress?.tier ?? null;
@@ -81,7 +134,40 @@ export default async function AdminCustomerDetail({
   const refundOrder = orders.find(
     (o) => o.status === "cancelled" && o.payment_status === "paid",
   );
-  const ledgerEntries = groupLedger(ledger);
+  const pendingPrizes = activity.spins.filter((s) =>
+    isPendingPhysical(s, now),
+  ).length;
+
+  const itemsByOrder = new Map<string, SummaryItem[]>();
+  for (const i of activity.items) {
+    const list = itemsByOrder.get(i.order_id) ?? [];
+    list.push(i);
+    itemsByOrder.set(i.order_id, list);
+  }
+  const parts = new Map(
+    [...itemsByOrder].map(([orderId, items]) => [
+      orderId,
+      orderItemParts(items),
+    ]),
+  );
+  const paidIds = new Set(
+    orders
+      .filter((o) => o.payment_status === "paid" && o.status !== "cancelled")
+      .map((o) => o.id),
+  );
+  const taste = tasteProfile(activity.items, paidIds);
+
+  const base = `/admin/customers/${id}`;
+  const tabHref = (t: Tab) => (t === "orders" ? base : `${base}?tab=${t}`);
+  const counts: Record<Tab, number | undefined> = {
+    orders: orders.length,
+    points: undefined,
+    spins: activity.spins.length,
+    coupons: activity.coupons.length + activity.redemptions.length,
+    cards: activity.giftCards.length,
+    reviews: activity.reviews.length,
+    wishes: activity.wishes.length,
+  };
 
   return (
     <div className="space-y-6">
@@ -124,6 +210,9 @@ export default async function AdminCustomerDetail({
                 {CUSTOMER_SEGMENT_LABEL[summary.segment]}
               </Badge>
               {profile.is_blocked && <Badge variant="sale">Хориглосон</Badge>}
+              {pendingPrizes > 0 && (
+                <Badge variant="hot">Хүргэгдээгүй шагнал {pendingPrizes}</Badge>
+              )}
               {summary.unpaid > 0 && (
                 <Badge variant="hot">Төлөөгүй захиалга {summary.unpaid}</Badge>
               )}
@@ -154,10 +243,9 @@ export default async function AdminCustomerDetail({
         )}
       </div>
 
-      {/* Утсан дээр дараалал: тоо → холбоо барих → удирдах → захиалга → V point.
+      {/* Утсан дээр дараалал: тоо → холбоо барих → удирдах → таб → амт → хаяг.
           Хоёр баганыг `max-lg:contents` болгож картыг `order`-оор зөөнө
-          (захиалгын хуудастай ижил). Өмнө нь «Удирдах» 30 мөр гүйлгээний
-          доор, хуудасны хамгийн төгсгөлд байв. */}
+          (захиалгын хуудастай ижил). */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="max-lg:contents lg:min-w-0 lg:space-y-6">
           <Card className="max-lg:order-1">
@@ -196,162 +284,73 @@ export default async function AdminCustomerDetail({
 
           <Card className="max-lg:order-4">
             <CardContent className="p-5">
-              <h2 className="mb-3 font-medium">Захиалгын түүх</h2>
-              {orders.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Захиалга алга.</p>
-              ) : (
-                // Утсан дээр «Огноо» багана дугаарын доор орж, дүн
-                // тасрахгүй — өмнө нь хүснэгт хажуу тийш гүйж «99,53…» гэж
-                // дүн хагас харагддаг байв.
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <caption className="sr-only">
-                      Энэ хэрэглэгчийн захиалгын түүх
-                    </caption>
-                    <thead className="text-muted-foreground text-left text-xs">
-                      <tr>
-                        <th scope="col" className="px-2 py-1 font-medium">
-                          Дугаар
-                        </th>
-                        <th
-                          scope="col"
-                          className="hidden px-2 py-1 font-medium sm:table-cell"
-                        >
-                          Огноо
-                        </th>
-                        <th scope="col" className="px-2 py-1 font-medium">
-                          Төлөв
-                        </th>
-                        <th
-                          scope="col"
-                          className="px-2 py-1 text-right font-medium"
-                        >
-                          Дүн
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.map((o) => (
-                        <tr key={o.id} className="even:bg-muted/40">
-                          <th
-                            scope="row"
-                            className="p-2 text-left align-top font-normal"
-                          >
-                            <Link
-                              href={`/admin/orders/${o.id}`}
-                              className="hover:text-gold-strong font-mono whitespace-nowrap"
-                            >
-                              {o.order_no}
-                            </Link>
-                            <span className="text-muted-foreground block text-xs whitespace-nowrap tabular-nums sm:hidden">
-                              {shortDateTime(o.created_at)}
-                            </span>
-                          </th>
-                          <td className="text-muted-foreground hidden p-2 align-top whitespace-nowrap tabular-nums sm:table-cell">
-                            {shortDateTime(o.created_at)}
-                          </td>
-                          <td className="p-2 align-top">
-                            <div className="flex flex-wrap gap-1">
-                              <Badge className={ORDER_STATUS_STYLE[o.status]}>
-                                {ORDER_STATUS_LABEL[o.status]}
-                              </Badge>
-                              {o.payment_status !== "paid" &&
-                                !(
-                                  o.status === "cancelled" &&
-                                  o.payment_status === "unpaid"
-                                ) && (
-                                  <Badge variant="secondary">
-                                    {PAYMENT_STATUS_LABEL[o.payment_status]}
-                                  </Badge>
-                                )}
-                              {o.status === "cancelled" &&
-                                o.payment_status === "paid" && (
-                                  <Badge variant="sale">Буцаах</Badge>
-                                )}
-                              {o.order_type === "gift_card" && (
-                                <Badge variant="outline">Бэлгийн карт</Badge>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-2 text-right align-top font-medium whitespace-nowrap tabular-nums">
-                            {formatPrice(o.total)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+              {/* URL-ээр солигдоно — табын холбоосыг хуваалцаж, буцахад
+                  хадгалагдана. */}
+              <nav
+                aria-label="Хэрэглэгчийн мэдээллийн хэсэг"
+                className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1"
+              >
+                {TABS.map((t) => (
+                  <FilterChip
+                    key={t}
+                    label={TAB_LABEL[t]}
+                    href={tabHref(t)}
+                    active={t === tab}
+                    variant="segment"
+                    count={counts[t] || undefined}
+                  />
+                ))}
+              </nav>
 
-          <Card className="max-lg:order-5">
-            <CardContent className="p-5">
-              <h2 className="mb-3 font-medium">V point гүйлгээ</h2>
-              {ledgerFailed ? (
-                <p role="alert" className="text-destructive text-sm">
-                  Гүйлгээний түүхийг ачаалж чадсангүй. Хуудсыг дахин ачаална уу.
-                </p>
-              ) : ledger.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Гүйлгээ алга.</p>
-              ) : (
-                <>
-                  <ul className="[&>li:nth-child(even)]:bg-secondary/60 text-sm [&>li]:rounded-md [&>li]:px-2">
-                    {ledgerEntries.map((e) =>
-                      e.kind === "row" ? (
-                        <LedgerItem key={e.row.id} row={e.row} />
-                      ) : (
-                        <li key={e.key} className="py-2">
-                          <details className="group">
-                            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                              <span className="min-w-0">
-                                <span className="block">
-                                  Хүрд эргүүлсэн ×{e.spins}
-                                  <span className="text-muted-foreground group-open:hidden">
-                                    {" "}
-                                    · дэлгэх
-                                  </span>
-                                </span>
-                                <span className="text-muted-foreground block text-xs tabular-nums">
-                                  {formatNumber(e.cost)}
-                                  {e.wins > 0 &&
-                                    ` · ${e.wins} хожил ${signed(e.won)}`}
-                                  {" · "}
-                                  {shortDateTime(e.from)}
-                                  {shortDateTime(e.from).slice(0, 10) ===
-                                  shortDateTime(e.to).slice(0, 10)
-                                    ? `–${shortDateTime(e.to).slice(-5)}`
-                                    : ` – ${shortDateTime(e.to)}`}
-                                </span>
-                              </span>
-                              <Delta value={e.net} />
-                            </summary>
-                            <ul className="border-border mt-2 space-y-1 border-l pl-3 text-xs">
-                              {e.rows.map((r) => (
-                                <li
-                                  key={r.id}
-                                  className="text-muted-foreground flex justify-between gap-3"
-                                >
-                                  <span className="tabular-nums">
-                                    {LOYALTY_REASON_LABEL[r.reason] ?? r.reason}
-                                    {" · "}
-                                    {shortDateTime(r.created_at)}
-                                  </span>
-                                  <Delta value={r.delta} />
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                  {ledgerHasMore && (
-                    <p className="text-muted-foreground mt-3 text-xs">
-                      Сүүлийн {CUSTOMER_LEDGER_LIMIT} гүйлгээ харагдаж байна.
-                    </p>
-                  )}
-                </>
+              {tab === "orders" && (
+                <CustomerOrdersPanel
+                  orders={orders}
+                  parts={parts}
+                  page={Number(sp.page) || 1}
+                  pageHref={(n) => (n <= 1 ? base : `${base}?page=${n}`)}
+                  allOrdersHref={
+                    profile.phone
+                      ? `/admin/orders?q=${encodeURIComponent(profile.phone)}`
+                      : null
+                  }
+                  saved={activity.savedCheckouts}
+                />
+              )}
+              {tab === "points" && (
+                <CustomerLedgerPanel
+                  ledger={ledger}
+                  failed={ledgerFailed}
+                  hasMore={ledgerHasMore}
+                  kind={kind}
+                  limit={ledgerLimit}
+                  kindHref={(k) =>
+                    `${base}?tab=points${k === "all" ? "" : `&kind=${k}`}${ledgerAll ? "&ledger=all" : ""}`
+                  }
+                  moreHref={
+                    ledgerAll
+                      ? null
+                      : `${base}?tab=points${kind === "all" ? "" : `&kind=${kind}`}&ledger=all`
+                  }
+                />
+              )}
+              {tab === "spins" && (
+                <CustomerSpinsPanel spins={activity.spins} now={now} />
+              )}
+              {tab === "coupons" && (
+                <CustomerCouponsPanel
+                  coupons={activity.coupons}
+                  redemptions={activity.redemptions}
+                  now={now}
+                />
+              )}
+              {tab === "cards" && (
+                <CustomerGiftCardsPanel cards={activity.giftCards} />
+              )}
+              {tab === "reviews" && (
+                <CustomerReviewsPanel reviews={activity.reviews} />
+              )}
+              {tab === "wishes" && (
+                <CustomerWishesPanel wishes={activity.wishes} />
               )}
             </CardContent>
           </Card>
@@ -440,6 +439,12 @@ export default async function AdminCustomerDetail({
               />
             </CardContent>
           </Card>
+
+          <TasteCard taste={taste} className="max-lg:order-5" />
+          <AddressesCard
+            addresses={activity.addresses}
+            className="max-lg:order-6"
+          />
         </div>
       </div>
     </div>
@@ -490,68 +495,5 @@ function InfoRow({
       <dt className="text-muted-foreground shrink-0">{label}</dt>
       <dd className={cn("min-w-0", !stacked && "text-right")}>{children}</dd>
     </div>
-  );
-}
-
-function Delta({ value }: { value: number }) {
-  return (
-    <span
-      className={cn(
-        "shrink-0 tabular-nums",
-        value >= 0 ? "text-success" : "text-destructive",
-      )}
-    >
-      {signed(value)}
-    </span>
-  );
-}
-
-function LedgerItem({ row: l }: { row: CustomerLedgerRow }) {
-  const title =
-    l.reason === "earn" && l.order?.order_type === "gift_card"
-      ? "Бэлгийн карт худалдан авсны урамшуулал"
-      : (LOYALTY_REASON_LABEL[l.reason] ?? l.reason);
-  return (
-    <li className="flex items-start justify-between gap-3 py-2">
-      {/* Гарчиг, мета хоёр мөрөнд — өмнө нь бүгд « · »-ээр нэг мөрөнд
-          нийлж утсан дээр санамсаргүй газар тасардаг байв. */}
-      <span className="min-w-0">
-        <span className="block">
-          {title}
-          {!l.released && (
-            <Badge variant="outline" className="ml-2">
-              Түгжээтэй
-            </Badge>
-          )}
-        </span>
-        <span className="text-muted-foreground block text-xs">
-          {l.order && (
-            <>
-              <Link
-                href={`/admin/orders/${l.order.id}`}
-                className="hover:text-gold-strong font-mono"
-              >
-                {l.order.order_no}
-              </Link>
-              {" · "}
-            </>
-          )}
-          {l.reason === "admin_adjust" && (
-            <>
-              {l.actor?.full_name || "Ажилтан"}
-              {" · "}
-            </>
-          )}
-          {l.gift_card && (
-            <>
-              <span className="font-mono">{l.gift_card.code}</span>
-              {" · "}
-            </>
-          )}
-          <span className="tabular-nums">{shortDateTime(l.created_at)}</span>
-        </span>
-      </span>
-      <Delta value={l.delta} />
-    </li>
   );
 }

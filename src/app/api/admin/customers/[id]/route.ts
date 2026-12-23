@@ -4,13 +4,29 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getStaffUser } from "@/lib/auth/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncWeSendContact } from "@/lib/wesend-contacts";
-import { STAFF_ROLES, type Role } from "@/lib/constants";
+import {
+  ADMIN_POINTS_ADJUST_MAX,
+  ADMIN_POINTS_NOTE_MAX,
+  STAFF_ROLES,
+  type Role,
+} from "@/lib/constants";
 
 const schema = z.object({
   role: z
     .enum(["guest", "customer", "courier", "operator", "super_admin"])
     .optional(),
   loyaltyPoints: z.number().int().nonnegative().optional(),
+  /** ±дүн + заавал шалтгаан (0242) — нийт үлдэгдлийг дарж бичихийн оронд. */
+  pointsAdjust: z
+    .object({
+      delta: z
+        .number()
+        .int()
+        .refine((n) => n !== 0, "ZERO")
+        .refine((n) => Math.abs(n) <= ADMIN_POINTS_ADJUST_MAX, "TOO_LARGE"),
+      note: z.string().trim().min(1).max(ADMIN_POINTS_NOTE_MAX),
+    })
+    .optional(),
   isBlocked: z.boolean().optional(),
 });
 
@@ -92,6 +108,25 @@ export async function PATCH(
     });
     if (error)
       return NextResponse.json({ error: "UPDATE_FAILED" }, { status: 500 });
+  }
+
+  if (parsed.data.pointsAdjust !== undefined) {
+    const { delta, note } = parsed.data.pointsAdjust;
+    const { error } = await supabase.rpc("admin_adjust_loyalty_points", {
+      p_user: id,
+      p_delta: delta,
+      p_note: note,
+      p_actor: staff.id,
+    });
+    if (error) {
+      const code = error.message.includes("INSUFFICIENT_POINTS")
+        ? "INSUFFICIENT_POINTS"
+        : "UPDATE_FAILED";
+      return NextResponse.json(
+        { error: code },
+        { status: code === "UPDATE_FAILED" ? 500 : 400 },
+      );
+    }
   }
 
   // Хориглосон хэрэглэгчид сурталчилгаа явахгүй (marketing.sms=false). Хоригийг

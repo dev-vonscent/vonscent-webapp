@@ -157,3 +157,140 @@ export function groupLedger<T extends LedgerLike>(
   flush();
   return out;
 }
+
+/** Захиалгын мөрийн хэрэгцээт хэсэг — товч жагсаалт ба амтын профайлд. */
+export interface SummaryItem {
+  order_id: string;
+  line_kind: "perfume" | "extra" | "gift_card";
+  product_id: string | null;
+  product_name: string;
+  brand: string;
+  ml: number | null;
+  qty: number;
+  collection_id: string | null;
+  collection_name: string | null;
+  is_gift: boolean;
+  is_sample: boolean;
+}
+
+/**
+ * Захиалгын мөрүүдийг «Sauvage 5ml ×2 · Багц: Winter 10ml» гэх мэт товч
+ * хэсгүүд болгоно. Бэлэг, sample-ийг алгасна; багцын гишүүдийг багцын нэрээр
+ * нэг хэсэг болгоно.
+ */
+export function orderItemParts(items: readonly SummaryItem[]): string[] {
+  const parts: string[] = [];
+  const bundles = new Map<string, { name: string; ml: number | null }>();
+  for (const i of items) {
+    if (i.is_gift || i.is_sample) continue;
+    if (i.collection_id) {
+      if (!bundles.has(i.collection_id))
+        bundles.set(i.collection_id, {
+          name: i.collection_name ?? "Багц",
+          ml: i.ml,
+        });
+      continue;
+    }
+    const ml = i.line_kind === "perfume" && i.ml ? ` ${i.ml}ml` : "";
+    const qty = i.qty > 1 ? ` ×${i.qty}` : "";
+    parts.push(
+      i.line_kind === "gift_card"
+        ? "Бэлгийн карт"
+        : `${i.product_name}${ml}${qty}`,
+    );
+  }
+  for (const b of bundles.values())
+    parts.push(`Багц: ${b.name}${b.ml ? ` ${b.ml}ml` : ""}`);
+  return parts;
+}
+
+export interface TasteProfile {
+  /** Хамгийн их авсан брэндүүд (ширхэгээр), дээд тал нь 5. */
+  brands: { name: string; count: number }[];
+  /** ml бүрийн ширхэг — ML_SIZES-ийн дарааллаар, 0-ийг алгасна. */
+  sizes: { ml: number; count: number }[];
+  /** Хамгийн их давтан авсан үнэртэн, дээд тал нь 3. */
+  products: { name: string; brand: string; count: number }[];
+  /** Нийт декант (ширхэг) — багцын гишүүдийг оролцуулна. */
+  decants: number;
+  bundles: number;
+}
+
+/**
+ * Төлсөн, цуцлагдаагүй захиалгын үнэртний мөрүүдээс «юу дуртай вэ» гэдгийг
+ * гаргана. Бэлэг / sample (үнэгүй өгсөн) тооцохгүй.
+ */
+export function tasteProfile(
+  items: readonly SummaryItem[],
+  paidOrderIds: ReadonlySet<string>,
+): TasteProfile {
+  const brands = new Map<string, number>();
+  const sizes = new Map<number, number>();
+  const products = new Map<
+    string,
+    { name: string; brand: string; count: number }
+  >();
+  const bundleKeys = new Set<string>();
+  let decants = 0;
+
+  for (const i of items) {
+    if (!paidOrderIds.has(i.order_id)) continue;
+    if (i.line_kind !== "perfume" || i.is_gift || i.is_sample) continue;
+    const n = Math.max(i.qty, 1);
+    decants += n;
+    if (i.brand) brands.set(i.brand, (brands.get(i.brand) ?? 0) + n);
+    if (i.ml) sizes.set(i.ml, (sizes.get(i.ml) ?? 0) + n);
+    if (i.collection_id) bundleKeys.add(`${i.order_id}:${i.collection_id}`);
+    const key = i.product_id ?? `${i.brand}|${i.product_name}`;
+    const p = products.get(key) ?? {
+      name: i.product_name,
+      brand: i.brand,
+      count: 0,
+    };
+    p.count += n;
+    products.set(key, p);
+  }
+
+  const desc = <T extends { count: number }>(a: T, b: T) => b.count - a.count;
+  return {
+    brands: [...brands]
+      .map(([name, count]) => ({ name, count }))
+      .sort(desc)
+      .slice(0, 5),
+    sizes: [...sizes]
+      .map(([ml, count]) => ({ ml, count }))
+      .sort((a, b) => a.ml - b.ml),
+    products: [...products.values()]
+      .filter((p) => p.count > 1)
+      .sort(desc)
+      .slice(0, 3),
+    decants,
+    bundles: bundleKeys.size,
+  };
+}
+
+/** V point түүхийн шүүлтүүр. */
+export const LEDGER_KINDS = ["all", "order", "spin", "admin", "other"] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+
+export const LEDGER_KIND_LABEL: Record<LedgerKind, string> = {
+  all: "Бүгд",
+  order: "Захиалга",
+  spin: "Хүрд",
+  admin: "Админ",
+  other: "Бусад",
+};
+
+const ORDER_REASONS = new Set([
+  "earn",
+  "redeem",
+  "cancel_reverse",
+  "cancel_pending",
+]);
+
+export function ledgerKindOf(reason: string): Exclude<LedgerKind, "all"> {
+  if (ORDER_REASONS.has(reason)) return "order";
+  if (SPIN_REASONS.has(reason)) return "spin";
+  if (reason === "admin_adjust") return "admin";
+  return "other";
+}

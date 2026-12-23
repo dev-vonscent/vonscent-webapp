@@ -1230,9 +1230,15 @@ export interface CustomerLedgerRow {
   gift_card: { code: string } | null;
   /** `admin_adjust` мөрийг зассан ажилтан (0240). */
   actor: { full_name: string | null } | null;
+  /** `admin_adjust` мөрийн шалтгаан (0242). 0242-оос өмнө null. */
+  note?: string | null;
 }
 
-export async function getCustomerDetail(id: string): Promise<{
+export async function getCustomerDetail(
+  id: string,
+  /** V point түүхийн дээд мөр — «Цааш үзэх» илүүг хүснэ. */
+  ledgerLimit: number = CUSTOMER_LEDGER_LIMIT,
+): Promise<{
   profile: ProfileRow & { sms_marketing_opt_out_at?: string | null };
   orders: OrderRow[];
   ledger: CustomerLedgerRow[];
@@ -1261,14 +1267,14 @@ export async function getCustomerDetail(id: string): Promise<{
       supabase
         .from("loyalty_ledger")
         .select(
-          "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card_id, actor:profiles!loyalty_ledger_actor_fkey(full_name)",
+          "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card_id, actor:profiles!loyalty_ledger_actor_fkey(full_name), note",
         )
         .eq("user_id", id)
         // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.
         .neq("delta", 0)
         .order("created_at", { ascending: false })
         // +1: илүү мөр байгаа эсэхийг мэдэхийн тулд.
-        .limit(CUSTOMER_LEDGER_LIMIT + 1),
+        .limit(ledgerLimit + 1),
     ]);
   if (ledgerError) console.error("customer ledger", ledgerError.message);
   const fetched =
@@ -1277,8 +1283,8 @@ export async function getCustomerDetail(id: string): Promise<{
           gift_card_id: string | null;
         })[]
       | null) ?? [];
-  const ledgerHasMore = fetched.length > CUSTOMER_LEDGER_LIMIT;
-  const rows = fetched.slice(0, CUSTOMER_LEDGER_LIMIT);
+  const ledgerHasMore = fetched.length > ledgerLimit;
+  const rows = fetched.slice(0, ledgerLimit);
 
   // `gift_cards`-д authenticated эрх байхгүй (код нууц) — embed хийвэл бүх
   // query «permission denied» болж түүх бүхэлдээ алга болдог. Кодыг ажилтан

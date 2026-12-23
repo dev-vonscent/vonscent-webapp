@@ -130,3 +130,39 @@ describe("PATCH /api/admin/customers/[id] — хамгаалалт", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("PATCH /api/admin/customers/[id] — V point ±дүн", () => {
+  it("delta + шалтгааныг RPC-д дамжуулна", async () => {
+    rpc.mockResolvedValue({ data: 1500, error: null });
+    const res = await patch({
+      pointsAdjust: { delta: -500, note: " Буруу оноо " },
+    });
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("admin_adjust_loyalty_points", {
+      p_user: ID,
+      p_delta: -500,
+      p_note: "Буруу оноо",
+      p_actor: "staff-1",
+    });
+  });
+
+  it("0 эсвэл шалтгаангүй → 400", async () => {
+    expect(
+      (await patch({ pointsAdjust: { delta: 0, note: "x" } })).status,
+    ).toBe(400);
+    expect(
+      (await patch({ pointsAdjust: { delta: 10, note: "  " } })).status,
+    ).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("үлдэгдэл хүрэлцэхгүй → 400 INSUFFICIENT_POINTS", async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { message: "INSUFFICIENT_POINTS" },
+    });
+    const res = await patch({ pointsAdjust: { delta: -9999, note: "x" } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "INSUFFICIENT_POINTS" });
+  });
+});

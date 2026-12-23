@@ -607,6 +607,14 @@ export const STAFF_ROLES: readonly Role[] = [
 export const CUSTOMER_LEDGER_LIMIT = 60;
 /** Сүүлийн төлсөн захиалгаас хойш ийм олон хоног өнгөрвөл «идэвхгүй». */
 export const CUSTOMER_DORMANT_DAYS = 90;
+/** «Цааш үзэх» дарахад V point түүхийн дээд мөр. */
+export const CUSTOMER_LEDGER_LIMIT_ALL = 1000;
+/** Хэрэглэгчийн хуудасны захиалгын хүснэгтийн нэг хуудас. */
+export const CUSTOMER_ORDERS_PER_PAGE = 20;
+/** Админ V point-ийг нэг удаад ±энэ хэмжээнээс илүүгээр засахгүй (андуурлаас). */
+export const ADMIN_POINTS_ADJUST_MAX = 1_000_000;
+/** V point засварын шалтгааны дээд урт — DB check `loyalty_ledger_note_len` (0242). */
+export const ADMIN_POINTS_NOTE_MAX = 200;
 
 /**
  * Гарах үед Supabase-ийн хариуг хэр удаан хүлээх вэ (мс).
