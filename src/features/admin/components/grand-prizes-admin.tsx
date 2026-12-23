@@ -35,6 +35,34 @@ const ORDER: GrandPrizeState[] = [
 
 const GENDER = { male: "Эрэгтэй", female: "Эмэгтэй" } as const;
 
+/** Энэ шагналыг хожсон эргүүлэлт ямар эрхээр хийгдсэн. */
+function SpinSource({ row: r }: { row: GrandAdminRow }) {
+  if (r.spinType === "paid") {
+    return <>{r.pointsSpent.toLocaleString("en-US")} V point-оор эргүүлсэн</>;
+  }
+  if (r.spinType === "order") {
+    return (
+      <>
+        Захиалгын эрхээр
+        {r.creditOrderId && r.creditOrderNo && (
+          <>
+            {" "}
+            (
+            <Link
+              href={`/admin/orders/${r.creditOrderId}`}
+              className="text-foreground underline underline-offset-4"
+            >
+              {r.creditOrderNo}
+            </Link>
+            )
+          </>
+        )}
+      </>
+    );
+  }
+  return <>Үнэгүй эргүүлэлт</>;
+}
+
 /**
  * The physical prizes — grand 2ml bundles (0165) and products (0170) — from
  * win to doorstep. Most of the journey runs itself — the customer picks a
@@ -98,7 +126,12 @@ export function GrandPrizesAdmin({ rows }: { rows: GrandAdminRow[] }) {
               >
                 <div className="min-w-0 space-y-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {r.customer}
+                    <Link
+                      href={`/admin/customers/${r.userId}`}
+                      className="hover:text-gold-strong underline-offset-4 hover:underline"
+                    >
+                      {r.customer}
+                    </Link>
                     {r.phone && (
                       <span className="text-muted-foreground font-normal">
                         {r.phone}
@@ -110,6 +143,8 @@ export function GrandPrizesAdmin({ rows }: { rows: GrandAdminRow[] }) {
                   </p>
                   <p className="text-muted-foreground text-xs">
                     Хожсон {formatDate(r.wonAt)}
+                    {" · "}
+                    <SpinSource row={r} />
                     {r.kind === "product" && (
                       <>
                         {" · "}
