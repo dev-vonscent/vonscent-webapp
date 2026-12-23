@@ -5,8 +5,12 @@ import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCustomerDetail } from "@/features/admin/api";
-import { formatPrice, formatDate, formatDateTime } from "@/lib/format";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_STYLE } from "@/lib/constants";
+import { formatPrice, formatDateTime } from "@/lib/format";
+import {
+  LOYALTY_REASON_LABEL,
+  ORDER_STATUS_LABEL,
+  ORDER_STATUS_STYLE,
+} from "@/lib/constants";
 import { CustomerControl } from "@/features/admin/components/customer-control";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { lifetimeSpendOf, tierForSpend } from "@/features/tiers/lib";
@@ -161,19 +165,49 @@ export default async function AdminCustomerDetail({
                   {ledger.map((l) => (
                     <li
                       key={l.id}
-                      className="flex items-center justify-between py-2"
+                      className="flex items-center justify-between gap-3 py-2"
                     >
-                      <span className="text-muted-foreground">
-                        {l.reason === "earn" ? "Хуримтлал" : "Зарцуулалт"} ·{" "}
-                        {formatDate(l.created_at)}
+                      <span className="text-muted-foreground min-w-0">
+                        <span className="text-foreground">
+                          {l.reason === "earn" &&
+                          l.order?.order_type === "gift_card"
+                            ? "Бэлгийн карт худалдан авсны урамшуулал"
+                            : (LOYALTY_REASON_LABEL[l.reason] ?? l.reason)}
+                        </span>
+                        {l.order && (
+                          <>
+                            {" · "}
+                            <Link
+                              href={`/admin/orders/${l.order.id}`}
+                              className="hover:text-gold-strong font-mono"
+                            >
+                              {l.order.order_no}
+                            </Link>
+                          </>
+                        )}
+                        {l.gift_card && (
+                          <span className="font-mono">
+                            {" · "}
+                            {l.gift_card.code}
+                          </span>
+                        )}
+                        {" · "}
+                        <span className="tabular-nums">
+                          {formatDateTime(l.created_at)}
+                        </span>
+                        {!l.released && (
+                          <Badge variant="outline" className="ml-2">
+                            Түгжээтэй
+                          </Badge>
+                        )}
                       </span>
                       <span
-                        className={
+                        className={`shrink-0 tabular-nums ${
                           l.delta >= 0 ? "text-success" : "text-destructive"
-                        }
+                        }`}
                       >
                         {l.delta >= 0 ? "+" : ""}
-                        {l.delta}
+                        {l.delta.toLocaleString("en-US")}
                       </span>
                     </li>
                   ))}

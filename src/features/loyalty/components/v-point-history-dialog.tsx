@@ -5,28 +5,16 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatDate, formatNumber } from "@/lib/format";
+import { LOYALTY_REASON_LABEL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useVPointHistory, type VPointHistoryEntry } from "../use-v-point";
-
-/** Ledger reasons the RPCs write, in the customer's words. */
-const REASON_LABEL: Record<string, string> = {
-  earn: "Захиалгаас цугларсан",
-  redeem: "Захиалгад ашигласан",
-  cancel_reverse: "Захиалга цуцлагдсан",
-  cancel_pending: "Цуцлагдсан захиалгын оноо",
-  review: "Сэтгэгдлийн урамшуулал",
-  profile: "Мэдээлэл бөглөсний урамшуулал",
-  gift_card: "Бэлгийн карт",
-  spin: "Хүрднээс хожсон",
-  spin_cost: "Хүрд эргүүлсэн",
-};
 
 /** Шошго — бэлгийн карт худалдан авснаас цугларсныг тусад нь нэрлэнэ. */
 export function historyLabel(e: VPointHistoryEntry): string | undefined {
   if (e.reason === "earn" && e.order?.order_type === "gift_card") {
     return "Бэлгийн карт худалдан авсны урамшуулал";
   }
-  return REASON_LABEL[e.reason];
+  return LOYALTY_REASON_LABEL[e.reason];
 }
 
 /**
