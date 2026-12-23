@@ -1,5 +1,5 @@
 import { USER_TIERS, type UserTierKey } from "@/lib/constants";
-import { formatPrice } from "@/lib/format";
+import { formatNumber, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TIER_COLOR, type TierProgress } from "@/features/tiers/lib";
 import type { MonthSpend } from "@/features/admin/lib/customer-summary";
@@ -119,6 +119,77 @@ export function Figure({
       {hint && (
         <dd className="text-muted-foreground order-3 text-xs tabular-nums">
           {hint}
+        </dd>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «Төлсөн захиалга» — «35 / 39» + бүх захиалгын бүрэлдэхүүн (төлсөн ·
+ * төлөөгүй · цуцалсан) нэг шугамаар. Админ «39-өөс хэд нь бодит худалдаа
+ * болсон бэ» гэдгийг тоо нэмж хасалгүй харна.
+ */
+export function OrdersFigure({
+  paid,
+  unpaid,
+  cancelled,
+  total,
+}: {
+  paid: number;
+  unpaid: number;
+  cancelled: number;
+  total: number;
+}) {
+  const other = Math.max(total - paid - unpaid - cancelled, 0);
+  const parts = [
+    { key: "paid", n: paid, label: "төлсөн", bar: "bg-foreground" },
+    { key: "unpaid", n: unpaid, label: "төлөөгүй", bar: "bg-warning" },
+    {
+      key: "cancelled",
+      n: cancelled,
+      label: "цуцалсан",
+      bar: "bg-destructive/70",
+    },
+    { key: "other", n: other, label: "бусад", bar: "bg-hairline-strong" },
+  ].filter((p) => p.n > 0);
+  return (
+    <div className="flex min-w-0 flex-col">
+      <dt className="text-muted-foreground order-2 mt-1 text-xs">
+        Төлсөн захиалга
+      </dt>
+      <dd className="order-1 text-2xl font-semibold tracking-tight tabular-nums">
+        {formatNumber(paid)}
+        {total > paid && (
+          <span className="text-muted-foreground text-base font-normal">
+            {" "}
+            / {formatNumber(total)}
+          </span>
+        )}
+      </dd>
+      {total > paid && (
+        <dd className="order-3 mt-2 space-y-1.5">
+          <div
+            aria-hidden
+            className="flex h-1.5 w-full max-w-36 gap-0.5 overflow-hidden rounded-full"
+          >
+            {parts.map((p) => (
+              <span
+                key={p.key}
+                className={cn(
+                  "h-full first:rounded-l-full last:rounded-r-full",
+                  p.bar,
+                )}
+                style={{ flexGrow: p.n }}
+              />
+            ))}
+          </div>
+          <p className="text-muted-foreground text-xs tabular-nums">
+            {parts
+              .filter((p) => p.key !== "paid")
+              .map((p) => `${formatNumber(p.n)} ${p.label}`)
+              .join(" · ")}
+          </p>
         </dd>
       )}
     </div>

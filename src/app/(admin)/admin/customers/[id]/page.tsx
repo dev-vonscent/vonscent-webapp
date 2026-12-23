@@ -28,6 +28,7 @@ import { CustomerControl } from "@/features/admin/components/customer-control";
 import { CopyValue } from "@/features/admin/components/copy-value";
 import {
   Figure,
+  OrdersFigure,
   SpendRhythm,
   TierLadder,
 } from "@/features/admin/components/customer/customer-hero";
@@ -314,14 +315,11 @@ export default async function AdminCustomerDetail({
               label="Нийт зарцуулсан"
               value={formatPrice(summary.spend)}
             />
-            <Figure
-              label="Төлсөн захиалга"
-              value={formatNumber(summary.paid)}
-              hint={
-                summary.total > summary.paid
-                  ? `нийт ${summary.total}`
-                  : undefined
-              }
+            <OrdersFigure
+              paid={summary.paid}
+              unpaid={summary.unpaid}
+              cancelled={summary.cancelled}
+              total={summary.total}
             />
             <Figure
               label="V point"
