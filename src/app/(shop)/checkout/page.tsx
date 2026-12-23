@@ -59,6 +59,7 @@ import {
   CheckoutPackaging,
   type SelectedPackaging,
 } from "@/features/packaging/components/checkout-packaging";
+import { canWrapOrder } from "@/features/packaging/wrappable";
 import { useGiftPool } from "@/features/gifts/use-gift-pool";
 import { MAX_PREORDER_DAYS, formatDeliveryDay, ubDayFromNow } from "@/lib/time";
 import { isRemoteAddress, resolveZone, zoneKey } from "@/lib/geo/zone";
@@ -497,10 +498,11 @@ export default function CheckoutPage() {
     null,
   );
   const [packagingReload, setPackagingReload] = React.useState(0);
-  // Нэмэлт барааны «Захиалах» (жишээ нь шил) — боох үнэртэн байхгүй.
-  const buyNowExtra = useCart((s) => s.buyNow?.kind === "extra");
-  const packagingFee =
-    packagingOn && !buyNowExtra ? (packaging?.price ?? 0) : 0;
+  // Сагсаар ч, «Захиалах»-аар ч нэг дүрэм — зөвхөн дагалдах хэрэгсэл, хоосон
+  // шилтэй захиалгад боох зүйл байхгүй (`canWrapOrder`).
+  const packagingOffered =
+    packagingOn && canWrapOrder({ items, collections, extras });
+  const packagingFee = packagingOffered ? (packaging?.price ?? 0) : 0;
   const [prizeSpinIds, setPrizeSpinIds] = React.useState<string[]>([]);
   // Khoroo lives outside the form: it is folded into shipDetail on submit,
   // since orders has no dedicated column for it.
@@ -519,9 +521,15 @@ export default function CheckoutPage() {
    */
   const requestIdRef = React.useRef<string | null>(null);
   const [showGiftWarning, setShowGiftWarning] = React.useState(false);
+  // Купон бодох мөрүүд (0238) — сервер дүнг эдгээрээр өөрөө бодно.
+  const couponCart = React.useMemo(
+    () => ({ items, collections, extras }),
+    [items, collections, extras],
+  );
   // Купоны бүх логик (санал болгох, дахин шалгах) нэг hook дотор.
   const {
     discount,
+    eligibleSubtotal: couponEligibleSubtotal,
     offers,
     autoApplied: couponAutoApplied,
     code,
@@ -529,10 +537,11 @@ export default function CheckoutPage() {
     apply: applyCoupon,
     applying,
     offersLoading,
+    noEligibleLines: couponHidden,
     message: couponMsg,
     pick: pickCoupon,
     clear: clearCoupon,
-  } = useCoupon(subtotal, { enabled: mounted && authed });
+  } = useCoupon(subtotal, { enabled: mounted && authed, cart: couponCart });
 
   // Гарсан хэрэглэгчийн сагсанд үлдсэн купон зочинд хамаарахгүй — сервер ч
   // татгалзана (0104), тиймээс харуулж хуурахгүй.
@@ -1452,7 +1461,8 @@ export default function CheckoutPage() {
     setServerError(null);
     // Fold the quick-pick delivery options into the free-text note.
     const note = [
-      ((extrasOn || packagingOn) && giftWrapOffered ? [] : noteTags).join(
+      // Хуучин chip харагдахгүй үед хадгалсан тэмдэглэл нь ч явахгүй.
+      (packagingOn || (extrasOn && giftWrapOffered) ? [] : noteTags).join(
         " · ",
       ),
       values.note?.trim(),
@@ -1464,7 +1474,8 @@ export default function CheckoutPage() {
       shipKhoroo: khoroo,
       shipDetail: composeDetail(khoroo, remoteAddress ? "" : values.shipDetail),
       note: note || undefined,
-      couponCode: authed ? coupon?.code : undefined,
+      // Зөвхөн бүтэн сав (0238) — купон огт явуулахгүй.
+      couponCode: authed && !couponHidden ? coupon?.code : undefined,
       deliverOn: values.deliverOn,
       loyaltyUsed: loyaltyApplied,
       // Нэвтэрсэн хэрэглэгчийн шинэ хаяг автоматаар хаягийн дэвтэрт орно
@@ -1661,7 +1672,10 @@ export default function CheckoutPage() {
                     code: coupon.code,
                     discount: totals.discount,
                     pct: coupon.pct ?? null,
-                    base: subtotal,
+                    // Бүтэн сав купонд хамрагдахгүй (0238) — суурь нь
+                    // хамрагдах дүн.
+                    base: couponEligibleSubtotal,
+                    excluded: coupon.excluded,
                   }
                 : null,
             );
@@ -1890,8 +1904,8 @@ export default function CheckoutPage() {
     }
   }
 
-  // Хуучин үнэгүй «Бэлгийн боолт хийлгэх» — туг хаалттай үед, эсвэл туг
-  // нээлттэй ч боодлын бараа байхгүй үед (CheckoutGiftWrap `fallback`).
+  // Хуучин үнэгүй «Бэлгийн боолт хийлгэх» — ЗӨВХӨН `packaging_options` хаалттай
+  // үед: `extras_shop` хаалттай эсвэл боодлын бараа байхгүй бол.
   const freeWrapChip = (
     <div className="space-y-2">
       <Label>
@@ -2158,12 +2172,10 @@ export default function CheckoutPage() {
             </Field>
 
             {packagingOn ? (
-              buyNowExtra ? null : (
+              packagingOffered && (
                 <CheckoutPackaging
                   value={packaging}
                   onChange={setPackaging}
-                  fallback={freeWrapChip}
-                  onOfferedChange={setGiftWrapOffered}
                   reloadKey={packagingReload}
                 />
               )
@@ -2325,20 +2337,24 @@ export default function CheckoutPage() {
               <div className="space-y-2.5">
                 {/* Купон — зөвхөн нэвтэрсэн хэрэглэгчид (0104). Зочинд
                     яг энэ байрлалд нэвтрэх нэг мөр. */}
+                {/* Зөвхөн бүтэн сав (0238): купон үйлчлэхгүй тул хэсэг нь
+                    огт харагдахгүй — «Шууд захиалах» ч, сагс ч адил. */}
                 {mounted && authed ? (
-                  <CouponField
-                    applied={coupon}
-                    autoApplied={couponAutoApplied}
-                    offers={offers}
-                    code={code}
-                    onCodeChange={setCode}
-                    onApply={applyCoupon}
-                    applying={applying}
-                    loading={offersLoading}
-                    message={couponMsg}
-                    onPick={pickCoupon}
-                    onRemove={clearCoupon}
-                  />
+                  couponHidden ? null : (
+                    <CouponField
+                      applied={coupon}
+                      autoApplied={couponAutoApplied}
+                      offers={offers}
+                      code={code}
+                      onCodeChange={setCode}
+                      onApply={applyCoupon}
+                      applying={applying}
+                      loading={offersLoading}
+                      message={couponMsg}
+                      onPick={pickCoupon}
+                      onRemove={clearCoupon}
+                    />
+                  )
                 ) : (
                   mounted &&
                   authChecked && (
@@ -2376,8 +2392,8 @@ export default function CheckoutPage() {
                     grossSubtotal,
                     saleBreakdown,
                     discount,
-                    couponCode: coupon?.code ?? null,
-                    couponPct: coupon?.pct ?? null,
+                    couponCode: couponHidden ? null : (coupon?.code ?? null),
+                    couponPct: couponHidden ? null : (coupon?.pct ?? null),
                     loyaltyUsed: loyaltyApplied,
                     shippingFee,
                     packagingFee,

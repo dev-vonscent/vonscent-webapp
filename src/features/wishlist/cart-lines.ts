@@ -5,6 +5,7 @@ import type {
 } from "@/features/collections/types";
 import { toCartCollection } from "@/features/collections/to-cart";
 import type { ProductDetail, Variant } from "@/lib/types";
+import { packshotUrl } from "@/lib/packshot";
 
 /**
  * «Бүгдийг сагслах»-д орох ус: одоо зарагдаж буй нь л. «Тун удахгүй» ус
@@ -28,6 +29,7 @@ export function cheapestVariant(p: ProductDetail): Variant | null {
 /** «Бүгдийг сагслах»-ийн мөрүүд — ус бүрийн хамгийн хямд зарагдах хэмжээ. */
 export function wishlistCartLines(
   items: ProductDetail[],
+  cutoutOn: boolean,
 ): Omit<CartItem, "key" | "qty">[] {
   return items.filter(isAddable).flatMap((p) => {
     const v = cheapestVariant(p);
@@ -43,7 +45,7 @@ export function wishlistCartLines(
         unitPrice: v.price,
         basePrice: v.basePrice,
         saleLabel: v.saleLabel ?? null,
-        image: p.image?.url ?? null,
+        image: packshotUrl(p.image, cutoutOn),
       },
     ];
   });
@@ -63,9 +65,10 @@ export function cheapestBundlePrice(c: Collection): CollectionPriceAtMl | null {
 /** «Бүгдийг сагслах»-ийн багцын мөрүүд — багц бүрийн хамгийн хямд хэмжээ. */
 export function wishlistBundleLines(
   bundles: Collection[],
+  cutoutOn: boolean,
 ): Omit<CartCollection, "key" | "qty">[] {
   return bundles.flatMap((c) => {
     const row = cheapestBundlePrice(c);
-    return row ? [toCartCollection(c, row)] : [];
+    return row ? [toCartCollection(c, row, cutoutOn)] : [];
   });
 }

@@ -57,6 +57,13 @@ export interface CartExtra {
    * 0153). Хуучин сагсанд байхгүй — тэр үед сервер хэлж, checkout асууна.
    */
   requiresConsent?: boolean;
+  /**
+   * Бүтэн (лацтай) үнэртэн эсэх (`bottleKind` = sealed). Туг
+   * `coupon_sealed_exclusion` асаалттай үед checkout зөвхөн ийм мөртэй бол
+   * купоны хэсгийг нууна. Хуучин сагсанд байхгүй — серверийн
+   * `excludedVariantIds` нөхнө.
+   */
+  sealed?: boolean;
 }
 
 /** The size a line can be switched to, as offered by the product page/API. */
@@ -104,6 +111,11 @@ export interface AppliedCoupon {
    * ирэхийг хүлээлгүй шууд бодоход хэрэглэнэ (`couponDiscount`).
    */
   base?: number;
+  /**
+   * Купонд хамрагдахгүй нэмэлт барааны хувилбарууд (бүтэн сав, 0238) —
+   * сервер хэлнэ. Тоо ширхэг өөрчлөгдөхөд хамрагдах дүнг шууд бодоход.
+   */
+  excluded?: string[];
 }
 
 /** One member line inside a bundle sitting in the cart. */

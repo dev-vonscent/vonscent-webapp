@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ChevronRight, Disc3 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { useCountdown, useGrandPrizes, useWheelState } from "../use-wheel";
@@ -13,12 +14,14 @@ import { useCountdown, useGrandPrizes, useWheelState } from "../use-wheel";
  *
  * It states the one thing the customer wants to know before tapping — is the
  * free spin up yet, and if not, when — so the row is worth reading even when
- * they don't go through. Renders nothing at all while the wheel is off, being
- * fetched, or unavailable (demo build): an inert row promising a spin that
- * cannot happen is worse than no row.
+ * they don't go through. Renders nothing at all while the wheel is off or
+ * unavailable: an inert row promising a spin that cannot happen is worse than
+ * no row. While the state is being fetched the row already holds its place —
+ * it is the first one in the list, so appearing late would push every other
+ * row down under the customer's finger.
  */
 export function WheelEntryCard({ className }: { className?: string }) {
-  const { data: state } = useWheelState();
+  const { data: state, isPending } = useWheelState();
   const { data: grand } = useGrandPrizes(Boolean(state?.signedIn));
   // A physical prize waiting on the customer outranks the spin status: it is
   // a real parcel they can still lose to the clock.
@@ -28,6 +31,29 @@ export function WheelEntryCard({ className }: { className?: string }) {
   const countdown = useCountdown(state?.nextFreeAt);
   const reduced = usePrefersReducedMotion();
 
+  if (isPending) {
+    return (
+      <Link
+        href="/lucky-wheel"
+        className={cn(
+          "bg-card hover:bg-accent flex items-center gap-4 rounded-xl p-4 transition-colors",
+          className,
+        )}
+      >
+        <span className="bg-secondary flex size-10 shrink-0 items-center justify-center rounded-full">
+          <Disc3 className="size-4" />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-medium">Азын хүрд</span>
+          {/* Төлөвийн мөрийн өндөр (text-xs = 16px) — гарчиг үсрэхгүй. */}
+          <span aria-hidden className="flex h-4 items-center">
+            <Skeleton className="h-2.5 w-32" />
+          </span>
+        </span>
+        <ChevronRight className="text-muted-foreground ml-auto size-4 shrink-0" />
+      </Link>
+    );
+  }
   if (!state?.enabled || state.prizes.length === 0) return null;
 
   const freeReady = state.freeReady || countdown.ready;
@@ -37,7 +63,7 @@ export function WheelEntryCard({ className }: { className?: string }) {
 
   const status = openPrize
     ? openPrize.state === "choose"
-      ? "Гранд шагнал хүлээж байна — багцаа сонгоорой"
+      ? "Гранд шагналаа сонгоорой"
       : openPrize.kind === "product"
         ? "Шагнал дараагийн захиалгад тань орно"
         : "Гранд шагнал дараагийн захиалгад тань орно"
@@ -47,7 +73,7 @@ export function WheelEntryCard({ className }: { className?: string }) {
         ? `Захиалгын ${orderSpins} эрх бэлэн байна`
         : canPay
           ? `${state.spinCost.toLocaleString("mn-MN")}V-оор эргүүлэх боломжтой`
-          : `Дараагийн үнэгүй эргэлт ${countdown.label}-ийн дараа`;
+          : `Үнэгүй эргэлт ${countdown.label}-ийн дараа`;
 
   return (
     <Link
@@ -77,7 +103,8 @@ export function WheelEntryCard({ className }: { className?: string }) {
         <span className="block font-medium">Азын хүрд</span>
         <span
           className={cn(
-            "block text-xs tabular-nums",
+            // Нэг мөрөнд — утсан дээр хоёр мөр болж жагсаалт түлхэхгүй.
+            "block truncate text-xs tabular-nums",
             ready ? "text-gold-strong" : "text-muted-foreground",
           )}
         >

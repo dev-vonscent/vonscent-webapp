@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Info, Minus, Plus } from "lucide-react";
+import { Check, Info, Minus, Plus, TicketSlash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   MobileBuyBar,
@@ -18,6 +18,8 @@ import { useShowVariantImage } from "./variant-image";
 import { extrasTab } from "../lib/sections";
 import { NoticeText, type NoticeContacts } from "./notice-text";
 import { AddToCartLabel } from "@/features/products/components/add-to-cart-label";
+import { useFeatureFlag } from "@/components/feature-flags";
+import { bottleKind } from "../lib/bottle-kind";
 
 /** Нэг мөрийн дээд тоо — захиалгын validator-тэй ижил (qty ≤ 99). */
 const QTY_MAX = 99;
@@ -35,8 +37,14 @@ export function ExtraPurchase({
   extra,
   buyBar = true,
   contacts,
+  couponNote = false,
 }: {
   extra: ShopExtraDetail;
+  /**
+   * Бүтэн үнэртэнд «купон үйлчлэхгүй» (0238) — зөвхөн барааны хуудсанд.
+   * Бусад төрлийн шилэнд (үлдэгдэлтэй, хоосон) гарахгүй.
+   */
+  couponNote?: boolean;
   /** Анхааруулга дахь Facebook, Instagram, утсыг холбоос болгох хаяг. */
   contacts?: NoticeContacts;
   /** Картын «Сагсанд нэмэх» цонхонд наалдсан зурвасгүй. */
@@ -44,6 +52,11 @@ export function ExtraPurchase({
 }) {
   const router = useRouter();
   const { card, variants } = extra;
+  const couponExclusionOn = useFeatureFlag("coupon_sealed_exclusion");
+  const noCoupon =
+    couponNote &&
+    couponExclusionOn &&
+    bottleKind(card.categorySlug, card.mode) === "sealed";
   const single = card.mode === "leftover_liquid";
   const vialPicker = card.mode === "shared_vial" && variants.length > 1;
   const sellable = (v: ShopExtraVariant) =>
@@ -105,6 +118,7 @@ export function ExtraPurchase({
       // Хувилбарын зурагтай бол (5ml шприц, жижиг хайрцаг) сагсанд тэр.
       image: selected.imageUrl ?? card.image,
       requiresConsent: card.requiresConsent,
+      sealed: bottleKind(card.categorySlug, card.mode) === "sealed",
     };
   }
 
@@ -147,6 +161,16 @@ export function ExtraPurchase({
           <span className="text-muted-foreground pb-1 text-sm">
             / {selected.label}
           </span>
+        )}
+        {noCoupon && (
+          // Бүтэн сав купонд хамрагдахгүй (0238) — сагсанд орсны дараа
+          // гайхуулахгүйн тулд үнийн дор урьдчилж хэлнэ.
+          <div className="basis-full">
+            <span className="bg-warning-surface text-warning inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium">
+              <TicketSlash aria-hidden className="size-4" />
+              <span>Купон ашиглах боломжгүй</span>
+            </span>
+          </div>
         )}
       </div>
 

@@ -8,7 +8,6 @@ import { GiftProgressNote } from "@/features/gifts/components/gift-progress-note
 import { Badge } from "@/components/ui/badge";
 import { CartCheckbox } from "@/features/cart/components/cart-checkbox";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Card, CardContent } from "@/components/ui/card";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { useClaimBottomBar } from "@/components/shared/bottom-nav-store";
@@ -22,7 +21,6 @@ import {
 } from "@/features/cart/use-cart-availability";
 import { useExtrasAvailability } from "@/features/extras/use-extras-availability";
 import { CartExtraLine } from "@/features/extras/components/cart-extra-line";
-import { CartCompleteOrder } from "@/features/extras/components/cart-complete-order";
 
 export default function CartPage() {
   const items = useCart((s) => s.items);
@@ -347,7 +345,6 @@ export default function CartPage() {
               </CardContent>
             </Card>
           ))}
-          <CartCompleteOrder />
         </div>
 
         <div className="lg:sticky lg:top-20 lg:h-fit">
@@ -356,38 +353,34 @@ export default function CartPage() {
               <h2 className="font-serif text-lg font-semibold">
                 Захиалгын дүн
               </h2>
-              <div className="flex justify-between text-sm">
-                {/* Сонгосон мөрийн тоо зүүн талын «Бүгдийг сонгох 2/2»-д
-                    аль хэдийн байгаа тул энд давхардуулахгүй. */}
-                <span className="text-muted-foreground">Барааны дүн</span>
-                <span className="font-medium">{formatPrice(subtotal)}</span>
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between">
+                  {/* Сонгосон мөрийн тоо зүүн талын «Бүгдийг сонгох 2/2»-д
+                      аль хэдийн байгаа тул энд давхардуулахгүй. */}
+                  <span className="text-muted-foreground">Барааны дүн</span>
+                  <span className="font-medium">{formatPrice(subtotal)}</span>
+                </div>
+                {/*
+                  Хүргэлтийн төлбөрийг тоогоор бичихгүй — хаягийн бүсээс
+                  хамаарч хэлбэлздэг тул «8,000₮» гэж амлаад дараа нь өөр дүн
+                  гарах нь хэрэглэгчийн хамгийн таагүй хүлээж авдаг зөрүү.
+                  Тиймээс сагс нь барааны дүнгээ л баттай хэлж, хүргэлтийг
+                  хаяг тодорсны дараа (checkout) нэмнэ — сагсны sheet ч мөн
+                  ийм.
+
+                  Купоны талбар ч энд байхгүй — зориуд: код байхгүй хүнд «хаа
+                  нэгтээ хямдрал байна» гэж хэлээд сайтаас гаргаж купон
+                  хайлгадаг (Baymard), мөн checkout дээр хэрэглэгчийн боломжтой
+                  купоныг өөрөө санал болгодог хувилбар аль хэдийн бий.
+                */}
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Truck className="size-4" /> Хүргэлт
+                  </span>
+                  <span>Хаягаас хамаарна</span>
+                </div>
               </div>
               <GiftProgressNote subtotal={subtotal} />
-
-              {/*
-                Хүргэлтийн төлбөрийг тоогоор бичихгүй — хаягийн бүсээс
-                хамаарч хэлбэлздэг тул «8,000₮» гэж амлаад дараа нь өөр дүн
-                гарах нь хэрэглэгчийн хамгийн таагүй хүлээж авдаг зөрүү.
-                Тиймээс сагс нь барааны дүнгээ л баттай хэлж, хүргэлтийг
-                хаяг тодорсны дараа (checkout) нэмнэ — сагсны sheet ч мөн
-                ийм.
-
-                Купоны талбар ч энд байхгүй — зориуд: код байхгүй хүнд «хаа
-                нэгтээ хямдрал байна» гэж хэлээд сайтаас гаргаж купон
-                хайлгадаг (Baymard), мөн checkout дээр хэрэглэгчийн боломжтой
-                купоныг өөрөө санал болгодог хувилбар аль хэдийн бий.
-              */}
-              <Separator />
-              <div className="flex items-baseline justify-between">
-                <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                  <Truck className="size-4" /> Хүргэлт
-                </span>
-                <span className="text-sm">Хаягаас хамаарна</span>
-              </div>
-              <p className="text-muted-foreground text-xs text-balance">
-                Хүргэлтийн төлбөр хаягийн байршлаас хамааран ялгаатай байна —
-                эцсийн дүнг захиалгын хуудаснаас харна уу.
-              </p>
               <Button
                 asChild={!noneSelected}
                 size="lg"

@@ -33,6 +33,7 @@
     "db:test-gift-cards-dev": "node --env-file=.env.dev --import tsx scripts/test-gift-cards.ts",
     "db:test-gift-cards-local": "node --env-file=.env.localdb --import tsx scripts/test-gift-cards.ts",
     "db:test-extras-dev": "node --env-file=.env.dev --import tsx scripts/test-extras.ts",
+    "db:test-coupon-sealed-local": "node --env-file=.env.localdb --import tsx scripts/test-coupon-sealed.ts",
     "db:seed-extras-dev": "node --env-file=.env.dev --import tsx scripts/seed-dev-extras.ts",
     "db:dev-signup-dev": "node --env-file=.env.dev --import tsx scripts/dev-signup.ts",
     "wesend:sync-contacts-dev": "node --env-file=.env.dev --import tsx scripts/wesend-sync-contacts.ts",

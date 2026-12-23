@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Flag, Power, PowerOff } from "lucide-react";
+import { ChevronDown, Flag, Power, PowerOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { mutateJson } from "@/features/admin/lib/mutate";
+import { FEATURE_FLAG_SETTLED_DAYS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { FeatureFlagRow } from "@/features/admin/api";
@@ -82,6 +83,17 @@ export function FeatureFlagManager({
     );
   }
 
+  const active = rows.filter((r) => !r.settled);
+  const settled = rows.filter((r) => r.settled);
+
+  const renderRow = (row: FeatureFlagRow) => (
+    <FlagCard
+      key={row.key}
+      row={row}
+      onToggle={canEdit ? () => setPending(row) : undefined}
+    />
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -96,47 +108,31 @@ export function FeatureFlagManager({
         )}
       </div>
 
-      {rows.map((row) => (
-        <Card key={row.key}>
-          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-medium">{row.label}</p>
-                <Badge variant={row.enabled ? "default" : "outline"}>
-                  {row.enabled ? "Нээлттэй" : "Хаалттай"}
-                </Badge>
-              </div>
-              <p className="text-muted-foreground font-mono text-xs">
-                {row.key}
-              </p>
-              <p className="text-sm">{row.description}</p>
-              {row.updatedAt && (
-                <p className="text-muted-foreground text-xs">
-                  {formatDateTime(row.updatedAt)}
-                  {row.updatedByName ? ` · ${row.updatedByName}` : ""}
-                </p>
-              )}
-            </div>
-            {canEdit && (
-              <Button
-                variant={row.enabled ? "outline" : "default"}
-                className="shrink-0"
-                onClick={() => setPending(row)}
-              >
-                {row.enabled ? (
-                  <>
-                    <PowerOff className="size-4" /> Хаах
-                  </>
-                ) : (
-                  <>
-                    <Power className="size-4" /> Нээх
-                  </>
-                )}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ))}
+      {active.length > 0 ? (
+        active.map(renderRow)
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          Нээхийг хүлээж буй эсвэл саяхан нээсэн боломж алга.
+        </p>
+      )}
+
+      {settled.length > 0 && (
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block font-medium">
+                Тогтворжсон, болиулсан ({settled.length})
+              </span>
+              <span className="text-muted-foreground block text-sm">
+                {FEATURE_FLAG_SETTLED_DAYS}-оос дээш хоног нээлттэй байгаа эсвэл
+                ашиглахаа больсон боломжууд
+              </span>
+            </span>
+            <ChevronDown className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-4 pt-2">{settled.map(renderRow)}</div>
+        </details>
+      )}
 
       <ResponsiveDialog
         open={pending != null}
@@ -170,5 +166,54 @@ export function FeatureFlagManager({
         </div>
       </ResponsiveDialog>
     </div>
+  );
+}
+
+function FlagCard({
+  row,
+  onToggle,
+}: {
+  row: FeatureFlagRow;
+  /** Байхгүй бол зөвхөн харах эрхтэй. */
+  onToggle?: () => void;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-medium">{row.label}</p>
+            <Badge variant={row.enabled ? "default" : "outline"}>
+              {row.enabled ? "Нээлттэй" : "Хаалттай"}
+            </Badge>
+          </div>
+          <p className="text-muted-foreground font-mono text-xs">{row.key}</p>
+          <p className="text-sm">{row.description}</p>
+          {row.updatedAt && (
+            <p className="text-muted-foreground text-xs">
+              {formatDateTime(row.updatedAt)}
+              {row.updatedByName ? ` · ${row.updatedByName}` : ""}
+            </p>
+          )}
+        </div>
+        {onToggle && (
+          <Button
+            variant={row.enabled ? "outline" : "default"}
+            className="shrink-0"
+            onClick={onToggle}
+          >
+            {row.enabled ? (
+              <>
+                <PowerOff className="size-4" /> Хаах
+              </>
+            ) : (
+              <>
+                <Power className="size-4" /> Нээх
+              </>
+            )}
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
 }

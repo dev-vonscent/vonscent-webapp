@@ -862,12 +862,18 @@ export interface FeatureFlagMeta {
   label: string;
   /** Асаахад юу нээгдэх вэ — UI, API, trigger/cron. */
   description: string;
+  /** Болиулсан feature — хаалттай үед админы хураагдсан бүлэгт орно. */
+  retired?: boolean;
 }
+
+/** Туг ийм хоног асаалттай байвал тогтворжсон гэж үзэж админд хураана. */
+export const FEATURE_FLAG_SETTLED_DAYS = 14;
 
 /**
  * Feature flag-ийн жагсаалт (0133, CLAUDE.md «Шинэ feature → prod»).
  *
- * Шинэ feature бүр энд түлхүүрээ нэмж, өөрийн migration-д
+ * Шинэ feature бүр энд түлхүүрээ ТӨГСГӨЛД нь нэмж (админд урвуу дарааллаар —
+ * шинэ нь хамгийн дээр харагдана), өөрийн migration-д
  * `insert into feature_flags (key) values ('<key>') on conflict do nothing;`
  * хийнэ. Утга нь САНД (dev/prod тус тусдаа) — энд зөвхөн нэр. Feature нээгдэж
  * тогтворжсоны дараа тугийг кодоос ба сангаас хамт устгана.
@@ -966,6 +972,7 @@ export const FEATURE_FLAGS = {
   },
   gift_samples: {
     label: "Бэлгийн үнэрүүд (1мл дээж)",
+    retired: true,
     description:
       "Захиалгын 200,000₮ тутамд 1мл бэлгийн дээж: Админ → Маркетинг → Бэлгийн үнэрүүд (/admin/gifts) ба түүний тохиргоо хадгалах (settings.gift), /api/gifts (сагсны сануулга, checkout-ийн сонголт). 2026-11-д болиулсан тул код үлдээж тугаар хаав (0203). Хаалттай үед хэрэглэгч бэлэг сонгох боломжгүй; place_order нь settings.gift.enabled-ийг өөрөө шалгадаг.",
   },
@@ -1013,6 +1020,11 @@ export const FEATURE_FLAGS = {
     label: "Бэлгийн боолтын сонголт",
     description:
       "Checkout-ийн бэлгийн боолт нь бараа биш, захиалгын боолтын сонголт. Админ → «Бэлгийн боолт» (/admin/packaging): боолт бүрийн нэр, зураг, нэгж өртөг (гараар), зарах үнэ, нөөцийн тоо, баярын боолт, харагдах хугацаа; нөөц нэмэх/хасах, хөдөлгөөний түүх (0225). Checkout: нэмэлт барааны «Бэлгийн боодол»-ын оронд боолтын сонголт (/api/packaging-options) — нөөц дууссан боолт харагдахгүй; place_order 1 ширхэг reserve хийж snapshot (нэр, үнэ, өртөг) бичнэ, үнэ нь orders.packaging_fee-ээр total-д; хүргэгдэхэд commit, цуцлагдахад release; санхүүд орлого, өртөг, «Бэлгийн боолт» задаргаа (0226). Хаалттай үед /admin/packaging ба API 404, place_order боолттой хүсэлтийг татгалзана — юу ч хуримтлагдахгүй.",
+  },
+  coupon_sealed_exclusion: {
+    label: "Бүтэн үнэртэнд купонгүй",
+    description:
+      "Бүтэн (лацтай) үнэртэн купонд хамрагдахгүй: купоны хөнгөлөлт, доод босгыг сагсны бусад мөрийн дүнгээр бодно (validate_coupon_cart, coupon_excluded_extras, place_order_core — 0238); /api/coupons/validate ба /available нь сагсны нэмэлт барааг сангийн үнээр шалгана; бүтэн савны хуудсанд «Купон ашиглах боломжгүй» тэмдэг; сагсны sheet-д бүтэн сав сонгогдсон үед анхааруулгын карт. V point, оноо, шинэ купон олгох босго өөрчлөгдөхгүй. Хаалттай үед купон хуучнаараа бүх сагсны дүнгээр.",
   },
 } as const satisfies Record<string, FeatureFlagMeta>;
 

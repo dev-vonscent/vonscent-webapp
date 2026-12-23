@@ -29,6 +29,7 @@ import {
   type OrderStatus,
   type ProductStatus,
 } from "@/lib/constants";
+import { isFlagSettled } from "@/features/admin/lib/feature-flag-settled";
 import * as Sentry from "@sentry/nextjs";
 import { matchesSearch, searchTerms } from "@/lib/search";
 import { stockState } from "./lib/stock-state";
@@ -2199,10 +2200,13 @@ export interface FeatureFlagRow {
   enabled: boolean;
   updatedAt: string | null;
   updatedByName: string | null;
+  /** Тогтворжсон эсвэл болиулсан — хураагдсан бүлэгт харуулна. */
+  settled: boolean;
 }
 
 /**
- * Feature flag (0133) — кодонд бүртгэлтэй (`FEATURE_FLAGS`) туг бүр нэг мөр.
+ * Feature flag (0133) — кодонд бүртгэлтэй (`FEATURE_FLAGS`) туг бүр нэг мөр,
+ * шинээр бүртгэгдсэн нь эхэндээ.
  * Сангийн мөр байхгүй бол унтраалттай гэж харуулна (`feature_enabled()`-тэй
  * адил fail closed). `migrated = false` бол 0133 ажиллаагүй.
  */
@@ -2210,7 +2214,8 @@ export async function getFeatureFlagRows(): Promise<{
   rows: FeatureFlagRow[];
   migrated: boolean;
 }> {
-  const keys = Object.keys(FEATURE_FLAG_META) as FeatureFlag[];
+  const keys = (Object.keys(FEATURE_FLAG_META) as FeatureFlag[]).reverse();
+  const now = Date.now();
   const supabase = await createClient();
   const { data, error } = supabase
     ? await supabase
@@ -2234,13 +2239,19 @@ export async function getFeatureFlagRows(): Promise<{
     rows: keys.map((key) => {
       const r = byKey.get(key);
       const meta: FeatureFlagMeta = FEATURE_FLAG_META[key];
+      const enabled = r?.enabled ?? false;
+      const updatedAt = r?.updated_at ?? null;
       return {
         key,
         label: meta.label,
         description: meta.description,
-        enabled: r?.enabled ?? false,
-        updatedAt: r?.updated_at ?? null,
+        enabled,
+        updatedAt,
         updatedByName: (r && one(r.profiles)?.full_name) ?? null,
+        settled: isFlagSettled(
+          { enabled, updatedAt, retired: meta.retired ?? false },
+          now,
+        ),
       };
     }),
   };
