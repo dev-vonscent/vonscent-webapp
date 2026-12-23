@@ -59,6 +59,7 @@ import {
   CheckoutPackaging,
   type SelectedPackaging,
 } from "@/features/packaging/components/checkout-packaging";
+import { canWrapOrder } from "@/features/packaging/wrappable";
 import { useGiftPool } from "@/features/gifts/use-gift-pool";
 import { MAX_PREORDER_DAYS, formatDeliveryDay, ubDayFromNow } from "@/lib/time";
 import { isRemoteAddress, resolveZone, zoneKey } from "@/lib/geo/zone";
@@ -497,10 +498,11 @@ export default function CheckoutPage() {
     null,
   );
   const [packagingReload, setPackagingReload] = React.useState(0);
-  // Нэмэлт барааны «Захиалах» (жишээ нь шил) — боох үнэртэн байхгүй.
-  const buyNowExtra = useCart((s) => s.buyNow?.kind === "extra");
-  const packagingFee =
-    packagingOn && !buyNowExtra ? (packaging?.price ?? 0) : 0;
+  // Сагсаар ч, «Захиалах»-аар ч нэг дүрэм — зөвхөн дагалдах хэрэгсэл, хоосон
+  // шилтэй захиалгад боох зүйл байхгүй (`canWrapOrder`).
+  const packagingOffered =
+    packagingOn && canWrapOrder({ items, collections, extras });
+  const packagingFee = packagingOffered ? (packaging?.price ?? 0) : 0;
   const [prizeSpinIds, setPrizeSpinIds] = React.useState<string[]>([]);
   // Khoroo lives outside the form: it is folded into shipDetail on submit,
   // since orders has no dedicated column for it.
@@ -1459,7 +1461,8 @@ export default function CheckoutPage() {
     setServerError(null);
     // Fold the quick-pick delivery options into the free-text note.
     const note = [
-      ((extrasOn || packagingOn) && giftWrapOffered ? [] : noteTags).join(
+      // Хуучин chip харагдахгүй үед хадгалсан тэмдэглэл нь ч явахгүй.
+      (packagingOn || (extrasOn && giftWrapOffered) ? [] : noteTags).join(
         " · ",
       ),
       values.note?.trim(),
@@ -1901,8 +1904,8 @@ export default function CheckoutPage() {
     }
   }
 
-  // Хуучин үнэгүй «Бэлгийн боолт хийлгэх» — туг хаалттай үед, эсвэл туг
-  // нээлттэй ч боодлын бараа байхгүй үед (CheckoutGiftWrap `fallback`).
+  // Хуучин үнэгүй «Бэлгийн боолт хийлгэх» — ЗӨВХӨН `packaging_options` хаалттай
+  // үед: `extras_shop` хаалттай эсвэл боодлын бараа байхгүй бол.
   const freeWrapChip = (
     <div className="space-y-2">
       <Label>
@@ -2169,12 +2172,10 @@ export default function CheckoutPage() {
             </Field>
 
             {packagingOn ? (
-              buyNowExtra ? null : (
+              packagingOffered && (
                 <CheckoutPackaging
                   value={packaging}
                   onChange={setPackaging}
-                  fallback={freeWrapChip}
-                  onOfferedChange={setGiftWrapOffered}
                   reloadKey={packagingReload}
                 />
               )
