@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getStaffUser } from "@/lib/auth/guard";
 import { callRpc } from "@/lib/supabase/rpc";
 import type {
   OrderRow,
@@ -1245,28 +1247,55 @@ export async function getCustomerDetail(id: string): Promise<{
   const profile = data as ProfileRow | null;
   if (!profile) return null;
 
-  const [{ data: orders }, { data: ledger }] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("*")
-      .eq("user_id", id)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("loyalty_ledger")
-      .select(
-        "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card:gift_cards(code), actor:profiles!loyalty_ledger_actor_fkey(full_name)",
-      )
-      .eq("user_id", id)
-      // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.
-      .neq("delta", 0)
-      .order("created_at", { ascending: false })
-      .limit(30),
-  ]);
+  const [{ data: orders }, { data: ledgerData, error: ledgerError }] =
+    await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .eq("user_id", id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("loyalty_ledger")
+        .select(
+          "id, delta, reason, created_at, released, order:orders(id, order_no, order_type), gift_card_id, actor:profiles!loyalty_ledger_actor_fkey(full_name)",
+        )
+        .eq("user_id", id)
+        // Хоёр дахь цуцлалтыг no-op болгох 0-тэй cancel_reverse мөрийг алгасна.
+        .neq("delta", 0)
+        .order("created_at", { ascending: false })
+        .limit(30),
+    ]);
+  if (ledgerError) console.error("customer ledger", ledgerError.message);
+  const rows =
+    (ledgerData as unknown as
+      | (Omit<CustomerLedgerRow, "gift_card"> & {
+          gift_card_id: string | null;
+        })[]
+      | null) ?? [];
+
+  // `gift_cards`-д authenticated эрх байхгүй (код нууц) — embed хийвэл бүх
+  // query «permission denied» болж түүх бүхэлдээ алга болдог. Кодыг ажилтан
+  // мөн эсэхийг шалгаад service role-оор тусад нь уншина.
+  const cardIds = [
+    ...new Set(rows.map((r) => r.gift_card_id).filter((v): v is string => !!v)),
+  ];
+  const codes = new Map<string, string>();
+  if (cardIds.length > 0 && (await getStaffUser())) {
+    const { data: cards } = (await createAdminClient()
+      ?.from("gift_cards")
+      .select("id, code")
+      .in("id", cardIds)) ?? { data: null };
+    for (const c of (cards as { id: string; code: string }[] | null) ?? [])
+      codes.set(c.id, c.code);
+  }
 
   return {
     profile,
     orders: (orders as OrderRow[] | null) ?? [],
-    ledger: (ledger as unknown as CustomerLedgerRow[] | null) ?? [],
+    ledger: rows.map(({ gift_card_id, ...r }) => {
+      const code = gift_card_id ? codes.get(gift_card_id) : undefined;
+      return { ...r, gift_card: code ? { code } : null };
+    }),
   };
 }
 
