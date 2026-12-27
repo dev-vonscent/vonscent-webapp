@@ -22,6 +22,7 @@
 | [hero-3d-performance.md](./planning/hero-3d-performance.md) | Hero 3D-ийн гүйцэтгэлийн эрсдэл, оновчлолын төлөвлөгөө (2026-10) |
 | [perfume-requests-plan.md](./planning/perfume-requests-plan.md) | Шинэ үнэртний санал (хэрэглэгчийн хүсэлт) — судалгаа + төлөвлөгөө (2026-10) |
 | [sms-otp-wesend-plan.md](./planning/sms-otp-wesend-plan.md) | SMS OTP (WeSend) — бүртгэл/сэргээх/солих, verify.mn fallback, хуучин хэрэглэгчдэд нөлөө (2026-12) |
+| [full-bottle-pool-plan.md](./planning/full-bottle-pool-plan.md) | Бүтэн үнэртний сан — оролцогч, balance, дараалал, сайтын захиалгатай холбох (0243, 2026-12) |
 
 ### `analysis/` — Судалгаа, санаа
 | Файл | Тайлбар |
