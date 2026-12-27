@@ -12,6 +12,7 @@ import {
   BarChart3,
   Boxes,
   Calculator,
+  PiggyBank,
   ChevronDown,
   Crown,
   Disc3,
@@ -126,6 +127,14 @@ const GROUPS: NavGroup[] = [
         label: "Санхүү",
         icon: Calculator,
         flag: "finance_report",
+      },
+      // Бүтэн үнэртний оролцогчийн сан (0243) — санхүүгийн тайлангаас тусдаа.
+      // Хуудас нь зөвхөн super_admin-д (бусдад 404).
+      {
+        href: "/admin/full-bottles",
+        label: "Бүтэн үнэртний сан",
+        icon: PiggyBank,
+        flag: "full_bottle_pool",
       },
     ],
   },
