@@ -1,5 +1,5 @@
-import { ubDateKey } from "@/features/admin/lib/date-range";
-import type { FbAdminData, FbPosition } from "../types";
+import { addDaysKey, ubDateKey } from "@/features/admin/lib/date-range";
+import type { FbAdminData, FbLedgerEntry, FbPosition, FbSale } from "../types";
 
 /** Дараалалд байгаа (зарагдаагүй, цуцлагдаагүй) оролцоо. */
 export const isQueued = (p: FbPosition) =>
@@ -24,13 +24,15 @@ export function queuesByOffering(positions: FbPosition[]) {
  */
 export function holdings(queue: FbPosition[]) {
   const out = new Map<string, number>();
-  for (const p of queue) out.set(p.participantId, (out.get(p.participantId) ?? 0) + 1);
+  for (const p of queue)
+    out.set(p.participantId, (out.get(p.participantId) ?? 0) + 1);
   return out;
 }
 
 export interface ParticipantStats {
   queued: number;
   invested: number;
+  deposited: number;
   profit: number;
   withdrawn: number;
 }
@@ -47,6 +49,7 @@ export function participantStats(data: FbAdminData) {
     out.set(p.id, {
       queued: 0,
       invested: 0,
+      deposited: t?.deposited ?? 0,
       profit: t?.profit ?? 0,
       withdrawn: t?.withdrawn ?? 0,
     });
@@ -60,32 +63,144 @@ export function participantStats(data: FbAdminData) {
   return out;
 }
 
-export interface Overview {
-  /** Оролцогчдын balance-ийн нийлбэр — тэдэнд өгөх ёстой мөнгө. */
-  balances: number;
-  /** Дараалалд түгжигдсэн үндсэн мөнгө. */
-  queuedMoney: number;
-  queuedUnits: number;
-  monthUnits: number;
-  monthProfit: number;
-  totalProfit: number;
-  /** Дараалал хоосон үед зарагдсан (оролцогчгүй) ширхэг — энэ сард. */
-  monthUnmatched: number;
+/** Тоймын шүүлтүүр: ISO хил (`to` exclusive), оролцогч. Хоосон = бүгд. */
+export interface OverviewFilter {
+  from?: string;
+  to?: string;
+  participantId?: string;
 }
 
-export function overview(data: FbAdminData, now: Date = new Date()): Overview {
-  const month = ubDateKey(now).slice(0, 7);
-  const queued = data.positions.filter(isQueued);
-  const monthSales = data.sales.filter(
-    (s) => ubDateKey(new Date(s.soldAt)).slice(0, 7) === month,
+const within = (iso: string, f: OverviewFilter) =>
+  (!f.from || iso >= f.from) && (!f.to || iso < f.to);
+
+/** Оролцогч бүрийн хугацаан дахь цэнэглэлт, ашиг, татсан (ledger-ээс). */
+export interface ParticipantPeriod {
+  deposited: number;
+  profit: number;
+  withdrawn: number;
+  /** Дараалалд орсон (balance-аас хасагдсан) − цуцалж буцсан. */
+  joined: number;
+}
+
+export function participantPeriod(
+  ledger: FbLedgerEntry[],
+  f: OverviewFilter,
+): Map<string, ParticipantPeriod> {
+  const out = new Map<string, ParticipantPeriod>();
+  for (const l of ledger) {
+    if (!within(l.createdAt, f)) continue;
+    if (f.participantId && l.participantId !== f.participantId) continue;
+    const r = out.get(l.participantId) ?? {
+      deposited: 0,
+      profit: 0,
+      withdrawn: 0,
+      joined: 0,
+    };
+    if (l.kind === "deposit") r.deposited += l.amount;
+    else if (l.kind === "profit") r.profit += l.amount;
+    else if (l.kind === "withdrawal") r.withdrawn -= l.amount;
+    else if (
+      l.kind === "join" ||
+      l.kind === "reinvest" ||
+      l.kind === "cancel_refund"
+    )
+      r.joined -= l.amount;
+    out.set(l.participantId, r);
+  }
+  return out;
+}
+
+/** Бараа бүрийн хугацаан дахь борлуулалт — аль бараа их зарагдаж байна. */
+export interface OfferingSales {
+  offeringId: string;
+  units: number;
+  revenue: number;
+  /** Оролцогчдод олгосон ашиг. */
+  profit: number;
+}
+
+export function offeringSales(
+  sales: FbSale[],
+  f: OverviewFilter,
+): OfferingSales[] {
+  const out = new Map<string, OfferingSales>();
+  for (const s of sales) {
+    if (!within(s.soldAt, f)) continue;
+    if (f.participantId && s.participantId !== f.participantId) continue;
+    const r = out.get(s.offeringId) ?? {
+      offeringId: s.offeringId,
+      units: 0,
+      revenue: 0,
+      profit: 0,
+    };
+    r.units += 1;
+    r.revenue += s.soldPrice;
+    r.profit += s.profit;
+    out.set(s.offeringId, r);
+  }
+  return [...out.values()].sort(
+    (a, b) => b.units - a.units || b.revenue - a.revenue,
   );
-  return {
-    balances: data.participants.reduce((n, p) => n + p.balance, 0),
-    queuedMoney: queued.reduce((n, p) => n + p.principal, 0),
-    queuedUnits: queued.length,
-    monthUnits: monthSales.filter((s) => s.positionId).length,
-    monthProfit: monthSales.reduce((n, s) => n + s.profit, 0),
-    totalProfit: Object.values(data.totals).reduce((n, t) => n + t.profit, 0),
-    monthUnmatched: monthSales.filter((s) => !s.positionId).length,
-  };
+}
+
+/** Дарааллын мөрийг нэг байраар дээш (−1) / доош (+1) — хязгаараас гарвал хэвээр. */
+export function moveItem<T>(
+  list: readonly T[],
+  index: number,
+  delta: -1 | 1,
+): T[] {
+  const to = index + delta;
+  if (index < 0 || index >= list.length || to < 0 || to >= list.length)
+    return [...list];
+  const next = [...list];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
+/** Хоёр id-ийн жагсаалт ижил дараалалтай эсэх. */
+export const sameOrder = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
+
+/** Сүүлийн `months` сарын ашиг (УБ-ын цагаар), хоосон сар 0. */
+export function monthlyProfit(
+  ledger: FbLedgerEntry[],
+  participantId: string,
+  now: Date = new Date(),
+  months = 12,
+): { key: string; profit: number }[] {
+  let cur = `${ubDateKey(now).slice(0, 7)}-01`;
+  const keys: string[] = [];
+  for (let i = 0; i < months; i++) {
+    keys.unshift(cur.slice(0, 7));
+    cur = `${addDaysKey(cur, -1).slice(0, 7)}-01`;
+  }
+  const sums = new Map(keys.map((k) => [k, 0]));
+  for (const l of ledger) {
+    if (l.participantId !== participantId || l.kind !== "profit") continue;
+    const k = ubDateKey(new Date(l.createdAt)).slice(0, 7);
+    if (sums.has(k)) sums.set(k, sums.get(k)! + l.amount);
+  }
+  return keys.map((key) => ({ key, profit: sums.get(key)! }));
+}
+
+/** Оролцогчийн зарагдсан оролцоо бараагаар: хэдэн ширхэг, оруулсан, ашиг. */
+export function profitByOffering(sales: FbSale[], participantId: string) {
+  const out = new Map<
+    string,
+    { offeringId: string; units: number; principal: number; profit: number }
+  >();
+  for (const s of sales) {
+    if (s.participantId !== participantId) continue;
+    const r = out.get(s.offeringId) ?? {
+      offeringId: s.offeringId,
+      units: 0,
+      principal: 0,
+      profit: 0,
+    };
+    r.units += 1;
+    r.principal += s.principal;
+    r.profit += s.profit;
+    out.set(s.offeringId, r);
+  }
+  return [...out.values()].sort((a, b) => b.profit - a.profit);
 }

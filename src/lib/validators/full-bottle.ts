@@ -6,8 +6,6 @@ import { z } from "zod";
  */
 
 const uuid = z.string().uuid();
-/** Мөнгөн дүн — integer ₮. */
-const money = z.number().int().min(1).max(1_000_000_000);
 const note = z.string().trim().max(500).default("");
 const leadDays = z.number().int().min(0).max(365).nullable();
 
@@ -18,27 +16,27 @@ export const fbParticipantSchema = z
     name: z.string().trim().min(1, "Нэр оруулна уу.").max(80),
     phone: z.string().trim().max(20).default(""),
     note,
-    isHouse: z.boolean().default(false),
-    autoReinvest: z.boolean().default(true),
     isActive: z.boolean().default(true),
   })
   .strict();
 
+/**
+ * Бараа: нэр, хэмжээ, үнэ нь «Нэмэлт бараа»-ны хувилбараас (0244) тул энд
+ * зөвхөн сайтын бараа (үүсгэхэд), ашгийн хувь, ирэх хугацаа, идэвх, дараалал.
+ */
 export const fbOfferingSchema = z
   .object({
     action: z.literal("offering.save"),
     id: uuid.nullable().default(null),
-    name: z.string().trim().min(1, "Нэр оруулна уу.").max(120),
-    sizeMl: z.number().int().min(1).max(1000),
-    price: money,
+    /** Үүсгэхэд заавал; дараа нь солигдохгүй (холбоогүй бол л холбоно). */
+    extraVariantId: uuid.nullable().default(null),
     /** Ашгийн хувь × 100 (15% = 1500). */
     profitBp: z.number().int().min(0).max(10000),
     leadDaysMin: leadDays,
     leadDaysMax: leadDays,
-    proposedBy: uuid.nullable().default(null),
-    extraVariantId: uuid.nullable().default(null),
     isActive: z.boolean().default(true),
-    sort: z.number().int().min(0).max(10000).default(0),
+    /** Засахад: дарааллын бүх мөрийн id шинэ дарааллаар (өөрчилсөн үед л). */
+    queue: z.array(uuid).max(1000).optional(),
   })
   .strict()
   .refine(
@@ -47,7 +45,15 @@ export const fbOfferingSchema = z
       v.leadDaysMax == null ||
       v.leadDaysMax >= v.leadDaysMin,
     { message: "Дээд хугацаа доодоос бага байна.", path: ["leadDaysMax"] },
-  );
+  )
+  .refine((v) => v.id != null || v.extraVariantId != null, {
+    message: "Сайтын бүтэн үнэртнээ сонгоно уу.",
+    path: ["extraVariantId"],
+  })
+  .refine((v) => v.queue == null || new Set(v.queue).size === v.queue.length, {
+    message: "Дараалал давхардсан байна.",
+    path: ["queue"],
+  });
 
 /** Цэнэглэлт, татах (эерэг дүн), залруулга (±, тэмдэглэл заавал). */
 export const fbMoneySchema = z
@@ -62,11 +68,23 @@ export const fbMoneySchema = z
   .superRefine((v, ctx) => {
     if (v.kind === "adjustment") {
       if (v.amount === 0)
-        ctx.addIssue({ code: "custom", path: ["amount"], message: "Дүн оруулна уу." });
+        ctx.addIssue({
+          code: "custom",
+          path: ["amount"],
+          message: "Дүн оруулна уу.",
+        });
       if (!v.note)
-        ctx.addIssue({ code: "custom", path: ["note"], message: "Залруулгын шалтгаан бичнэ үү." });
+        ctx.addIssue({
+          code: "custom",
+          path: ["note"],
+          message: "Залруулгын шалтгаан бичнэ үү.",
+        });
     } else if (v.amount <= 0) {
-      ctx.addIssue({ code: "custom", path: ["amount"], message: "Дүн оруулна уу." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["amount"],
+        message: "Дүн оруулна уу.",
+      });
     }
   });
 
@@ -84,6 +102,18 @@ export const fbPositionsSchema = z
     action: z.literal("positions"),
     ids: z.array(uuid).min(1).max(200),
     op: z.enum(["ordered", "waiting", "cancel"]),
+  })
+  .strict();
+
+/** Дараалал засах: үлдэх мөрүүд шинэ дарааллаар, бусад нь гарч мөнгө нь буцна. */
+export const fbQueueSchema = z
+  .object({
+    action: z.literal("queue"),
+    offeringId: uuid,
+    keep: z
+      .array(uuid)
+      .max(500)
+      .refine((ids) => new Set(ids).size === ids.length, "Давхардсан мөр."),
   })
   .strict();
 
@@ -105,6 +135,7 @@ export const fbActionSchema = z.union([
   fbMoneySchema,
   fbJoinSchema,
   fbPositionsSchema,
+  fbQueueSchema,
   fbSaleSchema,
   fbSyncSchema,
 ]);

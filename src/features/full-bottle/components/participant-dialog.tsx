@@ -15,20 +15,15 @@ export function ParticipantDialog({
   open,
   onOpenChange,
   participant,
-  houseTaken,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   participant: FbParticipant | null;
-  /** Vonscent оролцогч өөр мөрөнд бүртгэлтэй эсэх. */
-  houseTaken: boolean;
 }) {
   const { run, busy } = useFbAction();
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [note, setNote] = React.useState("");
-  const [isHouse, setIsHouse] = React.useState(false);
-  const [autoReinvest, setAutoReinvest] = React.useState(true);
   const [isActive, setIsActive] = React.useState(true);
   const [error, setError] = React.useState<string>();
 
@@ -37,8 +32,6 @@ export function ParticipantDialog({
     setName(participant?.name ?? "");
     setPhone(participant?.phone ?? "");
     setNote(participant?.note ?? "");
-    setIsHouse(participant?.isHouse ?? false);
-    setAutoReinvest(participant?.autoReinvest ?? true);
     setIsActive(participant?.isActive ?? true);
     setError(undefined);
   }, [open, participant]);
@@ -52,8 +45,6 @@ export function ParticipantDialog({
         name,
         phone,
         note,
-        isHouse,
-        autoReinvest,
         isActive,
       },
       participant ? "Оролцогч хадгалагдлаа" : "Оролцогч нэмэгдлээ",
@@ -61,32 +52,6 @@ export function ParticipantDialog({
     if (res.ok) onOpenChange(false);
     else setError(res.error);
   }
-
-  const checks: [string, boolean, (v: boolean) => void, string, boolean][] = [
-    [
-      "auto",
-      autoReinvest,
-      setAutoReinvest,
-      "Автоматаар дахин оруулах — зарагдахад үндсэн мөнгө ижил бараанд дахин орж, ашиг нь үлдэгдэлд",
-      false,
-    ],
-    [
-      "house",
-      isHouse,
-      setIsHouse,
-      "Vonscent өөрөө (компанийн оролцоо)",
-      houseTaken && !participant?.isHouse,
-    ],
-    ...(participant
-      ? ([["active", isActive, setIsActive, "Идэвхтэй", false]] as [
-          string,
-          boolean,
-          (v: boolean) => void,
-          string,
-          boolean,
-        ][])
-      : []),
-  ];
 
   return (
     <ResponsiveDialog
@@ -103,7 +68,11 @@ export function ParticipantDialog({
         }}
       >
         <Field label="Нэр">
-          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <Input
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <Field label="Утас">
           <Input
@@ -114,24 +83,25 @@ export function ParticipantDialog({
           />
         </Field>
         <Field label="Тэмдэглэл" hint="Дансны дугаар г.м.">
-          <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <Input
+            value={note}
+            maxLength={500}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </Field>
-        <div className="space-y-3">
-          {checks.map(([key, value, set, label, disabled]) => (
-            <div key={key} className="flex items-start gap-2.5">
-              <Checkbox
-                id={`fb-p-${key}`}
-                checked={value}
-                disabled={disabled}
-                onCheckedChange={(v) => set(v === true)}
-                className="mt-0.5"
-              />
-              <Label htmlFor={`fb-p-${key}`} className="text-sm/snug font-normal">
-                {label}
-              </Label>
-            </div>
-          ))}
-        </div>
+        {participant && (
+          <div className="flex items-start gap-2.5">
+            <Checkbox
+              id="fb-p-active"
+              checked={isActive}
+              onCheckedChange={(v) => setIsActive(v === true)}
+              className="mt-0.5"
+            />
+            <Label htmlFor="fb-p-active" className="text-sm/snug font-normal">
+              Идэвхтэй
+            </Label>
+          </div>
+        )}
         <DialogActions
           busy={busy}
           error={error}

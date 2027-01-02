@@ -5,6 +5,7 @@ import {
   parseMoney,
   percentToBp,
   profitOf,
+  payoutLabel,
 } from "./money";
 
 describe("profitOf — SQL fb_profit()-тэй ижил", () => {
@@ -56,5 +57,13 @@ describe("leadDaysLabel", () => {
     expect(leadDaysLabel(7, 7)).toBe("7 хоног");
     expect(leadDaysLabel(null, 12)).toBe("12 хоног");
     expect(leadDaysLabel(null, null)).toBeNull();
+  });
+});
+
+describe("payoutLabel", () => {
+  it("оруулсан ба авах нийт дүн", () => {
+    expect(payoutLabel(1200000, 228000)).toBe(
+      "Оруулсан 1,200,000₮ · Авах 1,428,000₮",
+    );
   });
 });

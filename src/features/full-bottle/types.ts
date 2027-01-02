@@ -17,8 +17,6 @@ export interface FbParticipant {
   name: string;
   phone: string | null;
   note: string | null;
-  isHouse: boolean;
-  autoReinvest: boolean;
   balance: number;
   isActive: boolean;
   createdAt: string;
@@ -27,24 +25,39 @@ export interface FbParticipant {
 /** Сайтын бүтэн үнэртний хувилбар (нэмэлт бараа, `bottled` + `local_quantity`). */
 export interface FbSealedVariant {
   id: string;
-  /** «Creed Aventus · 100ml» */
-  label: string;
+  /** `extra_products.id` — «Нэмэлт бараа» дээрх засах хуудас. */
+  extraId: string;
+  /** Барааны нэр (олон хувилбартай бол «· шошго»). */
+  name: string;
+  brand: string | null;
+  sizeMl: number | null;
   price: number;
-  onHand: number;
-  reserved: number;
-  published: boolean;
+  imageUrl: string | null;
+  /** Сайт дээр зарагдах боломжтой ширхэг (нөөц − түгжигдсэн). */
+  available: number;
+  status: "draft" | "published" | "archived";
+  /** Шинэ бараа үүсгэхэд сонгож болох (архивлаагүй, идэвхтэй, хасаагүй). */
+  selectable: boolean;
 }
 
+/**
+ * Сангийн бараа. Нэр, хэмжээ, үнэ, зураг нь сайтын хувилбараас (0244) —
+ * холбоос тасарсан бол сүүлд хадгалсан утга.
+ */
 export interface FbOffering {
   id: string;
   name: string;
-  sizeMl: number;
+  brand: string | null;
+  sizeMl: number | null;
+  /** Одоогийн үнэ — шинэ оролцоо энэ дүнгээр орно. 0 = үнэгүй (орох боломжгүй). */
   price: number;
+  imageUrl: string | null;
   profitBp: number;
   leadDaysMin: number | null;
   leadDaysMax: number | null;
-  proposedBy: string | null;
   extraVariantId: string | null;
+  /** Холбоотой сайтын хувилбар; холбоогүй / тасарсан бол null. */
+  variant: FbSealedVariant | null;
   linkedAt: string | null;
   isActive: boolean;
   sort: number;
@@ -112,6 +125,7 @@ export interface FbAdminData {
   sales: FbSale[];
   ledger: FbLedgerEntry[];
   priceHistory: FbPriceChange[];
+  /** Шинэ бараанд сонгож болох сайтын бүтэн үнэртнүүд. */
   variants: FbSealedVariant[];
   totals: Record<string, FbParticipantTotals>;
 }

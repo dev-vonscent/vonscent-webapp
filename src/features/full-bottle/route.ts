@@ -44,6 +44,11 @@ const MESSAGES: Record<string, string> = {
   FB_HOUSE_TAKEN: "Vonscent оролцогч аль хэдийн бүртгэгдсэн байна.",
   FB_VARIANT_NOT_SEALED: "Зөвхөн сайтын бүтэн үнэртэнтэй холбоно.",
   FB_VARIANT_TAKEN: "Энэ сайтын бараа өөр бараатай холбогдсон байна.",
+  FB_VARIANT_REQUIRED: "Сайтын бүтэн үнэртнээ сонгоно уу.",
+  FB_NO_PRICE:
+    "Сайтын бараанд үнэ тавиагүй байна — «Нэмэлт бараа»-наас үнээ оруулна уу.",
+  FB_QUEUE_STALE:
+    "Дараалал энэ хооронд өөрчлөгдсөн байна. Хуудсаа сэргээгээд дахин оролдоно уу.",
   FB_LINKED_AUTO:
     "Сайтын бараатай холбоотой тул захиалга төлөгдөхөд автоматаар бүртгэгдэнэ.",
 };
@@ -52,9 +57,12 @@ const MESSAGES: Record<string, string> = {
 export function fullBottleRpcError(message: string | undefined) {
   const code = Object.keys(MESSAGES).find((k) => message?.includes(k));
   if (!code) {
-    Sentry.captureException(new Error(`full-bottle rpc: ${message ?? "unknown"}`));
+    Sentry.captureException(
+      new Error(`full-bottle rpc: ${message ?? "unknown"}`),
+    );
     return NextResponse.json({ error: "Хадгалж чадсангүй." }, { status: 500 });
   }
-  const status = code === "FB_NOT_FOUND" ? 404 : code === "FB_DISABLED" ? 404 : 409;
+  const status =
+    code === "FB_NOT_FOUND" ? 404 : code === "FB_DISABLED" ? 404 : 409;
   return NextResponse.json({ error: MESSAGES[code] }, { status });
 }

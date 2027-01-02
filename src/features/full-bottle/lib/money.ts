@@ -1,3 +1,5 @@
+import { formatPrice } from "@/lib/format";
+
 /**
  * Бүтэн үнэртний сангийн мөнгөн тооцоо (0243). SQL-ийн `fb_profit()`-тэй ижил
  * байх ёстой — дүн нь integer ₮, хувь нь basis point (15% = 1500).
@@ -37,4 +39,9 @@ export function leadDaysLabel(
   if (min == null && max == null) return null;
   if (min != null && max != null && min !== max) return `${min}–${max} хоног`;
   return `${min ?? max} хоног`;
+}
+
+/** «Оруулсан 1,200,000₮ · Авах 1,428,000₮» — зарагдахад олгох нийт дүн. */
+export function payoutLabel(principal: number, profit: number): string {
+  return `Оруулсан ${formatPrice(principal)} · Авах ${formatPrice(principal + profit)}`;
 }

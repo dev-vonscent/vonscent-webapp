@@ -27,6 +27,8 @@ const { POST } = await import("./route");
 
 const P = "11111111-1111-4111-8111-111111111111";
 const O = "22222222-2222-4222-8222-222222222222";
+const P2 = "33333333-3333-4333-8333-333333333333";
+const V = "44444444-4444-4444-8444-444444444444";
 
 const post = (body: unknown) =>
   POST(
@@ -43,7 +45,12 @@ beforeEach(() => {
 });
 
 describe("POST /api/admin/full-bottles — хаалга", () => {
-  const deposit = { action: "money", participantId: P, kind: "deposit", amount: 500000 };
+  const deposit = {
+    action: "money",
+    participantId: P,
+    kind: "deposit",
+    amount: 500000,
+  };
 
   it("туг хаалттай → 404", async () => {
     enabled = false;
@@ -82,26 +89,41 @@ describe("POST /api/admin/full-bottles — үйлдлүүд", () => {
     });
   });
 
-  it("бараа → fb_offering_save, хувь basis point-оор", async () => {
+  it("бараа → fb_offering_save: сайтын хувилбар, хувь basis point-оор", async () => {
     await post({
       action: "offering.save",
-      name: "Creed Aventus",
-      sizeMl: 100,
-      price: 1429000,
+      extraVariantId: V,
       profitBp: 1500,
       leadDaysMin: 7,
       leadDaysMax: 10,
+    });
+    expect(rpc).toHaveBeenCalledWith(expect.anything(), "fb_offering_save", {
+      p: {
+        id: null,
+        extra_variant_id: V,
+        profit_bp: 1500,
+        lead_days_min: 7,
+        lead_days_max: 10,
+        is_active: true,
+      },
+      p_by: "admin-1",
+    });
+  });
+
+  it("бараа засах → дарааллыг шинэ эрэмбээр дамжуулна", async () => {
+    await post({
+      action: "offering.save",
+      id: O,
+      profitBp: 1900,
+      leadDaysMin: null,
+      leadDaysMax: null,
+      queue: [P2, P],
     });
     expect(rpc).toHaveBeenCalledWith(
       expect.anything(),
       "fb_offering_save",
       expect.objectContaining({
-        p: expect.objectContaining({
-          id: null,
-          price: 1429000,
-          profit_bp: 1500,
-          extra_variant_id: null,
-        }),
+        p: expect.objectContaining({ id: O, profit_bp: 1900, queue: [P2, P] }),
       }),
     );
   });
@@ -116,15 +138,60 @@ describe("POST /api/admin/full-bottles — үйлдлүүд", () => {
     });
   });
 
+  it("дараалал засах → fb_queue_edit (үлдэх мөрүүд шинэ эрэмбээр)", async () => {
+    await post({ action: "queue", offeringId: O, keep: [P2, P] });
+    expect(rpc).toHaveBeenCalledWith(expect.anything(), "fb_queue_edit", {
+      p_offering: O,
+      p_keep: [P2, P],
+      p_by: "admin-1",
+    });
+  });
+
   it("буруу өгөгдөл → 400, RPC дуудахгүй", async () => {
     for (const bad of [
+      { action: "queue", offeringId: O, keep: [P, P] },
       { action: "money", participantId: P, kind: "deposit", amount: 0 },
       { action: "money", participantId: P, kind: "withdrawal", amount: -5 },
       { action: "money", participantId: P, kind: "adjustment", amount: 100 },
       { action: "money", participantId: P, kind: "deposit", amount: 1.5 },
       { action: "join", participantId: P, offeringId: O, qty: 0 },
-      { action: "offering.save", name: "X", sizeMl: 100, price: 1, profitBp: 10001, leadDaysMin: null, leadDaysMax: null },
-      { action: "offering.save", name: "X", sizeMl: 100, price: 1, profitBp: 0, leadDaysMin: 10, leadDaysMax: 7 },
+      {
+        action: "offering.save",
+        extraVariantId: V,
+        profitBp: 10001,
+        leadDaysMin: null,
+        leadDaysMax: null,
+      },
+      {
+        action: "offering.save",
+        extraVariantId: V,
+        profitBp: 0,
+        leadDaysMin: 10,
+        leadDaysMax: 7,
+      },
+      // Шинэ бараанд сайтын хувилбар заавал; нэр / үнийг хүлээн авахгүй.
+      {
+        action: "offering.save",
+        profitBp: 1000,
+        leadDaysMin: null,
+        leadDaysMax: null,
+      },
+      {
+        action: "offering.save",
+        extraVariantId: V,
+        price: 1,
+        profitBp: 0,
+        leadDaysMin: null,
+        leadDaysMax: null,
+      },
+      {
+        action: "offering.save",
+        id: O,
+        profitBp: 0,
+        leadDaysMin: null,
+        leadDaysMax: null,
+        queue: [P, P],
+      },
       { action: "nope" },
     ]) {
       expect((await post(bad)).status, JSON.stringify(bad)).toBe(400);
@@ -133,8 +200,16 @@ describe("POST /api/admin/full-bottles — үйлдлүүд", () => {
   });
 
   it("FB_INSUFFICIENT_BALANCE → 409 монгол мессеж", async () => {
-    rpc.mockResolvedValue({ data: null, error: { message: "FB_INSUFFICIENT_BALANCE" } });
-    const res = await post({ action: "join", participantId: P, offeringId: O, qty: 1 });
+    rpc.mockResolvedValue({
+      data: null,
+      error: { message: "FB_INSUFFICIENT_BALANCE" },
+    });
+    const res = await post({
+      action: "join",
+      participantId: P,
+      offeringId: O,
+      qty: 1,
+    });
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatch(/үлдэгдэл хүрэлцэхгүй/);
   });

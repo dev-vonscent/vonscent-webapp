@@ -1,26 +1,19 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { formatPrice } from "@/lib/format";
-import { bpToPercent, parseMoney, percentToBp } from "../lib/money";
-import type { FbOffering, FbParticipant, FbSealedVariant } from "../types";
+import { bpToPercent, percentToBp, profitOf } from "../lib/money";
+import type { FbOffering, FbSealedVariant } from "../types";
+import { DrawerPortalContext } from "@/features/admin/components/form-drawer";
 import { DialogActions } from "./dialog-actions";
 import { useFbAction } from "./use-fb-action";
-
-/** Select-д хоосон утга байж болохгүй тул «сонгоогүй»-г тусгай утгаар. */
-const NONE = "none";
+import { SealedVariantPicker, VariantSummary } from "./variant-picker";
 
 const optInt = (s: string) => {
   const t = s.trim();
@@ -29,82 +22,83 @@ const optInt = (s: string) => {
 };
 
 /**
- * Бараа нэмэх / засах. Үнэ, хувь солигдвол зөвхөн ШИНЭ оролцоонд хамаарна —
- * дараалалд байгаа нь орох үеийнхээрээ. Сайтын бүтэн үнэртэнтэй холбовол
- * захиалга төлөгдөхөд автоматаар тооцогдоно.
+ * Бараа нэмэх / засах. Нэр, хэмжээ, үнэ нь «Нэмэлт бараа → Бүтэн үнэртэн»-ээс
+ * (0244) — энд сайтын бараагаа сонгоод ашгийн хувь, ирэх хугацааг л бичнэ.
+ * Үүсгэсний дараа бараа солигдохгүй; хувь, хугацаа өөрчлөгдөнө. Дарааллыг
+ * «Дараалал засах» (queue-dialog) дээр.
  */
 export function OfferingDialog({
   open,
   onOpenChange,
   offering,
-  participants,
   variants,
   takenVariantIds,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   offering: FbOffering | null;
-  participants: FbParticipant[];
+  /** Засах барааны одоогийн дараалал (seq-ээр). */
+  /** Сонгож болох сайтын бүтэн үнэртнүүд. */
   variants: FbSealedVariant[];
-  /** Өөр бараатай холбогдсон хувилбарууд. */
+  /** Санд аль хэдийн холбогдсон хувилбарууд. */
   takenVariantIds: Set<string>;
 }) {
   const { run, busy } = useFbAction();
-  const [name, setName] = React.useState("");
-  const [sizeMl, setSizeMl] = React.useState("");
-  const [price, setPrice] = React.useState("");
+  const [variant, setVariant] = React.useState<FbSealedVariant | null>(null);
   const [percent, setPercent] = React.useState("");
   const [leadMin, setLeadMin] = React.useState("");
   const [leadMax, setLeadMax] = React.useState("");
-  const [proposedBy, setProposedBy] = React.useState(NONE);
-  const [variantId, setVariantId] = React.useState(NONE);
   const [isActive, setIsActive] = React.useState(true);
   const [error, setError] = React.useState<string>();
+  const [portal, setPortal] = React.useState<HTMLFormElement | null>(null);
 
-  React.useEffect(() => {
-    if (!open) return;
-    setName(offering?.name ?? "");
-    setSizeMl(offering ? String(offering.sizeMl) : "100");
-    setPrice(offering ? String(offering.price) : "");
-    setPercent(offering ? bpToPercent(offering.profitBp) : "");
-    setLeadMin(offering?.leadDaysMin != null ? String(offering.leadDaysMin) : "");
-    setLeadMax(offering?.leadDaysMax != null ? String(offering.leadDaysMax) : "");
-    setProposedBy(offering?.proposedBy ?? NONE);
-    setVariantId(offering?.extraVariantId ?? NONE);
-    setIsActive(offering?.isActive ?? true);
-    setError(undefined);
-  }, [open, offering]);
+  // Нээх бүрт л эхний утга (render-ийн үеийн шинэчлэл — React-ийн зөвлөмж):
+  // сервер шинэчлэгдэхэд засварыг дарахгүй.
+  const [openedFor, setOpenedFor] = React.useState<string | null>(null);
+  const key = open ? (offering?.id ?? "new") : null;
+  if (key !== openedFor) {
+    setOpenedFor(key);
+    if (key) {
+      setVariant(null);
+      setPercent(offering ? bpToPercent(offering.profitBp) : "");
+      setLeadMin(
+        offering?.leadDaysMin != null ? String(offering.leadDaysMin) : "",
+      );
+      setLeadMax(
+        offering?.leadDaysMax != null ? String(offering.leadDaysMax) : "",
+      );
+      setIsActive(offering?.isActive ?? true);
+      setError(undefined);
+    }
+  }
 
-  const priceChanged =
-    offering != null &&
-    (parseMoney(price) !== offering.price || percentToBp(percent) !== offering.profitBp);
+  /** Засахад: холбоотой бол тэр, холбоогүй (хуучин) бол шинээр сонгоно. */
+  const linked = offering?.variant ?? null;
+  const needsPick = !offering || !offering.extraVariantId;
+  const price = linked?.price ?? variant?.price ?? offering?.price ?? 0;
+  const bp = percentToBp(percent);
+  const profitChanged =
+    offering != null && bp != null && bp !== offering.profitBp;
 
   async function submit() {
-    const ml = optInt(sizeMl);
-    const p = parseMoney(price);
-    const bp = percentToBp(percent);
     const min = optInt(leadMin);
     const max = optInt(leadMax);
-    if (!name.trim()) return setError("Нэр оруулна уу.");
-    if (ml == null || Number.isNaN(ml) || ml < 1) return setError("Хэмжээ (ml) оруулна уу.");
-    if (p == null || p < 1) return setError("Худалдаалах үнэ оруулна уу.");
+    if (needsPick && !offering && !variant)
+      return setError("Сайтын бүтэн үнэртнээ сонгоно уу.");
     if (bp == null) return setError("Ашгийн хувь 0–100 хооронд байна.");
-    if (Number.isNaN(min) || Number.isNaN(max)) return setError("Хугацааг хоногоор бичнэ үү.");
-    if (min != null && max != null && max < min) return setError("Дээд хугацаа доодоос бага байна.");
+    if (Number.isNaN(min) || Number.isNaN(max))
+      return setError("Хугацааг хоногоор бичнэ үү.");
+    if (min != null && max != null && max < min)
+      return setError("Дээд хугацаа доодоос бага байна.");
     const res = await run(
       {
         action: "offering.save",
         id: offering?.id ?? null,
-        name,
-        sizeMl: ml,
-        price: p,
+        extraVariantId: needsPick ? (variant?.id ?? null) : null,
         profitBp: bp,
         leadDaysMin: min,
         leadDaysMax: max,
-        proposedBy: proposedBy === NONE ? null : proposedBy,
-        extraVariantId: variantId === NONE ? null : variantId,
         isActive,
-        sort: offering?.sort ?? 0,
       },
       offering ? "Бараа хадгалагдлаа" : "Бараа нэмэгдлээ",
     );
@@ -117,8 +111,14 @@ export function OfferingDialog({
       open={open}
       onOpenChange={busy ? () => {} : onOpenChange}
       title={offering ? "Бараа засах" : "Бараа нэмэх"}
+      description={
+        offering
+          ? undefined
+          : "Нэр, хэмжээ, үнэ нь «Нэмэлт бараа → Бүтэн үнэртэн»-ээс ирнэ."
+      }
     >
       <form
+        ref={setPortal}
         noValidate
         className="space-y-4"
         onSubmit={(e) => {
@@ -126,24 +126,55 @@ export function OfferingDialog({
           void submit();
         }}
       >
-        <Field label="Нэр">
-          <Input
-            value={name}
-            maxLength={120}
-            placeholder="Creed Aventus"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Хэмжээ (ml)">
-            <Input
-              inputMode="numeric"
-              value={sizeMl}
-              onChange={(e) => setSizeMl(e.target.value)}
-              className="tabular-nums"
+        {/* Хайлтын popup-ыг dialog дотор portal хийнэ — `<body>`-д гарвал Radix
+            modal дарах, фокусыг хориглоно (customer-picker-ийн адил). */}
+        <DrawerPortalContext.Provider value={portal}>
+          {linked || variant ? (
+            <VariantSummary
+              variant={(linked ?? variant)!}
+              onClear={linked ? undefined : () => setVariant(null)}
             />
-          </Field>
-          <Field label="Ашгийн хувь (%)">
+          ) : (
+            <Field
+              label="Бараа"
+              hint={
+                offering
+                  ? "Сайтын бараатай холбоогүй байна — холбовол захиалга төлөгдөхөд автоматаар тооцогдоно."
+                  : "Сайт дээр зарагдаж төлбөр төлөгдөхөд дарааллын эхний оролцогчид автоматаар олгоно."
+              }
+            >
+              {variants.length === 0 ? (
+                <p className="text-muted-foreground bg-muted/40 rounded-md px-3 py-2.5 text-sm">
+                  Сонгох бүтэн үнэртэн алга.{" "}
+                  <Link
+                    href="/admin/extras?tab=sealed"
+                    className="text-foreground underline"
+                  >
+                    Нэмэлт бараа
+                  </Link>{" "}
+                  хэсэгт эхлээд нэмнэ үү.
+                </p>
+              ) : (
+                <SealedVariantPicker
+                  variants={variants}
+                  value={variant}
+                  onChange={setVariant}
+                  takenIds={takenVariantIds}
+                />
+              )}
+            </Field>
+          )}
+
+          <Field
+            label="Ашгийн хувь (%)"
+            hint={
+              profitChanged
+                ? "Дараалалд байгаа оролцоо хуучин хувиараа үлдэнэ."
+                : bp != null && price > 0
+                  ? `Нэг саванд ${formatPrice(profitOf(price, bp))} ашиг.`
+                  : undefined
+            }
+          >
             <Input
               inputMode="decimal"
               value={percent}
@@ -152,100 +183,46 @@ export function OfferingDialog({
               className="tabular-nums"
             />
           </Field>
-        </div>
-        <Field
-          label="Худалдаалах үнэ (₮)"
-          hint={
-            priceChanged
-              ? "Дараалалд байгаа оролцоо хуучин үнэ, хувиараа үлдэнэ."
-              : "Бүтэн савны үнэ — оролцогч энэ дүнгээр орно."
-          }
-        >
-          <Input
-            inputMode="numeric"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="tabular-nums"
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Ирэх хугацаа, доод (хоног)">
-            <Input
-              inputMode="numeric"
-              value={leadMin}
-              onChange={(e) => setLeadMin(e.target.value)}
-              className="tabular-nums"
-            />
-          </Field>
-          <Field label="Дээд (хоног)">
-            <Input
-              inputMode="numeric"
-              value={leadMax}
-              onChange={(e) => setLeadMax(e.target.value)}
-              className="tabular-nums"
-            />
-          </Field>
-        </div>
-        <Field
-          label="Сайтын бараа"
-          hint="Холбовол сайт дээр зарагдаж төлбөр төлөгдөхөд дарааллын эхний оролцогчид автоматаар олгоно."
-        >
-          <Select value={variantId} onValueChange={setVariantId}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Холбоогүй — гараар бүртгэнэ</SelectItem>
-              {variants.map((v) => (
-                <SelectItem
-                  key={v.id}
-                  value={v.id}
-                  disabled={takenVariantIds.has(v.id) && v.id !== offering?.extraVariantId}
-                >
-                  {v.label} · {formatPrice(v.price)}
-                  {!v.published && " (нийтлээгүй)"}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="Санал болгосон">
-          <Select value={proposedBy} onValueChange={setProposedBy}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Vonscent</SelectItem>
-              {participants
-                .filter((p) => !p.isHouse)
-                .map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        {offering && (
-          <div className="flex items-start gap-2.5">
-            <Checkbox
-              id="fb-o-active"
-              checked={isActive}
-              onCheckedChange={(v) => setIsActive(v === true)}
-              className="mt-0.5"
-            />
-            <Label htmlFor="fb-o-active" className="text-sm/snug font-normal">
-              Идэвхтэй — идэвхгүй бол шинээр орох, автоматаар дахин орох боломжгүй
-              (дараалалд байгаа нь хэвээр)
-            </Label>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Ирэх хугацаа, доод (хоног)">
+              <Input
+                inputMode="numeric"
+                value={leadMin}
+                onChange={(e) => setLeadMin(e.target.value)}
+                className="tabular-nums"
+              />
+            </Field>
+            <Field label="Дээд (хоног)">
+              <Input
+                inputMode="numeric"
+                value={leadMax}
+                onChange={(e) => setLeadMax(e.target.value)}
+                className="tabular-nums"
+              />
+            </Field>
           </div>
-        )}
-        <DialogActions
-          busy={busy}
-          error={error}
-          submitLabel="Хадгалах"
-          onCancel={() => onOpenChange(false)}
-        />
+
+          {offering && (
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="fb-o-active"
+                checked={isActive}
+                onCheckedChange={(v) => setIsActive(v === true)}
+                className="mt-0.5"
+              />
+              <Label htmlFor="fb-o-active" className="text-sm/snug font-normal">
+                Идэвхтэй — идэвхгүй бол шинээр орох, автоматаар дахин орох
+                боломжгүй (дараалалд байгаа нь хэвээр)
+              </Label>
+            </div>
+          )}
+          <DialogActions
+            busy={busy}
+            error={error}
+            submitLabel={offering ? "Хадгалах" : "Нэмэх"}
+            onCancel={() => onOpenChange(false)}
+          />
+        </DrawerPortalContext.Provider>
       </form>
     </ResponsiveDialog>
   );
