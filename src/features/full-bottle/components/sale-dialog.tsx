@@ -4,6 +4,7 @@ import * as React from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
+import { offeringLabel } from "../lib/labels";
 import { parseMoney } from "../lib/money";
 import type { FbOffering } from "../types";
 import { DialogActions } from "./dialog-actions";
@@ -59,7 +60,7 @@ export function SaleDialog({
       title="Зарагдсан гэж бүртгэх"
       description={
         offering
-          ? `${offering.name} ${offering.sizeMl}ml · дараалалд ${queued}`
+          ? `${offeringLabel(offering)} · дараалалд ${queued}`
           : undefined
       }
     >
@@ -94,7 +95,11 @@ export function SaleDialog({
           боломжгүй.
         </p>
         <Field label="Тэмдэглэл">
-          <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <Input
+            value={note}
+            maxLength={500}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </Field>
         <DialogActions
           busy={busy}

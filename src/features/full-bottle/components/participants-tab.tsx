@@ -3,12 +3,12 @@
 import * as React from "react";
 import {
   ArrowDownToLine,
+  ChartColumn,
   ChevronDown,
   MoreHorizontal,
   Pencil,
   Plus,
   Scale,
-  UserPlus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatDate, formatPhone, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { LEDGER_KIND_LABEL, POSITION_STATUS_LABEL } from "../lib/labels";
-import { profitOf } from "../lib/money";
+import {
+  LEDGER_KIND_LABEL,
+  POSITION_STATUS_LABEL,
+  offeringLabel,
+} from "../lib/labels";
+import { payoutLabel, profitOf } from "../lib/money";
 import type { ParticipantStats } from "../lib/summary";
 import type {
   FbLedgerEntry,
@@ -35,10 +39,16 @@ import type { MoneyKind } from "./money-dialog";
 export interface ParticipantHandlers {
   onEdit: (p: FbParticipant) => void;
   onMoney: (p: FbParticipant, kind: MoneyKind) => void;
-  onJoin: (p: FbParticipant) => void;
+  onHistory: (p: FbParticipant) => void;
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="min-w-0">
       <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -68,9 +78,8 @@ function ParticipantCard({
   const panelId = React.useId();
   const offeringName = (id: string) => {
     const o = offerings.get(id);
-    return o ? `${o.name} ${o.sizeMl}ml` : "—";
+    return o ? offeringLabel(o) : "—";
   };
-  const positionOffering = new Map(positions.map((x) => [x.id, x.offeringId]));
 
   return (
     <Card className={cn(!p.isActive && "opacity-70")}>
@@ -79,8 +88,6 @@ function ParticipantCard({
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-medium">{p.name}</p>
             <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
-              {p.isHouse && <Badge variant="secondary">Vonscent</Badge>}
-              {p.autoReinvest && <Badge variant="outline">Автомат</Badge>}
               {!p.isActive && <Badge variant="outline">Идэвхгүй</Badge>}
               {p.phone && <span>{formatPhone(p.phone)}</span>}
               {p.note && <span className="truncate">{p.note}</span>}
@@ -88,18 +95,21 @@ function ParticipantCard({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={`${p.name} — үйлдэл`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`${p.name} — үйлдэл`}
+              >
                 <MoreHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                disabled={p.balance === 0}
-                onSelect={() => handlers.onMoney(p, "withdrawal")}
-              >
-                <ArrowDownToLine className="size-4" /> Мөнгө татсан
+              <DropdownMenuItem onSelect={() => handlers.onHistory(p)}>
+                <ChartColumn className="size-4" /> Ашиг, түүх
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => handlers.onMoney(p, "adjustment")}>
+              <DropdownMenuItem
+                onSelect={() => handlers.onMoney(p, "adjustment")}
+              >
                 <Scale className="size-4" /> Залруулга
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => handlers.onEdit(p)}>
@@ -111,7 +121,9 @@ function ParticipantCard({
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
           <Fact label="Үлдэгдэл">
-            <span className="text-base font-semibold">{formatPrice(p.balance)}</span>
+            <span className="text-base font-semibold">
+              {formatPrice(p.balance)}
+            </span>
           </Fact>
           <Fact label="Дараалалд">
             {stats?.queued ?? 0} · {formatPrice(stats?.invested ?? 0)}
@@ -132,10 +144,10 @@ function ParticipantCard({
           <Button
             size="sm"
             variant="secondary"
-            disabled={!p.isActive || p.balance === 0}
-            onClick={() => handlers.onJoin(p)}
+            disabled={p.balance === 0}
+            onClick={() => handlers.onMoney(p, "withdrawal")}
           >
-            <UserPlus className="size-4" /> Бараанд оруулах
+            <ArrowDownToLine className="size-4" /> Татах
           </Button>
           <Button
             variant="ghost"
@@ -145,7 +157,10 @@ function ParticipantCard({
             aria-controls={panelId}
             onClick={() => setOpen((v) => !v)}
           >
-            <ChevronDown className={cn("size-4", open && "rotate-180")} aria-hidden />
+            <ChevronDown
+              className={cn("size-4", open && "rotate-180")}
+              aria-hidden
+            />
             Дэлгэрэнгүй
           </Button>
         </div>
@@ -153,7 +168,9 @@ function ParticipantCard({
         {open && (
           <div id={panelId} className="space-y-4">
             <div className="space-y-1.5">
-              <p className="text-muted-foreground text-xs font-medium">Оролцоо</p>
+              <p className="text-muted-foreground text-xs font-medium">
+                Оролцоо
+              </p>
               {positions.length === 0 ? (
                 <p className="text-muted-foreground text-sm">Оролцоо алга.</p>
               ) : (
@@ -163,7 +180,9 @@ function ParticipantCard({
                     return (
                       <li key={x.id} className="space-y-1 px-3 py-2 text-sm">
                         <div className="flex items-start gap-2">
-                          <span className="min-w-0 flex-1">{offeringName(x.offeringId)}</span>
+                          <span className="min-w-0 flex-1">
+                            {offeringName(x.offeringId)}
+                          </span>
                           <Badge
                             variant={rank != null ? "default" : "secondary"}
                             className="whitespace-nowrap"
@@ -174,7 +193,10 @@ function ParticipantCard({
                           </Badge>
                         </div>
                         <p className="text-muted-foreground text-xs tabular-nums">
-                          {formatPrice(x.principal)} + {formatPrice(profitOf(x.principal, x.profitBp))}
+                          {payoutLabel(
+                            x.principal,
+                            profitOf(x.principal, x.profitBp),
+                          )}
                           {x.reinvested && " · дахин орсон"}
                         </p>
                       </li>
@@ -184,26 +206,32 @@ function ParticipantCard({
               )}
             </div>
             <div className="space-y-1.5">
-              <p className="text-muted-foreground text-xs font-medium">Сүүлийн гүйлгээ</p>
+              <p className="text-muted-foreground text-xs font-medium">
+                Цэнэглэсэн, татсан
+              </p>
               {ledger.length === 0 ? (
                 <p className="text-muted-foreground text-sm">Гүйлгээ алга.</p>
               ) : (
                 <ul className="space-y-1 text-sm">
                   {ledger.slice(0, 20).map((l) => {
-                    const offeringId = l.positionId ? positionOffering.get(l.positionId) : null;
                     return (
                       <li key={l.id} className="flex flex-wrap gap-x-3">
                         <span className="text-muted-foreground tabular-nums">
                           {formatDate(l.createdAt)}
                         </span>
                         <span>{LEDGER_KIND_LABEL[l.kind]}</span>
-                        <span className={cn("tabular-nums", l.amount < 0 && "text-muted-foreground")}>
+                        <span
+                          className={cn(
+                            "tabular-nums",
+                            l.amount < 0 && "text-muted-foreground",
+                          )}
+                        >
                           {l.amount > 0 ? "+" : "−"}
                           {formatPrice(Math.abs(l.amount))}
                         </span>
-                        {(offeringId || l.note) && (
+                        {l.note && (
                           <span className="text-muted-foreground truncate">
-                            {offeringId ? offeringName(offeringId) : l.note}
+                            {l.note}
                           </span>
                         )}
                       </li>
@@ -242,7 +270,9 @@ export function ParticipantsTab({
     [offerings],
   );
   const rankOf = (pos: FbPosition) => {
-    const i = (queues.get(pos.offeringId) ?? []).findIndex((x) => x.id === pos.id);
+    const i = (queues.get(pos.offeringId) ?? []).findIndex(
+      (x) => x.id === pos.id,
+    );
     return i < 0 ? null : i + 1;
   };
   const [showInactive, setShowInactive] = React.useState(false);
@@ -258,7 +288,11 @@ export function ParticipantsTab({
             participant={p}
             stats={stats.get(p.id)}
             positions={positions.filter((x) => x.participantId === p.id)}
-            ledger={ledger.filter((l) => l.participantId === p.id)}
+            ledger={ledger.filter(
+              (l) =>
+                l.participantId === p.id &&
+                (l.kind === "deposit" || l.kind === "withdrawal"),
+            )}
             offerings={offeringById}
             rankOf={rankOf}
             handlers={handlers}

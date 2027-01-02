@@ -6,16 +6,17 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SegmentedTabs } from "@/components/shared/segmented-tabs";
-import { overview, participantStats, queuesByOffering } from "../lib/summary";
+import { participantStats, queuesByOffering } from "../lib/summary";
 import type { FbTab } from "../lib/tabs";
 import type { FbAdminData, FbOffering, FbParticipant } from "../types";
 import { JoinDialog } from "./join-dialog";
-import { LedgerTab } from "./ledger-tab";
 import { MoneyDialog, type MoneyKind } from "./money-dialog";
 import { OfferingDialog } from "./offering-dialog";
 import { OfferingsTab } from "./offerings-tab";
 import { OverviewTab } from "./overview-tab";
 import { ParticipantDialog } from "./participant-dialog";
+import { ParticipantHistoryDialog } from "./participant-history-dialog";
+import { QueueDialog } from "./queue-dialog";
 import { ParticipantsTab } from "./participants-tab";
 import { SaleDialog } from "./sale-dialog";
 
@@ -24,7 +25,9 @@ type Dialog =
   | { kind: "offering"; offering: FbOffering | null }
   | { kind: "money"; participant: FbParticipant; money: MoneyKind }
   | { kind: "join"; participantId?: string; offeringId?: string }
-  | { kind: "sale"; offering: FbOffering };
+  | { kind: "sale"; offering: FbOffering }
+  | { kind: "queue"; offering: FbOffering }
+  | { kind: "history"; participant: FbParticipant };
 
 /**
  * Админ → Бүтэн үнэртний сан (0243). Нэг хуудас, дөрвөн таб; таб клиент дээр
@@ -44,13 +47,21 @@ export function FullBottleAdmin({
     if (!open) setDialog(null);
   };
 
-  const queues = React.useMemo(() => queuesByOffering(data.positions), [data.positions]);
+  const queues = React.useMemo(
+    () => queuesByOffering(data.positions),
+    [data.positions],
+  );
   const stats = React.useMemo(() => participantStats(data), [data]);
-  const summary = React.useMemo(() => overview(data), [data]);
+  const names = React.useMemo(
+    () => new Map(data.participants.map((p) => [p.id, p.name])),
+    [data.participants],
+  );
   const takenVariantIds = React.useMemo(
     () =>
       new Set(
-        data.offerings.flatMap((o) => (o.extraVariantId ? [o.extraVariantId] : [])),
+        data.offerings.flatMap((o) =>
+          o.extraVariantId ? [o.extraVariantId] : [],
+        ),
       ),
     [data.offerings],
   );
@@ -62,7 +73,8 @@ export function FullBottleAdmin({
     window.history.replaceState(null, "", url);
   }
 
-  const addParticipant = () => setDialog({ kind: "participant", participant: null });
+  const addParticipant = () =>
+    setDialog({ kind: "participant", participant: null });
   const addOffering = () => setDialog({ kind: "offering", offering: null });
   const action =
     tab === "offerings" ? (
@@ -88,14 +100,15 @@ export function FullBottleAdmin({
         className="md:max-w-2xl"
         tabs={[
           { value: "overview", label: "Тойм" },
-          { value: "offerings", label: "Бараа", count: data.offerings.filter((o) => o.isActive).length },
+          {
+            value: "offerings",
+            label: "Бараа",
+          },
           {
             value: "participants",
             label: "Оролцогч",
             short: "Оролцогч",
-            count: data.participants.filter((p) => p.isActive).length,
           },
-          { value: "ledger", label: "Гүйлгээ" },
         ]}
         value={tab}
         onChange={change}
@@ -103,10 +116,12 @@ export function FullBottleAdmin({
 
       {tab === "overview" && (
         <OverviewTab
-          stats={summary}
-          sales={data.sales}
-          offerings={data.offerings}
           participants={data.participants}
+          offerings={data.offerings}
+          queues={queues}
+          positions={data.positions}
+          sales={data.sales}
+          ledger={data.ledger}
         />
       )}
 
@@ -115,7 +130,7 @@ export function FullBottleAdmin({
           <EmptyState
             surface="card"
             title="Бараа алга байна."
-            description="Санал болгох бүтэн үнэртэн, үнэ, ашгийн хувийг нэмнэ."
+            description="«Нэмэлт бараа»-ны бүтэн үнэртнээс сонгоод ашгийн хувь, ирэх хугацааг тохируулна."
             action={<Button onClick={addOffering}>Бараа нэмэх</Button>}
           />
         ) : (
@@ -123,13 +138,13 @@ export function FullBottleAdmin({
             offerings={data.offerings}
             participants={data.participants}
             queues={queues}
-            variants={data.variants}
             sales={data.sales}
             priceHistory={data.priceHistory}
             handlers={{
               onEdit: (o) => setDialog({ kind: "offering", offering: o }),
               onJoin: (o) => setDialog({ kind: "join", offeringId: o.id }),
               onSale: (o) => setDialog({ kind: "sale", offering: o }),
+              onQueue: (o) => setDialog({ kind: "queue", offering: o }),
             }}
           />
         ))}
@@ -152,32 +167,22 @@ export function FullBottleAdmin({
             queues={queues}
             handlers={{
               onEdit: (p) => setDialog({ kind: "participant", participant: p }),
-              onMoney: (p, money) => setDialog({ kind: "money", participant: p, money }),
-              onJoin: (p) => setDialog({ kind: "join", participantId: p.id }),
+              onMoney: (p, money) =>
+                setDialog({ kind: "money", participant: p, money }),
+              onHistory: (p) => setDialog({ kind: "history", participant: p }),
             }}
           />
         ))}
-
-      {tab === "ledger" && (
-        <LedgerTab
-          ledger={data.ledger}
-          participants={data.participants}
-          positions={data.positions}
-          offerings={data.offerings}
-        />
-      )}
 
       <ParticipantDialog
         open={dialog?.kind === "participant"}
         onOpenChange={close}
         participant={dialog?.kind === "participant" ? dialog.participant : null}
-        houseTaken={data.participants.some((p) => p.isHouse)}
       />
       <OfferingDialog
         open={dialog?.kind === "offering"}
         onOpenChange={close}
         offering={dialog?.kind === "offering" ? dialog.offering : null}
-        participants={data.participants}
         variants={data.variants}
         takenVariantIds={takenVariantIds}
       />
@@ -192,14 +197,50 @@ export function FullBottleAdmin({
         onOpenChange={close}
         participants={data.participants}
         offerings={data.offerings}
-        initialParticipantId={dialog?.kind === "join" ? dialog.participantId : undefined}
-        initialOfferingId={dialog?.kind === "join" ? dialog.offeringId : undefined}
+        initialParticipantId={
+          dialog?.kind === "join" ? dialog.participantId : undefined
+        }
+        initialOfferingId={
+          dialog?.kind === "join" ? dialog.offeringId : undefined
+        }
+      />
+      <ParticipantHistoryDialog
+        open={dialog?.kind === "history"}
+        onOpenChange={close}
+        participant={
+          dialog?.kind === "history"
+            ? (data.participants.find((p) => p.id === dialog.participant.id) ??
+              dialog.participant)
+            : null
+        }
+        stats={
+          dialog?.kind === "history"
+            ? stats.get(dialog.participant.id)
+            : undefined
+        }
+        offerings={data.offerings}
+        positions={data.positions}
+        sales={data.sales}
+        ledger={data.ledger}
+      />
+      <QueueDialog
+        open={dialog?.kind === "queue"}
+        onOpenChange={close}
+        offering={dialog?.kind === "queue" ? dialog.offering : null}
+        queue={
+          dialog?.kind === "queue" ? (queues.get(dialog.offering.id) ?? []) : []
+        }
+        names={names}
       />
       <SaleDialog
         open={dialog?.kind === "sale"}
         onOpenChange={close}
         offering={dialog?.kind === "sale" ? dialog.offering : null}
-        queued={dialog?.kind === "sale" ? (queues.get(dialog.offering.id)?.length ?? 0) : 0}
+        queued={
+          dialog?.kind === "sale"
+            ? (queues.get(dialog.offering.id)?.length ?? 0)
+            : 0
+        }
       />
     </div>
   );

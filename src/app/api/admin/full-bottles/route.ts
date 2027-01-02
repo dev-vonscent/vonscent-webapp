@@ -18,8 +18,6 @@ function rpcFor(a: FbAction, by: string): [string, Record<string, unknown>] {
             name: a.name,
             phone: a.phone,
             note: a.note,
-            is_house: a.isHouse,
-            auto_reinvest: a.autoReinvest,
             is_active: a.isActive,
           },
           p_by: by,
@@ -31,16 +29,12 @@ function rpcFor(a: FbAction, by: string): [string, Record<string, unknown>] {
         {
           p: {
             id: a.id,
-            name: a.name,
-            size_ml: a.sizeMl,
-            price: a.price,
+            extra_variant_id: a.extraVariantId,
             profit_bp: a.profitBp,
             lead_days_min: a.leadDaysMin,
             lead_days_max: a.leadDaysMax,
-            proposed_by: a.proposedBy,
-            extra_variant_id: a.extraVariantId,
             is_active: a.isActive,
-            sort: a.sort,
+            ...(a.queue ? { queue: a.queue } : {}),
           },
           p_by: by,
         },
@@ -67,7 +61,15 @@ function rpcFor(a: FbAction, by: string): [string, Record<string, unknown>] {
         },
       ];
     case "positions":
-      return ["fb_positions_update", { p_ids: a.ids, p_action: a.op, p_by: by }];
+      return [
+        "fb_positions_update",
+        { p_ids: a.ids, p_action: a.op, p_by: by },
+      ];
+    case "queue":
+      return [
+        "fb_queue_edit",
+        { p_offering: a.offeringId, p_keep: a.keep, p_by: by },
+      ];
     case "sale":
       return [
         "fb_record_manual_sale",
